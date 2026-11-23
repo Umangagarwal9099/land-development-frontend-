@@ -43,7 +43,7 @@ export interface Unit {
   rects: Rect[]
   fronts: Front[]
   /** A shop whose interior is built (see ../interior/shops): the shell leaves it to its fit-out. */
-  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches'
+  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches' | 'tims' | 'salon' | 'playstation' | 'aesh' | 'ck'
 }
 
 /** A marked zone inside one of the big open spaces (the gaming hall, the cinema). */
@@ -303,6 +303,16 @@ Object.assign(F1.units.find((u) => u.id === '1-02')!, { name: 'Atelier Noir', us
 Object.assign(F1.units.find((u) => u.id === '1-04')!, { name: 'Little Bloom', use: 'Little Bloom: children\'s clothing (babywear, toddler, girls\' and boys\' everyday, party and ethnic wear, knitwear, outerwear and nightwear)', fitout: 'kids' })
 // 1-05, fitted out as the Rolex boutique (see ./shops/rolexStore.ts).
 Object.assign(F1.units.find((u) => u.id === '1-05')!, { name: 'Rolex', use: 'Rolex boutique: Submariner, GMT-Master II, Cosmograph Daytona, Datejust, Day-Date, Lady-Datejust, 1908, Explorer, Sky-Dweller, Yacht-Master and Oyster Perpetual', fitout: 'watches' })
+// 1-10, fitted out as Tim Hortons (see ./shops/timHortons.ts).
+Object.assign(F1.units.find((u) => u.id === '1-10')!, { name: 'Tim Hortons', use: 'Tim Hortons café: brewed coffee, espresso, Iced Capp®, tea, doughnuts, Timbits®, bakery, wraps and sandwiches', fitout: 'tims' })
+// 1-06, fitted out as Aurelle, a women's salon (see ./shops/salon.ts).
+Object.assign(F1.units.find((u) => u.id === '1-06')!, { name: 'Aurelle Salon', use: 'Aurelle: women\'s hair and beauty salon (cuts, colour, treatments, styling and makeup) with its own range of hair and skin care', fitout: 'salon' })
+// 1-09, fitted out as the PlayStation store (see ./shops/psStore.ts).
+Object.assign(F1.units.find((u) => u.id === '1-09')!, { name: 'PlayStation', use: 'PlayStation store: PS5 consoles, controllers, PS VR2, PlayStation Portal, games, headsets, Sony audio, cameras, monitors and BRAVIA TVs', fitout: 'playstation' })
+// 1-11, fitted out as Aesh Beauty & Cosmetics (see ./shops/aeshStore.ts).
+Object.assign(F1.units.find((u) => u.id === '1-11')!, { name: 'Aesh Beauty & Cosmetics', use: 'Aesh Beauty & Cosmetics: makeup, skincare, fragrance and beauty accessories, with makeovers at the vanity', fitout: 'aesh' })
+// 1-01, the anchor, fitted out as Calvin Klein (see ./shops/ckStore.ts).
+Object.assign(F1.units.find((u) => u.id === '1-01')!, { name: 'Calvin Klein', use: 'Calvin Klein: men\'s and women\'s clothing, jeans, underwear and accessories', fitout: 'ck' })
 // The east spine and the north corridor to fire stair 2: public on the retail floors.
 F1.commons.push([XV1, XE, ZSC0, VZ1], [XE, 13.1, -3.4, 3.5])
 

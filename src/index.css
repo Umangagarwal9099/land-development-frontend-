@@ -6,6 +6,8 @@
 @import '@fontsource/cormorant-garamond/600.css';
 @import '@fontsource/cormorant-garamond/400-italic.css';
 @import '@fontsource-variable/manrope';
+/* The Tim Hortons script, painted into the café's signs (mall unit 1-10). */
+@import '@fontsource/yellowtail/400.css';
 
 @theme {
   --font-sans: 'Manrope Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;

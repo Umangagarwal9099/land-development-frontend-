@@ -160,6 +160,8 @@ export interface LabelSpec {
   line?: string
   ground: string
   ink: string
+  /** The house printed small at the top (Rosé Atelier unless given). */
+  house?: string
   /** Pixel size of the cell (its aspect is the label's). */
   w?: number
   h?: number
@@ -174,7 +176,7 @@ const labelPaint = (l: LabelSpec) => (g: CanvasRenderingContext2D, w: number, h:
   g.textBaseline = 'middle'
   const unit = Math.min(w, h * 1.4)
   g.font = `600 ${Math.round(unit * 0.075)}px ${SANS}`
-  const house = HOUSE.split('').join(String.fromCharCode(8202))
+  const house = (l.house ?? HOUSE).split('').join(String.fromCharCode(8202))
   g.fillText(house, w / 2, h * 0.2)
   let size = unit * 0.15
   for (;;) {
@@ -263,7 +265,7 @@ export function beautyMaterials(e: FloorCtx) {
     prints: [1, 2, 3, 4].map((i) => std({ map: canvas(256, 320, print(900 + i)), roughness: 0.8 }, 0.05)),
     /** Fills the label atlas once per label; its UVs. */
     label: (l: LabelSpec) => {
-      const key = `${l.name}|${l.line}|${l.ground}|${l.ink}|${l.w}|${l.h}`
+      const key = `${l.house ?? ''}|${l.name}|${l.line}|${l.ground}|${l.ink}|${l.w}|${l.h}`
       let uv = cache.get(key)
       if (!uv) {
         uv = labels.cell(l.w ?? 192, l.h ?? 128, labelPaint(l))

@@ -1,8 +1,10 @@
 import type { FloorCtx } from '../shell'
 import type { Unit } from '../units'
 import { buildDior } from './dior'
+import { buildAeshStore } from './aeshStore'
 import { buildAppleStore } from './applestore'
 import { buildBagStore } from './bagStore'
+import { buildCkStore } from './ckStore'
 import { buildCosmetics } from './cosmetics'
 import { buildDecorStore } from './decorStore'
 import { buildKidsStore } from './kidsStore'
@@ -10,8 +12,11 @@ import { buildMenStore } from './menStore'
 import { buildPatisserie } from './dessertBar'
 import { buildParfumerie } from './parfumerie'
 import { buildPrada } from './prada'
+import { buildPsStore } from './psStore'
 import { buildRolexStore } from './rolexStore'
+import { buildSalon } from './salon'
 import { buildStarbucks } from './starbucks'
+import { buildTimHortons } from './timHortons'
 import { buildTribeca } from './tribeca'
 import { buildWomenStore } from './womenStore'
 
@@ -36,6 +41,11 @@ export function fitShops(e: FloorCtx) {
     else if (u.fitout === 'men') buildMenStore(e, u)
     else if (u.fitout === 'kids') buildKidsStore(e, u)
     else if (u.fitout === 'watches') buildRolexStore(e, u)
+    else if (u.fitout === 'tims') buildTimHortons(e, u)
+    else if (u.fitout === 'salon') buildSalon(e, u)
+    else if (u.fitout === 'playstation') buildPsStore(e, u)
+    else if (u.fitout === 'aesh') buildAeshStore(e, u)
+    else if (u.fitout === 'ck') buildCkStore(e, u)
   }
 }
 
