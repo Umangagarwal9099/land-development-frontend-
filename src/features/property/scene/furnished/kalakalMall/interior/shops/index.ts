@@ -1,6 +1,15 @@
 import type { FloorCtx } from '../shell'
 import type { Unit } from '../units'
 import { buildDior } from './dior'
+import { buildGadgetStore } from './gadgetStore'
+import { buildMenSalon } from './menSalon'
+import { buildSportStore } from './sportStore'
+import { buildBookStore } from './bookStore'
+import { buildLVStore } from './lvStore'
+import { buildMusicStore } from './musicStore'
+import { buildChanelStore } from './chanelStore'
+import { buildCrownStore } from './crownStore'
+import { buildSharaStore } from './sharaStore'
 import { buildAeshStore } from './aeshStore'
 import { buildAppleStore } from './applestore'
 import { buildBagStore } from './bagStore'
@@ -11,6 +20,7 @@ import { buildKidsStore } from './kidsStore'
 import { buildMenStore } from './menStore'
 import { buildPatisserie } from './dessertBar'
 import { buildParfumerie } from './parfumerie'
+import { buildPawStore } from './pawStore'
 import { buildPrada } from './prada'
 import { buildPsStore } from './psStore'
 import { buildRolexStore } from './rolexStore'
@@ -46,6 +56,16 @@ export function fitShops(e: FloorCtx) {
     else if (u.fitout === 'playstation') buildPsStore(e, u)
     else if (u.fitout === 'aesh') buildAeshStore(e, u)
     else if (u.fitout === 'ck') buildCkStore(e, u)
+    else if (u.fitout === 'paw') buildPawStore(e, u)
+    else if (u.fitout === 'gadget') buildGadgetStore(e, u)
+    else if (u.fitout === 'menSalon') buildMenSalon(e, u)
+    else if (u.fitout === 'sport') buildSportStore(e, u)
+    else if (u.fitout === 'books') buildBookStore(e, u)
+    else if (u.fitout === 'lv') buildLVStore(e, u)
+    else if (u.fitout === 'music') buildMusicStore(e, u)
+    else if (u.fitout === 'chanel') buildChanelStore(e, u)
+    else if (u.fitout === 'crown') buildCrownStore(e, u)
+    else if (u.fitout === 'shara') buildSharaStore(e, u)
   }
 }
 

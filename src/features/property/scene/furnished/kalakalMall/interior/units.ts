@@ -43,7 +43,7 @@ export interface Unit {
   rects: Rect[]
   fronts: Front[]
   /** A shop whose interior is built (see ../interior/shops): the shell leaves it to its fit-out. */
-  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches' | 'tims' | 'salon' | 'playstation' | 'aesh' | 'ck'
+  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches' | 'tims' | 'salon' | 'playstation' | 'aesh' | 'ck' | 'paw' | 'gadget' | 'menSalon' | 'sport' | 'books' | 'lv' | 'music' | 'chanel' | 'crown' | 'shara'
 }
 
 /** A marked zone inside one of the big open spaces (the gaming hall, the cinema). */
@@ -334,6 +334,39 @@ const F2 = retail(2, [
 F2.commons.push([XV1, XE, ZSC0, VZ1], [XE, 13.1, -3.4, 3.5])
 
 /* ---------- third floor: one gaming hall ---------- */
+
+// 2-09, fitted out as ELECTRONIC X (see ./shops/gadgetStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-09')!, { name: 'ELECTRONIC X', use: 'ELECTRONIC X: smartphones, tablets, laptops, smartwatches, headphones, TVs, accessories and smart home', fitout: 'gadget' })
+// 2-08, fitted out as the PAW Patrol toy shop (see ./shops/pawStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-08')!, { name: 'PAW Patrol Toy Shop', use: 'PAW Patrol toy shop: plush pups, rescue vehicles, figures, playsets and puzzles', fitout: 'paw' })
+
+// 2-06, fitted out as GRANITE, a men's grooming studio (see ./shops/menSalon.ts).
+Object.assign(F2.units.find((u) => u.id === '2-06')!, { name: 'GRANITE Men\'s Grooming', use: 'GRANITE: men\'s salon for haircuts, fades, beard work, hot towel shaves and grooming products', fitout: 'menSalon' })
+// 2-04, fitted out as adidas Sportswear (see ./shops/sportStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-04')!, { name: 'adidas Sportswear', use: 'adidas Sportswear: track tops, hoodies, tees, track pants, sneakers, running shoes, bags and accessories', fitout: 'sport' })
+// 2-05, fitted out as FOLIO, a bookshop (see ./shops/bookStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-05')!, { name: 'FOLIO Books', use: 'FOLIO: books (fiction, Indian writing, non-fiction, business, art, children\'s and comics), magazines, stationery and art toys', fitout: 'books' })
+// 2-01 and 2-02 taken together as one Louis Vuitton flagship (see ./shops/lvStore.ts): 2-01 grows
+// over 2-02's floor, so the partition between them goes, and 2-02 leaves the plan.
+{
+  const lv = F2.units.find((u) => u.id === '2-01')!
+  Object.assign(lv, {
+    name: 'Louis Vuitton',
+    use: 'Louis Vuitton flagship (units 2-01 and 2-02 combined): leather goods, travel, shoes, ready-to-wear, accessories and fragrance',
+    fitout: 'lv',
+    rects: [[ENV.x0, XW, -1.0, ENV.z1]],
+    fronts: [{ axis: 'x', at: XW, from: -1.0, to: ENV.link, door: 3.5 }],
+  })
+  F2.units.splice(F2.units.findIndex((u) => u.id === '2-02'), 1)
+}
+// 2-03, fitted out as Encore Music, an instrument showroom (see ./shops/musicStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-03')!, { name: 'Encore Music', use: 'Encore Music: guitars, basses, drums, pianos, violins, amplifiers, audio and accessories', fitout: 'music' })
+// 2-11, fitted out as CHANEL, a fragrance boutique (see ./shops/chanelStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-11')!, { name: 'CHANEL', use: 'CHANEL fragrance and beauty: parfums, Les Exclusifs, bath and body, gift sets', fitout: 'chanel' })
+// 2-10, fitted out as Crown & Crust, an artisan bakehouse (see ./shops/crownStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-10')!, { name: 'Crown & Crust', use: 'Crown & Crust Artisan Bakehouse: viennoiserie, patisserie, breads, cakes, coffee and tea', fitout: 'crown' })
+// 2-07, fitted out as SHARA Jewelry (see ./shops/sharaStore.ts).
+Object.assign(F2.units.find((u) => u.id === '2-07')!, { name: 'SHARA Jewelry', use: 'SHARA Jewelry: diamond, gold and bridal necklaces, rings, earrings, bangles and bracelets', fitout: 'shara' })
 
 const F3: FloorPlan = {
   level: 3,

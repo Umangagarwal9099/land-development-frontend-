@@ -38,13 +38,13 @@ const smooth = (v: number) => {
 }
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 /** Piecewise-smooth through (v, value) knots. */
-const knots = (pts: [number, number][]) => (v: number) => {
+export const knots = (pts: [number, number][]) => (v: number) => {
   for (let i = 1; i < pts.length; i++) if (v <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], smooth((v - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])))
   return pts[pts.length - 1][1]
 }
 
 /** A sleeve: a tapering tube from the armhole that falls and curves forward a little, its cuff closed. */
-function sleeve(p: Object3D, x: number, y: number, len: number, r0: number, r1: number, side: number, mat: Material, out: number, cuff?: { mat: Material; h: number }) {
+export function sleeve(p: Object3D, x: number, y: number, len: number, r0: number, r1: number, side: number, mat: Material, out: number, cuff?: { mat: Material; h: number }) {
   const pts = [new Vector3(x, y, 0), new Vector3(x + side * out * 0.5, y - len * 0.35, 0.012), new Vector3(x + side * out * 0.9, y - len * 0.75, 0.035), new Vector3(x + side * out, y - len, 0.05)]
   const curve = new CatmullRomCurve3(pts)
   const n = 18
@@ -99,7 +99,7 @@ function btn(p: Object3D, mat: Material, x: number, y: number, z: number, r = 0.
 }
 
 /** Where a cut's front surface lies at width x and depth v (for laying details on it). */
-function frontOf(c: Cut, x: number, v: number) {
+export function frontOf(c: Cut, x: number, v: number) {
   const a = c.a(v)
   const b = c.b(v)
   const k = Math.min(0.98, Math.abs(x) / a)
@@ -107,7 +107,7 @@ function frontOf(c: Cut, x: number, v: number) {
 }
 
 /** A flat piece (a lapel, a collar point, a pocket flap) cut from an outline and laid at z, a little thick. */
-function piece(p: Object3D, pts: [number, number][], z: number, mat: Material, t = 0.004, tiltX = 0) {
+export function piece(p: Object3D, pts: [number, number][], z: number, mat: Material, t = 0.004, tiltX = 0) {
   const s = new Shape()
   s.moveTo(pts[0][0], pts[0][1])
   for (const q of pts.slice(1)) s.lineTo(q[0], q[1])
