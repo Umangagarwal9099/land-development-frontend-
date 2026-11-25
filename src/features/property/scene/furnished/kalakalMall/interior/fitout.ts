@@ -1,7 +1,7 @@
 import { RingGeometry, Group, Mesh, TorusGeometry, type Material, type Object3D } from 'three'
 import { alabasterPendants, liftWall, onyxWall, rampWall, waterNiche } from './architecture'
-import { arcLamp, banquette, channelSofa, clubChair, coffeeTable, curvedSofa, diningChair, longTable, pillTable, plinthTable, roundTable, rug, sectional, wingChair } from './furniture'
-import { blades, crystalChandelier, globeCluster, molecular } from './installations'
+import { arcLamp, channelSofa, clubChair, coffeeTable, curvedSofa, pillTable, plinthTable, rug, sectional, wingChair } from './furniture'
+import { blades, crystalChandelier, molecular } from './installations'
 import { plantedFicus, plantedMonstera, plantedPalm } from './plants'
 import { place } from './signs'
 import { bx, partitions, subtract, wallOn, type FloorCtx } from './shell'
@@ -220,32 +220,12 @@ function gamingHall(e: FloorCtx) {
 
 /* ---------- the fourth floor: food court and cinema ---------- */
 
-/**
- * The food court's dining: four-seat rounds and six-seat tables on walnut herringbone, a long
- * group table, a banquette along the glass with tables for two, family tables along the gallery,
- * clusters of glass globes over the tables.
- */
+/** The food court's wayfinding: the hall itself is fitted out in ./shops/foodCourt.ts. */
 function foodCourt(e: FloorCtx) {
-  const { lux, g, y } = e
-  const kiosks = e.plan.units.filter((u) => u.kind === 'kiosk').map((u) => u.rects[0])
-  const clear = (x: number, z: number, rx: number, rz: number) => !kiosks.some((k) => x + rx > k[0] && x - rx < k[1] && z + rz > k[2] && z - rz < k[3])
-  for (const z of [-5.7, -3.0, -0.3, 2.4, 5.1]) if (clear(-10.85, z, 1.05, 1.05)) roundTable(e, g, -10.85, z, 0.45, 4, lux.velvetOchre)
-  for (const z of [-5.4, -2.6, 0.2, 3.0, 5.8]) if (clear(-8.0, z, 1.1, 1.2)) longTable(e, g, -8.0, z, PI / 2, 1.8, 3, lux.leatherTaupe)
-  longTable(e, g, -9.6, 7.95, 0, 2.6, 4, lux.velvetEmerald)
-  // Along the glass: a leather banquette, tables for two before it.
-  banquette(e, g, -1.25, 10.12, PI, 4.6, lux.leatherCognac)
-  for (const x of [-3.0, -1.25, 0.5]) {
-    roundTable(e, g, x, 9.25, 0.32, 0, lux.velvetOchre)
-    diningChair(e, g, x, 8.55, 0, lux.velvetOchre)
-  }
-  for (const x of [-2.0, 1.4]) roundTable(e, g, x, 6.3, 0.45, 4, lux.velvetEmerald)
-  const top = y + e.ceiling + 0.31
-  globeCluster(e, g, -10.85, -0.3, top, 1)
-  globeCluster(e, g, -8.0, 3.0, top, 2)
-  globeCluster(e, g, -9.6, 7.95, top, 3)
-  plantedPalm(e, g, 4.25, 9.95, 62, 'travertine', 0.85)
-  hangingSign(e, g, -5.1, 6.0, PI / 2, ['FOOD COURT', '20 kitchens · Indian · World · Quick bites'])
+  const g = e.g
+  hangingSign(e, g, -5.1, 6.0, PI / 2, ['FOOD COURT', '15 kitchens · 4 counters · Indian · World · Quick bites'])
   hangingSign(e, g, -1.2, -6.4, PI / 2, ['TERRANOVA CINEMAS', 'Audi 1 · Audi 2 · Box office straight ahead'])
+  plantedPalm(e, g, 4.25, 9.95, 62, 'travertine', 0.85)
 }
 
 /**

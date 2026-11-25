@@ -43,7 +43,7 @@ export interface Unit {
   rects: Rect[]
   fronts: Front[]
   /** A shop whose interior is built (see ../interior/shops): the shell leaves it to its fit-out. */
-  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches' | 'tims' | 'salon' | 'playstation' | 'aesh' | 'ck' | 'paw' | 'gadget' | 'menSalon' | 'sport' | 'books' | 'lv' | 'music' | 'chanel' | 'crown' | 'shara'
+  fitout?: 'dior' | 'prada' | 'starbucks' | 'cosmetics' | 'apple' | 'perfume' | 'heels' | 'dessert' | 'decor' | 'women' | 'bags' | 'men' | 'kids' | 'watches' | 'tims' | 'salon' | 'playstation' | 'aesh' | 'ck' | 'paw' | 'gadget' | 'menSalon' | 'sport' | 'books' | 'lv' | 'music' | 'chanel' | 'crown' | 'shara' | 'food' | 'gelato' | 'juice' | 'snacks'
 }
 
 /** A marked zone inside one of the big open spaces (the gaming hall, the cinema). */
@@ -412,7 +412,7 @@ const F3: FloorPlan = {
 const outletsAlong = (ids: number, names: [string, string][], rect: (i: number) => Rect, front: (r: Rect) => Front): Unit[] =>
   names.map(([name, use], i) => {
     const r = rect(i)
-    return { id: `4-F${String(ids + i).padStart(2, '0')}`, name, use, kind: 'food' as const, rects: [r], fronts: [front(r)] }
+    return { id: `4-F${String(ids + i).padStart(2, '0')}`, name, use, kind: 'food' as const, fitout: 'food' as const, rects: [r], fronts: [front(r)] }
   })
 
 const southWall: [string, string][] = [
@@ -424,9 +424,16 @@ const southWall: [string, string][] = [
   ['Non-Veg Grill & Kebabs', 'Non-vegetarian grills and curries'],
   ['Street Food & Chaat', 'Indian street food'],
 ]
+/** The food court's dining hall, between the south and west ranks of kitchens and the atrium. */
+export const DINING: Rect = [-13.8, XW, -7.2, 9.0]
 const SW0 = ZWC
 const SW1 = 9.0
 const sw = (SW1 - SW0) / southWall.length
+
+// The third floor's three food units, fitted out (see ./shops/parlour.ts).
+Object.assign(F3.units.find((u) => u.id === '3-02')!, { name: 'NEVE Gelateria', use: 'NEVE Gelateria: gelato and sorbet made on the premises, sundaes, shakes, affogato and cones', fitout: 'gelato' })
+Object.assign(F3.units.find((u) => u.id === '3-03')!, { name: 'Citrine Juice Bar', use: 'Citrine Juice Bar: cold-pressed juices, smoothies, acai bowls, tender coconut and fresh fruit', fitout: 'juice' })
+Object.assign(F3.units.find((u) => u.id === '3-04')!, { name: 'The Tiffin Room', use: 'The Tiffin Room: Hyderabadi and South Indian snacks, chaat, samosas, idli and filter coffee', fitout: 'snacks' })
 
 const F4: FloorPlan = {
   level: 4,
@@ -439,10 +446,10 @@ const F4: FloorPlan = {
     ...outletsAlong(12, [['Chinese & Thai', 'Chinese and Thai'], ['Japanese & Korean', 'Japanese and Korean'], ['Continental & Mediterranean', 'Continental and Mediterranean']],
       (i) => [XV0, 0.6, ZSC1 + (i * (ZRG_U - ZSC1)) / 3, ZSC1 + ((i + 1) * (ZRG_U - ZSC1)) / 3], (r) => ({ axis: 'x', at: r[0], from: r[2], to: r[3], door: r[3] - r[2] })),
     ...outletsAlong(15, [['Sandwiches, Rolls & Wraps', 'Sandwiches, rolls and wraps']], () => [LINK_X1, XV1, ZFG_U, ENV.z1], (r) => ({ axis: 'z', at: r[2], from: r[0], to: r[1], door: r[1] - r[0] })),
-    { id: '4-K1', name: 'Coffee & Beverages', use: 'Coffee and beverage counter', kind: 'kiosk', rects: [[-11.4, -9.0, -4.6, -3.2]], fronts: [] },
-    { id: '4-K2', name: 'Juice & Smoothies', use: 'Juice and smoothie counter', kind: 'kiosk', rects: [[-11.4, -9.0, 5.0, 6.4]], fronts: [] },
-    { id: '4-K3', name: 'Desserts & Ice Cream', use: 'Desserts and ice cream counter', kind: 'kiosk', rects: [[-6.3, -4.3, 8.75, 10.05]], fronts: [] },
-    { id: '4-K4', name: 'Cakes & Bakery', use: 'Cakes and bakery counter', kind: 'kiosk', rects: [[1.8, 3.8, 8.75, 10.05]], fronts: [] },
+    { fitout: 'food' as const, id: '4-K1', name: 'Coffee & Beverages', use: 'Coffee and beverage counter', kind: 'kiosk', rects: [[-11.4, -9.0, -4.6, -3.2]], fronts: [] },
+    { fitout: 'food' as const, id: '4-K2', name: 'Juice & Smoothies', use: 'Juice and smoothie counter', kind: 'kiosk', rects: [[-11.4, -9.0, 5.0, 6.4]], fronts: [] },
+    { fitout: 'food' as const, id: '4-K3', name: 'Desserts & Ice Cream', use: 'Desserts and ice cream counter', kind: 'kiosk', rects: [[-6.3, -4.3, 8.75, 10.05]], fronts: [] },
+    { fitout: 'food' as const, id: '4-K4', name: 'Cakes & Bakery', use: 'Cakes and bakery counter', kind: 'kiosk', rects: [[1.8, 3.8, 8.75, 10.05]], fronts: [] },
     ...washrooms(ENV.x0, ENV.z0),
     ...backOfHouse(4),
   ],
@@ -454,7 +461,7 @@ const F4: FloorPlan = {
     [ENV.x0, XW, ZSC0, ZSC1],
     [XV0, XE, ZSC0, ZSC1],
     // The food court's dining hall.
-    [-13.8, XW, -7.2, 9.0],
+    DINING,
   ],
   hall: {
     id: 'CINEMA',
@@ -472,6 +479,30 @@ const F4: FloorPlan = {
     ],
   },
 }
+
+// The food court's outlets, named as they are fitted out (see ./shops/foodOutlets.ts).
+const FOOD_NAMES: [string, string, string][] = [
+  ['4-F01', 'Delhi Darbar', 'North Indian: tandoori breads and kebabs, dal makhani, butter chicken and thalis'],
+  ['4-F02', 'Madras Filter', 'South Indian: dosa off the tawa, idli, vada, pongal and filter coffee'],
+  ['4-F03', 'Andhra Ruchulu', 'Andhra and Telangana meals: gongura, pappu, iguru, natu kodi and dry fries'],
+  ['4-F04', 'Bawarchi Dum', 'Hyderabadi kachchi dum biryani in sealed handis, with salan, chutney and haleem in season'],
+  ['4-F05', 'Sattvik Thali', 'Pure vegetarian thalis, sabzi, dal and breads, cooked without onion or garlic'],
+  ['4-F06', 'Kebab Khana', 'Charcoal grill and rotisserie: seekh, tikka, shawarma and mixed grills'],
+  ['4-F07', 'Chaat Galli', 'Indian street food: pani puri, bhel, sev puri, samosa, bajji and jalebi'],
+  ['4-F08', 'Hopper & Co.', 'Smash burgers, fried chicken, loaded fries and thick shakes'],
+  ['4-F09', 'Momo Lane', 'Steamed and pan-fried momos, thukpa, hakka noodles and Chinese starters'],
+  ['4-F10', 'Forno Vivo', 'Wood-fired Neapolitan pizza, pasta, antipasti and Italian desserts'],
+  ['4-F11', 'Casa Verde', 'Mexican grill: tacos, burritos, quesadillas, nachos and churros'],
+  ['4-F12', 'Wok Republic', 'Chinese and Thai from the wok: noodles, fried rice, curries and dim sum'],
+  ['4-F13', 'Sakura-ya', 'Japanese and Korean: sushi and maki, ramen, katsu curry, bibimbap and small plates'],
+  ['4-F14', 'Olive & Oak', 'Continental and Mediterranean: rotisserie, mezze, salads, bowls and baklava'],
+  ['4-F15', 'Roll Call', 'Kathi rolls, wraps, club sandwiches, paninis and cold coffee'],
+  ['4-K1', 'Brew Bar', 'Espresso, filter coffee, cold brew, chai and hot chocolate'],
+  ['4-K2', 'Press & Pour', 'Cold-pressed juice, smoothies, lassi and tender coconut'],
+  ['4-K3', 'Scoop', 'Ice cream by the scoop, soft serve, sundaes and thick shakes'],
+  ['4-K4', 'Crumb', 'Cakes by the slice, cheesecake, viennoiserie, brownies and cookies'],
+]
+for (const [id, name, use] of FOOD_NAMES) Object.assign(F4.units.find((u) => u.id === id)!, { name, use })
 
 export const FLOORS: FloorPlan[] = [G, F1, F2, F3, F4]
 

@@ -1,5 +1,5 @@
 import type { FloorCtx } from '../shell'
-import type { Unit } from '../units'
+import { DINING, type Unit } from '../units'
 import { buildDior } from './dior'
 import { buildGadgetStore } from './gadgetStore'
 import { buildMenSalon } from './menSalon'
@@ -29,6 +29,8 @@ import { buildStarbucks } from './starbucks'
 import { buildTimHortons } from './timHortons'
 import { buildTribeca } from './tribeca'
 import { buildWomenStore } from './womenStore'
+import { buildFoodCourt } from './foodCourt'
+import { buildGelateria, buildJuiceBar, buildTiffinRoom } from './parlour'
 
 /*
  * The shops fitted out so far (units.ts says which): each is built in place of the bare unit the
@@ -36,6 +38,9 @@ import { buildWomenStore } from './womenStore'
  */
 
 export function fitShops(e: FloorCtx) {
+  // The food court is one fit-out across many units: one circuit, one light zone, one tray.
+  const food = e.plan.units.filter((u) => u.fitout === 'food')
+  if (food.length) buildFoodCourt(e, food)
   for (const u of e.plan.units) {
     if (u.fitout === 'dior') buildDior(e, u)
     else if (u.fitout === 'prada') buildPrada(e, u)
@@ -66,6 +71,9 @@ export function fitShops(e: FloorCtx) {
     else if (u.fitout === 'chanel') buildChanelStore(e, u)
     else if (u.fitout === 'crown') buildCrownStore(e, u)
     else if (u.fitout === 'shara') buildSharaStore(e, u)
+    else if (u.fitout === 'gelato') buildGelateria(e, u)
+    else if (u.fitout === 'juice') buildJuiceBar(e, u)
+    else if (u.fitout === 'snacks') buildTiffinRoom(e, u)
   }
 }
 
@@ -77,7 +85,11 @@ export function shopZones(e: FloorCtx): { zone: string; rects: Unit['rects']; do
   const hall = e.plan.hall && (e.level === 3 || e.level === 4)
     ? [{ zone: `room_mall_${tag}_${e.plan.hall.id.toLowerCase()}`, rects: e.plan.hall.rects, door: [e.plan.hall.doors[0].at, e.y + 2.5, (e.plan.hall.doors[0].from + e.plan.hall.doors[0].to) / 2] as [number, number, number] } as { zone: string; rects: Unit['rects']; door: [number, number, number] }]
     : []
-  return [...hall, ...e.plan.units.filter((u) => u.fitout && u.kind !== 'kiosk').map((u) => {
+  const food = e.plan.units.filter((u) => u.fitout === 'food')
+  const foodZone = food.length
+    ? [{ zone: `room_mall_${tag}_food`, rects: [DINING, ...food.flatMap((u) => u.rects)], door: [-6.7, e.y + 2.5, 0.6] as [number, number, number] }]
+    : []
+  return [...hall, ...foodZone, ...e.plan.units.filter((u) => u.fitout && u.fitout !== 'food' && u.kind !== 'kiosk').map((u) => {
     const f = u.fronts[0]
     const mid = (f.from + f.to) / 2
     return {
