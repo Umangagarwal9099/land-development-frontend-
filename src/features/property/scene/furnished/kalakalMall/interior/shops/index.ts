@@ -72,13 +72,18 @@ export function fitShops(e: FloorCtx) {
 /** The light zone of a fitted shop: its own lamps, with a couple of the gallery's borrowed at the door (a kiosk in a gallery is lit with it). */
 export function shopZones(e: FloorCtx): { zone: string; rects: Unit['rects']; door: [number, number, number] }[] {
   const tag = e.level === 0 ? 'g' : String(e.level)
-  return e.plan.units.filter((u) => u.fitout && u.kind !== 'kiosk').map((u) => {
+  // The third floor's gaming hall and the fourth's cinema are fitted out like shops and lit on
+  // their own zones (see ./gameZone.ts and ./cinema.ts).
+  const hall = e.plan.hall && (e.level === 3 || e.level === 4)
+    ? [{ zone: `room_mall_${tag}_${e.plan.hall.id.toLowerCase()}`, rects: e.plan.hall.rects, door: [e.plan.hall.doors[0].at, e.y + 2.5, (e.plan.hall.doors[0].from + e.plan.hall.doors[0].to) / 2] as [number, number, number] } as { zone: string; rects: Unit['rects']; door: [number, number, number] }]
+    : []
+  return [...hall, ...e.plan.units.filter((u) => u.fitout && u.kind !== 'kiosk').map((u) => {
     const f = u.fronts[0]
     const mid = (f.from + f.to) / 2
     return {
       zone: `room_mall_${tag}_${u.id.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
       rects: u.rects,
-      door: f.axis === 'x' ? [f.at, e.y + 2.5, mid] : [mid, e.y + 2.5, f.at],
+      door: (f.axis === 'x' ? [f.at, e.y + 2.5, mid] : [mid, e.y + 2.5, f.at]) as [number, number, number],
     }
-  })
+  })]
 }

@@ -1,14 +1,15 @@
 import { RingGeometry, Group, Mesh, TorusGeometry, type Material, type Object3D } from 'three'
-import { sheet } from '../solids'
-import { alabasterPendants, ceiling, liftWall, onyxWall, rampWall, waterNiche } from './architecture'
-import { arcLamp, banquette, barrelChair, channelSofa, clubChair, coffeeTable, curvedSofa, diningChair, longTable, pillTable, plinthTable, roundTable, rug, sectional, sofa, wingChair } from './furniture'
+import { alabasterPendants, liftWall, onyxWall, rampWall, waterNiche } from './architecture'
+import { arcLamp, banquette, channelSofa, clubChair, coffeeTable, curvedSofa, diningChair, longTable, pillTable, plinthTable, roundTable, rug, sectional, wingChair } from './furniture'
 import { blades, crystalChandelier, globeCluster, molecular } from './installations'
 import { plantedFicus, plantedMonstera, plantedPalm } from './plants'
 import { place } from './signs'
-import { bx, clipped, partitions, rectPoly, subtract, wallOn, type FloorCtx } from './shell'
-import { ENV, VOID, VZ0, VZ1, XV0, XV1, ZSC0, type Front, type Rect, type Zone } from './units'
+import { bx, partitions, subtract, wallOn, type FloorCtx } from './shell'
+import { VOID, VZ0, VZ1, XV0, XV1, ZSC0, type Front, type Rect } from './units'
 import { luxuryWashrooms } from './washroom'
 import { fitShops } from './shops'
+import { buildGameZone } from './shops/gameZone'
+import { buildCinema } from './shops/cinema'
 
 /*
  * The public spaces furnished and finished (the shops stay bare until their own fit-outs): designer
@@ -46,7 +47,7 @@ function hangingSign(e: FloorCtx, p: Object3D, x: number, z: number, yaw: number
 /* ---------- the floors ---------- */
 
 /** Where each floor's second drinking-water niche stands, with the way it faces. */
-const WATER: Record<number, [number, number, number]> = { 0: [12.2, -3.33, 0], 1: [12.2, -3.33, 0], 2: [12.2, -3.33, 0], 3: [-17.92, 7.5, PI / 2], 4: [13.02, -4.2, -PI / 2] }
+const WATER: Record<number, [number, number, number]> = { 0: [12.2, -3.33, 0], 1: [12.2, -3.33, 0], 2: [12.2, -3.33, 0], 3: [-17.92, 7.5, PI / 2], 4: [17.92, -5.6, -PI / 2] }
 
 export function fitFloor(e: FloorCtx) {
   const g = e.g
@@ -186,13 +187,8 @@ function familyLounge(e: FloorCtx) {
 
 /* ---------- the third floor's gaming hall ---------- */
 
-const ZONE_INK: Record<Zone['finish'], string> = {
-  lanes: '#ffd23f', approach: '#ffd23f', arcade: '#ff3fa4', vr: '#36e0ff', racing: '#ff6b3f', esports: '#5f6bff', hockey: '#ffd23f', kids: '#ff7aa8', counter: '#ffffff',
-  audi: '#d9a441', foyer: '#d9a441', concession: '#d9a441', boxoffice: '#d9a441', cinemaWc: '#d9a441',
-}
-
 /** The walls of a big open space against the galleries: its doorways left open, its sides on the void left to the balustrade. */
-function hallWalls(e: FloorCtx, rects: Rect[], doors: Front[], inner: Material) {
+export function hallWalls(e: FloorCtx, rects: Rect[], doors: Front[], inner: Material) {
   const onVoid = (s: { axis: 'x' | 'z'; at: number; from: number; to: number }) =>
     (s.axis === 'z' && (Math.abs(s.at - VZ0) < 0.02 || Math.abs(s.at - VZ1) < 0.02) && s.from >= VOID[0] - 0.01 && s.to <= VOID[1] + 0.01) ||
     (s.axis === 'x' && (Math.abs(s.at - XV0) < 0.02 || Math.abs(s.at - XV1) < 0.02) && s.from >= VZ0 - 0.01 && s.to <= VZ1 + 0.01)
@@ -213,45 +209,13 @@ function hallWalls(e: FloorCtx, rects: Rect[], doors: Front[], inner: Material) 
   }
 }
 
-function zoneFloor(e: FloorCtx, z: Zone, mat: Material) {
-  sheet(e.g, clipped(e, z.rect), e.y + 0.007, mat, false, [], `zone_${z.id}`)
-  // A glowing line round the zone, in its colour, and its name painted at its edge.
-  const [x0, x1, z0, z1] = z.rect
-  const neon = e.m.neon(ZONE_INK[z.finish])
-  const t = 0.05
-  for (const r of [[x0, x1, z0, z0 + t], [x0, x1, z1 - t, z1], [x0, x0 + t, z0, z1], [x1 - t, x1, z0, z1]] as Rect[]) {
-    const poly = clipped(e, r)
-    if (poly.length > 2) sheet(e.g, poly, e.y + 0.009, neon, false, [], 'zone_line')
-  }
-  const uv = e.s.zoneMark(z.name, ZONE_INK[z.finish])
-  const w = Math.min(3.4, (x1 - x0) * 0.8)
-  place(e.g, w, w / 4, uv, e.s.paint, (x0 + x1) / 2, e.y + 0.013, (z0 + z1) / 2, 0, true)
-}
-
+/**
+ * The gaming hall's shell: its walls against the galleries, and then the whole fit-out of
+ * Terranova Play (see ./shops/gameZone.ts), which lays its own floors and ceilings.
+ */
 function gamingHall(e: FloorCtx) {
-  const { m, g, y } = e
-  const hall = e.plan.hall!
-  hallWalls(e, hall.rects, hall.doors, m.acoustic)
-  // One floor and one ceiling over the whole hall: dark polished concrete, a black open ceiling.
-  for (const r of hall.rects) {
-    sheet(g, clipped(e, r), y + 0.005, m.approach, false, [], 'hall_floor')
-    sheet(g, clipped(e, r), e.soffit - 0.02, m.blackCeiling, true, [], 'hall_ceiling')
-  }
-  const fin: Record<string, Material> = { lanes: m.approach, approach: m.counterFloor, arcade: m.arcade, vr: m.vr, racing: m.racing, esports: m.esports, hockey: m.hockey, kids: m.kids, counter: m.counterFloor }
-  for (const z of hall.zones) zoneFloor(e, z, fin[z.finish] ?? m.approach)
-  // The bowling lanes marked out: maple lanes between gutters, the foul line, the pin decks.
-  const bowl = hall.zones.find((z) => z.id === 'BOWL')!.rect
-  const lanes = 5
-  const pitch = (bowl[3] - bowl[2]) / lanes
-  for (let i = 0; i < lanes; i++) {
-    const zc = bowl[2] + (i + 0.5) * pitch
-    sheet(g, rectPoly([bowl[0] + 0.3, bowl[1] - 2.3, zc - 0.53, zc + 0.53]), y + 0.011, m.maple, false, [], 'lane')
-    for (const s of [-1, 1]) sheet(g, rectPoly([bowl[0] + 1.0, bowl[1] - 1.9, zc + s * 0.53 + (s > 0 ? 0 : -0.24), zc + s * 0.53 + (s > 0 ? 0.24 : 0)]), y + 0.011, m.black, false, [], 'gutter')
-    sheet(g, rectPoly([bowl[0] + 1.0, bowl[0] + 1.03, zc - 0.53, zc + 0.53]), y + 0.013, m.black, false, [], 'foul_line')
-    sheet(g, rectPoly([bowl[1] - 2.3, bowl[1] - 1.9, zc - 0.53, zc + 0.53]), y + 0.012, m.tableTop, false, [], 'pin_deck')
-  }
-  // The pinsetters' zone at the lanes' far end, marked on the floor in black.
-  sheet(g, rectPoly([bowl[1] - 1.9, bowl[1], bowl[2], bowl[3]]), y + 0.012, m.black, false, [], 'pinsetter_zone')
+  hallWalls(e, e.plan.hall!.rects, e.plan.hall!.doors, e.m.acoustic)
+  buildGameZone(e)
 }
 
 /* ---------- the fourth floor: food court and cinema ---------- */
@@ -281,79 +245,14 @@ function foodCourt(e: FloorCtx) {
   globeCluster(e, g, -9.6, 7.95, top, 3)
   plantedPalm(e, g, 4.25, 9.95, 62, 'travertine', 0.85)
   hangingSign(e, g, -5.1, 6.0, PI / 2, ['FOOD COURT', '20 kitchens · Indian · World · Quick bites'])
+  hangingSign(e, g, -1.2, -6.4, PI / 2, ['TERRANOVA CINEMAS', 'Audi 1 · Audi 2 · Box office straight ahead'])
 }
 
+/**
+ * The cinema: its whole fit-out (see ./shops/cinema.ts), which lays its own walls, floors and
+ * ceilings inside the hall the shell leaves — two auditoria, the concourse between them and the
+ * atrium, the box office and candy bar, and the lobby wrapping the atrium's north-east corner.
+ */
 function cinema(e: FloorCtx) {
-  const { m, g, y, lux } = e
-  const hall = e.plan.hall!
-  hallWalls(e, hall.rects, hall.doors, m.acoustic)
-  const zone = (id: string) => hall.zones.find((z) => z.id === id)!
-  // The foyer: dark stone, a gypsum ceiling with downlights over the lobby and the walk along the void.
-  const foyer: Rect[] = [[0.6, 13.1, -7.8, VZ0], [XV1, 13.1, VZ0, 3.7], [XV1, 11.3, 3.7, ENV.z1]]
-  for (const r of foyer) {
-    sheet(g, clipped(e, r), y + 0.006, lux.nero, false, [], 'cinema_foyer')
-    ceiling(e, r)
-  }
-  // The auditoria and the cinema's washrooms: walled, doors onto the foyer.
-  const doors: Record<string, Front[]> = {
-    AUDI1: [{ axis: 'z', at: -8.0, from: 1.2, to: 2.8, door: 1.4 }, { axis: 'z', at: -8.0, from: 7.2, to: 8.8, door: 1.4 }],
-    AUDI2: [{ axis: 'z', at: -8.0, from: 9.8, to: 11.2, door: 1.4 }, { axis: 'z', at: -8.0, from: 11.6, to: 13.0, door: 1.4 }],
-    AUDI3: [{ axis: 'x', at: 11.3, from: 4.2, to: 5.8, door: 1.4 }, { axis: 'x', at: 11.3, from: 10.4, to: 12.0, door: 1.4 }],
-    CWC: [{ axis: 'x', at: 13.1, from: -6.4, to: -5.0, door: 1.2 }],
-  }
-  const rooms = ['AUDI1', 'AUDI2', 'AUDI3', 'CWC'].map((id) => ({ rects: [zone(id).rect], fronts: doors[id] }))
-  const outline = (s: { axis: 'x' | 'z'; at: number; from: number; to: number }) => (s.axis === 'x' && Math.abs(s.at - ENV.x1) < 0.02) || (s.axis === 'z' && (Math.abs(s.at - ENV.z1) < 0.02 || Math.abs(s.at - -16.0) < 0.02))
-  for (const s of partitions(e, rooms, outline)) wallOn(e, g, s.axis, s.at, s.from, s.to, y, e.soffit, 0.2, m.acoustic)
-  for (const [id, list] of Object.entries(doors))
-    for (const d of list) {
-      const mid = (d.from + d.to) / 2
-      const box = (p: number, q: number, y0: number, y1: number, t: number, mat: Material) =>
-        d.axis === 'x' ? bx(e, g, d.at - t, d.at + t, y0, y1, p, q, mat) : bx(e, g, p, q, y0, y1, d.at - t, d.at + t, mat)
-      box(d.from, d.to, y + 2.3, e.soffit, 0.1, m.acoustic)
-      box(mid - 0.72, mid - 0.68, y, y + 2.3, 0.12, m.champagne)
-      box(mid + 0.68, mid + 0.72, y, y + 2.3, 0.12, m.champagne)
-      box(mid - 0.72, mid + 0.72, y + 2.26, y + 2.3, 0.12, m.champagne)
-      if (id !== 'CWC') {
-        const uv = e.s.wayfinding([zone(id).name.toUpperCase()], '#1e1a18', '#f3ead9', '#d9a441')
-        const out = d.axis === 'z' ? -1 : -1
-        place(g, 0.9, 0.225, uv, e.s.lit, d.axis === 'x' ? d.at + out * 0.115 : mid, y + 2.55, d.axis === 'z' ? d.at - out * 0.115 : mid, d.axis === 'x' ? -PI / 2 : 0)
-      }
-    }
-  // In each auditorium: a dark floor, a black ceiling, the screen wall marked in white, its name on the floor.
-  for (const id of ['AUDI1', 'AUDI2', 'AUDI3']) {
-    const z = zone(id)
-    const [x0, x1, z0, z1] = z.rect
-    const poly = clipped(e, z.rect)
-    sheet(g, poly, y + 0.006, m.audiFloor, false, [], 'audi_floor')
-    sheet(g, poly, e.soffit - 0.02, m.blackCeiling, true, [], 'audi_ceiling')
-    // The screen: on the back wall for the two big ones, the far (north) wall for the recliner screen.
-    if (id === 'AUDI3') bx(e, g, ENV.x1 - 0.12, ENV.x1 - 0.1, y + 1.0, y + 4.6, z0 + 1.2, Math.min(z1, 11.2) - 0.8, m.porcelain)
-    else bx(e, g, x0 + 0.8, x1 - 0.8, y + 1.0, y + 4.8, z0 + 0.12, z0 + 0.14, m.porcelain)
-    zoneFloor(e, z, m.audiFloor)
-  }
-  zoneFloor(e, zone('CWC'), m.wcFloor)
-  // Box office and concessions: counters marked out with their signs (their fit-outs come later).
-  const box = zone('BOX').rect
-  bx(e, g, box[0], box[1], y, y + 1.05, box[2] + 0.05, box[2] + 0.65, lux.wallNero)
-  bx(e, g, box[0], box[1], y + 0.95, y + 0.97, box[2] + 0.65, box[2] + 0.67, lux.brass)
-  bx(e, g, box[0] - 0.02, box[1] + 0.02, y + 1.05, y + 1.1, box[2], box[2] + 0.7, lux.calacattaOro)
-  place(g, 2.4, 0.6, e.s.wayfinding(['BOX OFFICE', 'Tickets · Booking pick-up'], '#1e1a18', '#f3ead9', '#d9a441'), e.s.lit, (box[0] + box[1]) / 2, y + 3.0, -7.8 - 0.115 + 0.23, 0)
-  const candy = zone('CANDY').rect
-  bx(e, g, candy[0] + 0.7, candy[0] + 1.3, y, y + 1.05, candy[2], candy[3], lux.wallNero)
-  bx(e, g, candy[0] + 0.68, candy[0] + 0.7, y + 0.95, y + 0.97, candy[2], candy[3], lux.brass)
-  bx(e, g, candy[0] + 0.68, candy[0] + 1.35, y + 1.05, y + 1.1, candy[2] - 0.02, candy[3] + 0.02, lux.calacattaOro)
-  place(g, 2.6, 0.65, e.s.wayfinding(['POPCORN & CONCESSIONS'], '#1e1a18', '#f3ead9', '#d9a441'), e.s.lit, 13.1 - 0.105, y + 3.0, (candy[2] + candy[3]) / 2, -PI / 2)
-  zoneFloor(e, zone('BOX'), lux.nero)
-  zoneFloor(e, zone('CANDY'), lux.nero)
-  // The cinema's name over its entrance from the food court.
-  const brand = e.s.wayfinding(['TERRANOVA CINEMAS', 'Audi 1 · Audi 2 · Audi 3 Recliners'], '#14100e', '#f3ead9', '#d9a441')
-  place(g, 3.4, 0.85, brand, e.s.lit, 0.6 - 0.105, y + 3.6, (-7.8 + VZ0) / 2, -PI / 2)
-  // Waiting lounge in the cinema lobby.
-  rug(e, g, 9.5, 10.7, 0, 3.0, 3.0, '#2a2522', '#b9a07a', 31)
-  sofa(e, g, 9.5, 11.75, PI, 2.4, lux.velvetNavy, lux.velvetOchre)
-  plinthTable(e, g, 9.5, 10.6, 0, 1.1, 0.6, lux.nero)
-  barrelChair(e, g, 8.4, 9.5, 2.3, lux.velvetOchre)
-  barrelChair(e, g, 10.6, 9.5, -2.3, lux.velvetOchre)
-  plantedPalm(e, g, 8.3, 12.4, 71, 'nero', 0.8)
+  buildCinema(e)
 }
-

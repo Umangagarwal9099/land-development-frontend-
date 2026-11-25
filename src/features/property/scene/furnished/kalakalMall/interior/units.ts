@@ -371,7 +371,7 @@ Object.assign(F2.units.find((u) => u.id === '2-07')!, { name: 'SHARA Jewelry', u
 const F3: FloorPlan = {
   level: 3,
   label: '3',
-  title: 'Third Floor · Gaming, Bowling & Play',
+  title: 'Third Floor · Gaming, Bowling & Children\'s Play',
   units: [
     { id: '3-01', name: 'Family Lounge', use: 'Open waiting and seating lounge for the gaming floor', kind: 'lounge', rects: [[ENV.x0, XW, 4.5, ENV.z1]], fronts: [] },
     { id: '3-02', name: 'Ice Cream Parlour', use: 'Ice cream', kind: 'food', rects: [[ENV.x0, XW, -1.0, 4.5]], fronts: [{ axis: 'x', at: XW, from: -1.0, to: 4.5, door: 2.4 }] },
@@ -392,24 +392,22 @@ const F3: FloorPlan = {
   ],
   hall: {
     id: 'GAME',
-    name: 'Gaming & Entertainment Hall',
+    name: 'Terranova Play · Gaming, Bowling & Children\'s Park',
     rects: [[XV0, ENV.x1, ZSC1, VZ0], [XV1, ENV.x1, VZ0, ENV.z1]],
-    doors: [{ axis: 'x', at: XV1, from: 4.4, to: 7.8, door: 3.4 }, { axis: 'x', at: XV0, from: -7.6, to: -4.2, door: 3.4 }],
+    doors: [{ axis: 'x', at: XV1, from: 5.2, to: 8.6, door: 3.4 }, { axis: 'x', at: XV0, from: -7.6, to: -4.2, door: 3.4 }],
     zones: [
-      { id: 'BOWL', name: 'Bowling · 5 Lanes', rect: [1.0, 17.8, -15.8, -8.05], finish: 'lanes' },
-      { id: 'BOWL-A', name: 'Bowlers\' Seating & Scoring', rect: [XV0 + 0.2, 1.0, -15.8, -8.05], finish: 'approach' },
-      { id: 'HOCKEY', name: 'Air Hockey & Multiplayer Games', rect: [XV0 + 0.2, 7.6, -7.6, -3.9], finish: 'hockey' },
-      { id: 'ARCADE', name: 'Arcade', rect: [8.0, 12.9, -7.6, 3.7], finish: 'arcade' },
-      { id: 'ESPORTS', name: 'Esports & Console Gaming', rect: [13.1, 17.8, -7.6, -3.6], finish: 'esports' },
-      { id: 'COUNTER', name: 'Game Card & Recharge', rect: [8.0, 12.9, 3.9, 8.2], finish: 'counter' },
-      { id: 'RACING', name: 'Racing Simulators', rect: [13.1, 17.8, 3.7, 8.2], finish: 'racing' },
-      { id: 'VR', name: 'VR Gaming', rect: [8.0, 11.1, 8.4, 12.9], finish: 'vr' },
-      { id: 'KIDS', name: "Kids' Play Zone", rect: [11.3, 17.8, 8.4, 12.9], finish: 'kids' },
+      { id: 'BOWL', name: 'Bowling · Four Lanes', rect: [-3.45, 17.95, -15.95, -8.3], finish: 'lanes' },
+      { id: 'SPORTS', name: 'Sports Arcade', rect: [-3.45, 7.8, -8.2, -3.45], finish: 'hockey' },
+      { id: 'ARCADE', name: 'Arcade Midway & Prize Cranes', rect: [7.8, 17.95, -8.2, -3.45], finish: 'arcade' },
+      { id: 'VR', name: 'VR & Simulation Arena', rect: [7.9, 13.3, -3.45, 3.4], finish: 'vr' },
+      { id: 'HUB', name: 'Play Card Hub & Prize Shop', rect: [7.9, 13.05, 3.5, 7.8], finish: 'counter' },
+      { id: 'RACE', name: 'Racing Simulators', rect: [13.05, 17.95, 3.5, 7.8], finish: 'racing' },
+      { id: 'KIDS', name: 'Little Terra Children\'s Play Park', rect: [7.9, 17.95, 7.8, 13.1], finish: 'kids' },
     ],
   },
 }
 
-/* ---------- fourth floor: food court and cinema ---------- */
+/* ---------- fourth floor: food court and a two-screen cinema ---------- */
 
 const outletsAlong = (ids: number, names: [string, string][], rect: (i: number) => Rect, front: (r: Rect) => Front): Unit[] =>
   names.map(([name, use], i) => {
@@ -462,15 +460,15 @@ const F4: FloorPlan = {
     id: 'CINEMA',
     name: 'Terranova Cinemas',
     rects: [[0.6, ENV.x1, ZSC1, VZ0], [XV1, ENV.x1, VZ0, ENV.z1]],
-    doors: [{ axis: 'x', at: 0.6, from: ZRG_U, to: VZ0, door: 3.6 }, { axis: 'x', at: XV1, from: 4.4, to: 7.8, door: 2.4 }],
+    doors: [{ axis: 'x', at: 0.6, from: -7.6, to: -3.9, door: 3.7 }, { axis: 'x', at: XV1, from: 4.9, to: 7.3, door: 2.4 }],
     zones: [
-      { id: 'AUDI1', name: 'Audi 1', rect: [0.8, 9.2, ZSC1, -8.0], finish: 'audi' },
-      { id: 'AUDI2', name: 'Audi 2', rect: [9.4, ENV.x1, ZSC1, -8.0], finish: 'audi' },
-      { id: 'AUDI3', name: 'Audi 3 · Recliners', rect: [XE, ENV.x1, 3.7, ENV.z1], finish: 'audi' },
-      { id: 'BOX', name: 'Box Office', rect: [1.0, 4.6, -7.8, -7.0], finish: 'boxoffice' },
-      { id: 'CANDY', name: 'Popcorn & Concessions', rect: [11.5, 12.9, -2.8, 3.0], finish: 'concession' },
-      { id: 'CWC', name: 'Cinema Washrooms', rect: [13.1, ENV.x1, ZRG_U, -3.4], finish: 'cinemaWc' },
-      { id: 'LOBBY', name: 'Cinema Lobby', rect: [XV1, XE, 3.7, ENV.z1], finish: 'foyer' },
+      { id: 'AUDI1', name: 'Audi 1 · Platinum Recliners', rect: [0.6, 9.1, ZSC1, -7.8], finish: 'audi' },
+      { id: 'AUDI2', name: 'Audi 2 · Emerald Recliners', rect: [9.1, ENV.x1, ZSC1, -7.8], finish: 'audi' },
+      { id: 'CONC', name: 'Auditorium Concourse', rect: [0.6, ENV.x1, -7.8, VZ0], finish: 'foyer' },
+      { id: 'BOX', name: 'Box Office', rect: [2.7, 7.1, -7.8, -6.1], finish: 'boxoffice' },
+      { id: 'CANDY', name: 'Popcorn & Concessions', rect: [11.0, 16.0, -7.8, -6.0], finish: 'concession' },
+      { id: 'LOBBY', name: 'Cinema Lobby & Lounge', rect: [XV1, ENV.x1, VZ0, ENV.z1], finish: 'foyer' },
+      { id: 'CWC', name: 'Cinema Washrooms', rect: [13.5, ENV.x1, 3.7, 8.3], finish: 'cinemaWc' },
     ],
   },
 }

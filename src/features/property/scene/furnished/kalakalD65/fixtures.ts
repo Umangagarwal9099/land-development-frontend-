@@ -53,7 +53,11 @@ export function stepCircuits(delta: number) {
       l.userData.level = k
       l.intensity = (l.userData.full as number) * k
     }
-    for (const m of c.glows) m.emissive.copy(m.userData.full).multiplyScalar(k)
+    // A finish added to the circuit after it was last switched has no remembered colour yet.
+    for (const m of c.glows) {
+      m.userData.full ??= m.emissive.clone()
+      m.emissive.copy(m.userData.full).multiplyScalar(k)
+    }
     if (c.level === target) fading.delete(c)
   }
   return fading.size > 0
