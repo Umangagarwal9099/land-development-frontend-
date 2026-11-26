@@ -15,13 +15,22 @@ export function rng(seed: number) {
   }
 }
 
-function canvas(w: number, h: number, paint: Paint): HTMLCanvasElement {
+/**
+ * Paints a finish on a canvas.
+ *
+ * `readable` asks for the canvas to be kept in CPU memory (`willReadFrequently`), which is what a
+ * relief map needs: it reads every pixel back, and reading a GPU-backed canvas stalls on a
+ * readback each time. It is the wrong choice for everything else, because it also means Skia
+ * rasterizes the painting on the CPU: of a mall's 985 finishes and 431 megapixels, five in six
+ * are never read, and asking all of them to be readable spent about 12 s of a 32 s load
+ * rasterizing in software (measured as CanvasRenderingContext2D::FinalizeFrame). So a colour
+ * finish is painted on the GPU, and a relief gets a readable canvas of its own.
+ */
+function canvas(w: number, h: number, paint: Paint, readable = false): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  // Kept in CPU memory: relief maps read every finish back, and reading a GPU-backed canvas stalls
-  // on a readback each time (it was most of a model's build time).
-  paint(c.getContext('2d', { willReadFrequently: true })!, w, h)
+  paint(c.getContext('2d', readable ? { willReadFrequently: true } : undefined)!, w, h)
   return c
 }
 
@@ -383,34 +392,10 @@ export class TextureLibrary {
 
   /** A repeat-matched tangent-space normal map derived from the finish's painted height detail. */
   normalFinish(name: Finish, repeatX = 1, repeatY = 1): Texture {
-    let source = this.base.get(name)
-    if (!source) {
-      const [w, h, paint] = PAINTERS[name]
-      source = this.make(canvas(w, h, paint))
-      this.base.set(name, source)
-    }
-    return this.normalTexture(name, source.image as HTMLCanvasElement, repeatX, repeatY)
-  }
-
-  /** Relief companion for a bespoke painted surface, cached by its material name. */
-  normalPainted(name: string, w: number, h: number, paint: Paint, repeatX = 1, repeatY = 1): Texture {
-    const key = `${name}@${w}x${h}`
-    let source = this.relief.get(key)
-    if (!source) {
-      // The colour pass of the same painting, if a model has made it, saves painting it twice.
-      const painted = paintings.get(paint)?.get(`${w}x${h}`)?.image as HTMLCanvasElement | undefined
-      source = this.makeNormal(painted ?? canvas(w, h, paint))
-      this.relief.set(key, source)
-    }
-    const clone = source.clone()
-    clone.repeat.set(repeatX, repeatY)
-    return clone
-  }
-
-  private normalTexture(name: string, source: HTMLCanvasElement, repeatX: number, repeatY: number): Texture {
     let base = this.relief.get(name)
     if (!base) {
-      base = this.makeNormal(source)
+      const [w, h, paint] = PAINTERS[name]
+      base = this.makeNormal(canvas(w, h, paint, true))
       this.relief.set(name, base)
     }
     const clone = base.clone()
@@ -418,31 +403,43 @@ export class TextureLibrary {
     return clone
   }
 
+  /** Relief companion for a bespoke painted surface, cached by its material name. */
+  normalPainted(name: string, w: number, h: number, paint: Paint, repeatX = 1, repeatY = 1): Texture {
+    const key = `${name}@${w}x${h}`
+    let source = this.relief.get(key)
+    if (!source) {
+      source = this.makeNormal(canvas(w, h, paint, true))
+      this.relief.set(key, source)
+    }
+    const clone = source.clone()
+    clone.repeat.set(repeatX, repeatY)
+    return clone
+  }
+
   private makeNormal(source: HTMLCanvasElement): Texture {
     const { width, height } = source
-    const pixels = source.getContext('2d')!.getImageData(0, 0, width, height).data
-    const luminance = (x: number, y: number) => {
-      const i = (y * width + x) * 4
-      return (pixels[i] * 0.2126 + pixels[i + 1] * 0.7152 + pixels[i + 2] * 0.0722) / 255
-    }
-    const data = new Uint8Array(width * height * 4)
-    for (let y = 0; y < height; y++)
+    const pixels = source.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, width, height).data
+    // Luminance once per pixel into a flat pass, rather than four times over inside the gradient
+    // loop (each neighbour was being weighted again for every pixel that looked at it).
+    const n = width * height
+    const lum = new Float32Array(n)
+    for (let i = 0, p = 0; i < n; i++, p += 4) lum[i] = (pixels[p] * 0.2126 + pixels[p + 1] * 0.7152 + pixels[p + 2] * 0.0722) / 255
+    const data = new Uint8Array(n * 4)
+    for (let y = 0; y < height; y++) {
+      const row = y * width
+      const up = ((y + 1) % height) * width
+      const down = ((y + height - 1) % height) * width
       for (let x = 0; x < width; x++) {
-        const dx = (luminance((x + 1) % width, y) - luminance((x + width - 1) % width, y)) * 2.2
-        const dy = (luminance(x, (y + 1) % height) - luminance(x, (y + height - 1) % height)) * 2.2
-        let nx = -dx
-        let ny = -dy
-        let nz = 1
-        const length = Math.hypot(nx, ny, nz)
-        nx /= length
-        ny /= length
-        nz /= length
-        const i = (y * width + x) * 4
-        data[i] = Math.round((nx * 0.5 + 0.5) * 255)
-        data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255)
-        data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255)
+        const dx = (lum[row + ((x + 1) % width)] - lum[row + ((x + width - 1) % width)]) * 2.2
+        const dy = (lum[up + x] - lum[down + x]) * 2.2
+        const length = Math.sqrt(dx * dx + dy * dy + 1)
+        const i = (row + x) * 4
+        data[i] = Math.round((-dx / length) * 127.5 + 127.5)
+        data[i + 1] = Math.round((-dy / length) * 127.5 + 127.5)
+        data[i + 2] = Math.round((1 / length) * 127.5 + 127.5)
         data[i + 3] = 255
       }
+    }
     const texture = new DataTexture(data, width, height, RGBAFormat)
     texture.flipY = true
     texture.wrapS = texture.wrapT = RepeatWrapping

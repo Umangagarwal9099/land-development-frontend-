@@ -1,6 +1,7 @@
-import { Group, Mesh, type BufferGeometry, type Color, type Euler, type Material, type Object3D, type Texture, type Vector2 } from 'three'
+import { BufferAttribute, Color, Group, Mesh, type BufferGeometry, type Euler, type Material, type Object3D, type Texture, type Vector2 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { computeBoundsTree } from 'three-mesh-bvh'
+import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh'
+import { whenIdle } from '../../../../lib/idle'
 
 /*
  * Real-time cost control for furnished design models. Built in code, a model is thousands of
@@ -15,18 +16,24 @@ const LIVE = /^(door_|drawer_|switch_|spin_|room_|amenity_|floor_|roof$|void_|au
 
 const KEEP = ['position', 'normal', 'uv', 'color'] as const
 
+/** No tint, for a pooled part whose material had no colour of its own. */
+const WHITE = new Color(1, 1, 1)
+
 /**
  * What a material looks like, so that identical ones built separately (a fresh material for each
  * panel or handle is the norm in the build code) merge into one draw call. Textures count by their
  * image and placement. Glowing materials are left keyed by identity: the day/night switch drives
  * their brightness one by one, and two that match tonight may not by day.
  */
-function look(m: Material): string {
+function look(m: Material, withColour = true): string {
   const e = (m as Material & { emissive?: Color; emissiveIntensity?: number }).emissive
   if (e && e.getHex() !== 0 && ((m as Material & { emissiveIntensity?: number }).emissiveIntensity ?? 0) > 0) return m.uuid
   const parts: string[] = [m.type]
   for (const [k, v] of Object.entries(m)) {
     if (k === 'uuid' || k === 'id' || k === 'name' || k === 'version' || k.startsWith('_')) continue
+    // Tint is the one difference that need not cost a draw call: it is baked per vertex instead
+    // (see mergeStatic). Dropping it from the key is what lets two finishes of one paint merge.
+    if (!withColour && (k === 'color' || k === 'vertexColors')) continue
     if (v === null || v === undefined) continue
     if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') parts.push(`${k}=${v}`)
     else if ((v as Color).isColor) parts.push(`${k}=${(v as Color).getHexString()}`)
@@ -40,8 +47,41 @@ function look(m: Material): string {
   return parts.join(';')
 }
 
+/**
+ * Which attributes a geometry brings, so only compatible ones are merged. Colour is left out:
+ * every part of a bucket is given one at the end if any of them needs it.
+ */
 function signature(g: BufferGeometry) {
-  return `${g.index ? 'i' : 'n'}|${KEEP.filter((a) => g.attributes[a]).join(',')}`
+  return `${g.index ? 'i' : 'n'}|${KEEP.filter((a) => a !== 'color' && g.attributes[a]).join(',')}`
+}
+
+/**
+ * Multiplies `colour` into the geometry's vertex colours, adding the attribute if it has none, so
+ * a part keeps the tint its own material gave it once it shares a material with others.
+ * three.js multiplies diffuse by the material colour, then by the vertex colour, then by the map,
+ * so moving the tint from one to the other leaves the shading identical.
+ */
+function bakeColour(g: BufferGeometry, colour: Color) {
+  const n = g.attributes.position.count
+  const existing = g.attributes.color
+  if (!existing) {
+    const data = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      data[i * 3] = colour.r
+      data[i * 3 + 1] = colour.g
+      data[i * 3 + 2] = colour.b
+    }
+    g.setAttribute('color', new BufferAttribute(data, 3))
+    return
+  }
+  // An existing colour attribute is the part's own shading; the material's tint multiplies it.
+  const data = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    data[i * 3] = existing.getX(i) * colour.r
+    data[i * 3 + 1] = existing.getY(i) * colour.g
+    data[i * 3 + 2] = existing.getZ(i) * colour.b
+  }
+  g.setAttribute('color', new BufferAttribute(data, 3))
 }
 
 function reverseWinding(g: BufferGeometry) {
@@ -88,8 +128,9 @@ export const LIVE_ON_PLAN = /^(room_|amenity_)/
 export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
   root.updateMatrixWorld(true)
   const toRoot = root.matrixWorld.clone().invert()
-  const buckets = new Map<string, { material: Material; cast: boolean; receive: boolean; small: boolean; parts: BufferGeometry[] }>()
+  const buckets = new Map<string, Bucket>()
   const looks = new Map<Material, string>()
+  const groupLooks = new Map<Material, string>()
   const merged: Mesh[] = []
 
   const visit = (o: Object3D) => {
@@ -110,12 +151,20 @@ export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
     g.clearGroups()
     let id = looks.get(material)
     if (id === undefined) looks.set(material, (id = look(material)))
+    // Two materials that differ only in tint share a bucket; the tint is baked per vertex below.
+    // A material keyed by identity (a glowing one, see `look`) keys its group the same way, so it
+    // is never pooled with another.
+    let group = groupLooks.get(material)
+    if (group === undefined) groupLooks.set(material, (group = id === material.uuid ? id : look(material, false)))
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
     const small = detail > 0 && o.geometry.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis() < detail
-    const key = `${id}|${small ? 's' : ''}${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${signature(g)}`
+    const key = `${group}|${small ? 's' : ''}${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${signature(g)}`
     let b = buckets.get(key)
-    if (!b) buckets.set(key, (b = { material, cast: o.castShadow, receive: o.receiveShadow, small, parts: [] }))
+    if (!b) buckets.set(key, (b = { material, cast: o.castShadow, receive: o.receiveShadow, small, parts: [], looks: new Set() }))
     b.parts.push(g)
+    b.materials ??= []
+    b.materials.push(material)
+    b.looks.add(id)
     merged.push(o)
   }
   visit(root)
@@ -124,7 +173,22 @@ export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
   for (const m of merged) m.removeFromParent()
   const statics = new Group()
   statics.name = 'static'
-  for (const { material, cast, receive, small, parts } of buckets.values()) {
+  for (const bucket of buckets.values()) {
+    const { cast, receive, small, parts, looks: kinds, materials } = bucket
+    let material = bucket.material
+    // A bucket holding more than one tint takes a shared material with the tint moved into the
+    // geometry. The material is cloned so the originals — which the model's own code still holds,
+    // for its lights and its day-to-night switch — are left exactly as they were.
+    if (kinds.size > 1 && materials) {
+      const shared = material.clone()
+      const tinted = shared as Material & { color?: Color; vertexColors: boolean }
+      // Every part of a pooled bucket gets the attribute, whether or not its material had a tint:
+      // mergeGeometries needs them all to carry the same ones.
+      for (let i = 0; i < parts.length; i++) bakeColour(parts[i], (materials[i] as Material & { color?: Color }).color ?? WHITE)
+      tinted.color?.setRGB(1, 1, 1)
+      tinted.vertexColors = true
+      material = shared
+    }
     const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
     for (const p of parts) if (p !== geometry) p.dispose()
     if (!geometry) continue
@@ -138,11 +202,96 @@ export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
   return { before, after: statics.children.length }
 }
 
+interface Bucket {
+  material: Material
+  cast: boolean
+  receive: boolean
+  small: boolean
+  parts: BufferGeometry[]
+  /** The material each part came with, for baking its tint when the bucket pools several. */
+  materials?: Material[]
+  /** How many distinct materials went in: one means the bucket keeps that material untouched. */
+  looks: Set<string>
+}
+
 /** Builds raycast acceleration trees ahead of time, so the first hover or tap isn't a stall. */
 export function prepareRaycast(root: Object3D) {
-  root.traverse((o) => {
-    if (!(o instanceof Mesh) || o.geometry.boundsTree) return
-    o.geometry.computeBoundsTree = computeBoundsTree
-    o.geometry.computeBoundsTree()
-  })
+  for (const g of raycastWork(root)) build(g)
 }
+
+const build = (g: BufferGeometry) => {
+  g.computeBoundsTree = computeBoundsTree
+  g.computeBoundsTree()
+}
+
+/**
+ * The geometries under `root` still wanting a raycast tree, the largest (and costliest to miss)
+ * first, with each mesh set to raycast through its tree.
+ *
+ * The trees were being built and then not used: three.js only reads one through
+ * `acceleratedRaycast`, and drei's <Bvh> installs that on the meshes it finds when it mounts —
+ * which is before a model built in code exists. Every hover was testing triangles one by one
+ * instead (measured: 15 ms a move on the mall, on every move of a drag).
+ */
+function raycastWork(root: Object3D): BufferGeometry[] {
+  const out: { g: BufferGeometry; size: number }[] = []
+  const seen = new Set<BufferGeometry>()
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    // oxlint-disable-next-line react/immutability -- three.js meshes are configured imperatively
+    if (o.raycast === Mesh.prototype.raycast) o.raycast = acceleratedRaycast
+    if (o.geometry.boundsTree || seen.has(o.geometry)) return
+    seen.add(o.geometry)
+    const g = o.geometry
+    out.push({ g, size: g.index ? g.index.count : (g.attributes.position?.count ?? 0) })
+  })
+  // Smallest first: a tree for a small part takes a fraction of a millisecond, while the handful
+  // of big merged meshes take about 14 ms each — those are left to the end, where the queue has
+  // the best chance of a real pause to build them in.
+  out.sort((a, b) => a.size - b.size)
+  return out.map((x) => x.g)
+}
+
+/**
+ * The same trees, built a slice at a time out of the way of the frames.
+ *
+ * Built all at once this is seconds of work on a large model (measured: 2.8 s for a mall's twelve
+ * thousand geometries), and it held the loading screen for all of it although nothing can be
+ * hovered or walked into until the model is on screen. The big meshes — the merged shell and
+ * floors, which every ray meets first — are built first, so picking is fast from the start and
+ * the long tail of small parts catches up behind it.
+ */
+export function prepareRaycastGradually(root: Object3D) {
+  const queue = raycastWork(root)
+  let at = 0
+  const job = {
+    finish: () => {
+      pending.delete(job)
+      while (at < queue.length) build(queue[at++])
+    },
+  }
+  pending.add(job)
+  const slice = () => {
+    if (!pending.has(job)) return
+    const end = performance.now() + RAYCAST_SLICE_MS
+    while (at < queue.length && performance.now() < end) build(queue[at++])
+    if (at < queue.length) whenIdle(slice)
+    else pending.delete(job)
+  }
+  whenIdle(slice)
+}
+
+/** Raycast-tree building still queued for idle time. */
+const pending = new Set<{ finish: () => void }>()
+
+/**
+ * Builds every raycast tree still waiting, at once. Called where the trees must all be there
+ * before the next step: a walker's collider meets the house through them, and a mesh without one
+ * would not stop them.
+ */
+export function finishRaycast() {
+  for (const job of [...pending]) job.finish()
+}
+
+/** How long each slice of raycast-tree building may hold the main thread. */
+const RAYCAST_SLICE_MS = 4

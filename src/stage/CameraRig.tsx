@@ -1,6 +1,6 @@
 import { CameraControls, CameraControlsImpl } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { MathUtils, type PerspectiveCamera } from 'three'
 import { BASE_SMOOTH_TIME } from '../lib/camera'
 import { useStageStore } from '../store/stage'
@@ -17,6 +17,8 @@ const TURNTABLE_SPEED = 0.16
  */
 const WHEEL_SMOOTH_TIME = 0.09
 const WHEEL_IDLE_MS = 180
+/** How long after the camera stops before hover picking resumes (see usePickingPause). */
+const PICKING_RESUME_MS = 120
 /** Distance change per pixel of wheel delta: a mouse notch (~100 px) is about a fifth; a pinch tracks the fingers. */
 const WHEEL_ZOOM_PER_PX = 0.0022
 const PINCH_ZOOM_PER_PX = 0.011
@@ -67,6 +69,7 @@ export function CameraRig() {
   const autoRotate = useStageStore((s) => s.autoRotate)
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
+  usePickingPause(ref)
 
   useEffect(() => {
     const c = ref.current
@@ -215,4 +218,48 @@ export function CameraRig() {
       restThreshold={0.004}
     />
   )
+}
+
+/**
+ * Hover picking stands aside while the camera moves.
+ *
+ * R3F raycasts the scene on every pointer move so hovers can be reported. On a model of some
+ * sixteen thousand parts that costs about 15 ms — measured — and a mouse sends a move with every
+ * frame of a drag, so an orbit paid for a full raycast on top of the frame it was already drawing.
+ * Dragging, zooming and flying, nothing is hovered anyway (the pointer is holding the model, not
+ * pointing at it), so picking is switched off for the duration and switched back on shortly after
+ * the camera settles. Clicks and taps are unaffected: a press re-enables it before the raycast
+ * that resolves the click.
+ */
+function usePickingPause(ref: RefObject<CameraControls | null>) {
+  const events = useThree((s) => s.events)
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    let resume = 0
+    const pause = () => {
+      // oxlint-disable-next-line react/immutability -- R3F's event state is mutated imperatively
+      events.enabled = false
+      window.clearTimeout(resume)
+      resume = window.setTimeout(() => (events.enabled = true), PICKING_RESUME_MS)
+    }
+    const play = () => {
+      window.clearTimeout(resume)
+      // oxlint-disable-next-line react/immutability -- R3F's event state is mutated imperatively
+      events.enabled = true
+    }
+    c.addEventListener('control', pause)
+    c.addEventListener('transitionstart', pause)
+    c.addEventListener('rest', play)
+    const el = events.connected instanceof HTMLElement ? events.connected : null
+    el?.addEventListener('pointerdown', play, true)
+    return () => {
+      c.removeEventListener('control', pause)
+      c.removeEventListener('transitionstart', pause)
+      c.removeEventListener('rest', play)
+      el?.removeEventListener('pointerdown', play, true)
+      window.clearTimeout(resume)
+      events.enabled = true
+    }
+  }, [ref, events])
 }

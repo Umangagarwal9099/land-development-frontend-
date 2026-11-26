@@ -1,8 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Object3D } from 'three'
+import type { Object3D, PerspectiveCamera } from 'three'
 import type { FurnishedDesign, Room } from '../../../api/types'
 import { disposeObject, prepareOnGpu } from '../../../lib/three'
+import { DetailLod } from './furnished/detail'
 import { useStageStore } from '../../../store/stage'
 import { useViewerStore } from '../../../store/viewer'
 import { useWalkStore } from '../../../store/walk'
@@ -46,7 +47,18 @@ function useBuiltModel(design: FurnishedDesign): Model | null {
     if (model) return
     setLoading({ label: 'Building the model', progress: 0.02 })
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => setBuilt({ design, model: furnishedModel(design) }))
+      frame = requestAnimationFrame(() => {
+        const t0 = performance.now()
+        const m = furnishedModel(design)
+        const t1 = performance.now()
+        setBuilt({ design, model: m })
+        if (import.meta.env.DEV) {
+          const t2 = performance.now()
+          ;(window as unknown as { __builtAt: number }).__builtAt = t2
+          queueMicrotask(() => console.log(`[perf] furnishedModel ${Math.round(t1 - t0)} ms | setBuilt call ${Math.round(t2 - t1)} ms | microtask at +${Math.round(performance.now() - t2)} ms`))
+          setTimeout(() => console.log(`[perf] next task at +${Math.round(performance.now() - t2)} ms`), 0)
+        }
+      })
     })
     return () => cancelAnimationFrame(frame)
   }, [design, model, setLoading])
@@ -54,6 +66,13 @@ function useBuiltModel(design: FurnishedDesign): Model | null {
 }
 
 function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView = false, rooms = [], onReady }: Props & { model: Model }) {
+  if (import.meta.env.DEV) {
+    const w = window as unknown as { __builtAt?: number; __renderedAt?: number }
+    if (w.__builtAt && !w.__renderedAt) {
+      w.__renderedAt = performance.now()
+      console.log(`[perf] setBuilt -> Furnished render: ${Math.round(w.__renderedAt - w.__builtAt)} ms`)
+    }
+  }
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
   const camera = useThree((s) => s.camera)
@@ -65,6 +84,10 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
   // after entering aren't a stall. The stage loader shows each stage's real progress meanwhile.
   useEffect(() => {
     let live = true
+    if (import.meta.env.DEV) {
+      const at = (window as unknown as { __builtAt?: number }).__builtAt
+      if (at) console.log(`[perf] react mount of model tree: ${Math.round(performance.now() - at)} ms`)
+    }
     setLoading({ label: 'Uploading finishes', progress: 0.3 })
     void prepareOnGpu(model.root, gl, camera, scene, {
       live: () => live,
@@ -84,6 +107,10 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
     }
   }, [model, invalidate])
 
+  // Fine detail is drawn only while it would cover a pixel or more (see DetailLod). Rebuilt
+  // whenever the model gains parts (a basement built, a floor's fittings arriving).
+  const detail = useRef<DetailLod | null>(null)
+
   // Light the room being viewed (or the exterior), from the model's light pool.
   const walkingNow = useWalkStore((s) => s.active)
   const zone = roomView && selectedMesh ? selectedMesh : 'exterior'
@@ -94,6 +121,12 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
     invalidate()
   }, [model, zone, invalidate, walkingNow])
   useFrame((state, delta) => {
+    // Fine detail comes and goes with how big it would be on screen; a change needs another frame.
+    // The shadow map is deliberately left alone: a part crossing the threshold is about a pixel
+    // across, so is its shadow, and redrawing the map for it would cost more than it could show —
+    // a zoom crosses the threshold on some part almost every frame.
+    const lod = detail.current
+    if (lod && lod.frame(state.camera as PerspectiveCamera, state.size.height * state.viewport.dpr)) state.invalidate()
     // Light switches fade their circuits over a few frames; keep frames coming until they settle.
     if (stepCircuits(delta)) state.invalidate()
     model.syncLights?.()
@@ -120,6 +153,19 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
   }, [model, daylight, invalidate])
 
   const basementReady = useBasement(model, onReady)
+
+  // Fine detail is drawn only while it would cover a pixel or more (see DetailLod). Rebuilt when
+  // the model gains parts, which for these designs means a basement built on demand.
+  useEffect(() => {
+    const lod = new DetailLod(model.root)
+    detail.current = lod
+    if (import.meta.env.DEV) (window as unknown as { __lod?: DetailLod }).__lod = lod
+    invalidate()
+    return () => {
+      detail.current = null
+      lod.dispose()
+    }
+  }, [model, basementReady, invalidate])
 
   // Leaving the property releases a one-off model from GPU memory. A kept model stays for the next
   // visit, with its doors, drawers and fittings put back as they were found.

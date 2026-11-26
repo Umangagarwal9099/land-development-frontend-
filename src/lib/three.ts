@@ -66,12 +66,73 @@ export function prepareOnGpu(
   return new Promise((resolve) => {
     const upload = () => {
       if (!live()) return resolve()
-      const end = performance.now() + 6
+      const end = performance.now() + UPLOAD_SLICE_MS
       while (queue.length && performance.now() < end) gl.initTexture(queue.pop()!)
       onProgress?.(1 - queue.length / total)
-      if (queue.length) requestAnimationFrame(upload)
-      else gl.compileAsync(root, camera, scene).then(() => resolve(), () => resolve())
+      if (queue.length) yieldThen(upload)
+      else compileAll(root, gl, camera, scene).then(resolve, resolve)
     }
-    requestAnimationFrame(upload)
+    yieldThen(upload)
   })
+}
+
+/**
+ * Compiles every program the model can ever need, including the parts it is not showing yet.
+ *
+ * three.js compiles what it can see (`compile` walks the *visible* graph), and a model shows a
+ * floor's fittings only while that floor can be seen. Left out, those programs link the first
+ * time the floor is revealed — synchronously, inside that frame: measured at 350 ms, a visible
+ * lurch mid-orbit. Everything is shown for the length of the compile, then put back exactly as
+ * it was, so it is all linked once, behind the loading screen, and revealing costs nothing.
+ */
+function compileAll(root: Object3D, gl: WebGLRenderer, camera: Camera, scene: Scene): Promise<void> {
+  const hidden: Object3D[] = []
+  root.traverse((o) => {
+    if (!o.visible) {
+      hidden.push(o)
+      o.visible = true
+    }
+  })
+  const done = () => {
+    // The shadow pass draws through depth materials of its own, which `compile` does not reach:
+    // one shadow map drawn here, with everything still shown, links those too, so a floor coming
+    // into view later costs no more than drawing it.
+    try {
+      gl.shadowMap.needsUpdate = true
+      gl.render(scene, camera)
+    } catch {
+      // A renderer torn down mid-load has nothing to warm.
+    }
+    for (const o of hidden) o.visible = false
+    gl.shadowMap.needsUpdate = true
+  }
+  return gl.compileAsync(root, camera, scene).then(done, done)
+}
+
+/**
+ * How long each slice of texture uploading may hold the main thread. A thousand finishes at a
+ * few milliseconds each is seconds of work however it is divided; what matters is that the
+ * loading screen keeps animating, so the thread is handed back between slices.
+ */
+const UPLOAD_SLICE_MS = 12
+
+/**
+ * Hands the thread back for a turn, then continues. A task queued this way runs as soon as the
+ * browser has drawn, rather than waiting for the next animation frame: paced by frames, a 12 ms
+ * slice every 16.7 ms left the thread idle a third of the time, and uploading a mall's twelve
+ * hundred finishes spent most of its wall-clock time waiting (measured: 13 s of a 35 s load).
+ */
+let sinceFrame = 0
+const yieldThen = (job: () => void) => {
+  // Every so often the wait is for a frame instead, so the loading screen's own animation gets one.
+  if (++sinceFrame % 6 === 0) {
+    requestAnimationFrame(job)
+    return
+  }
+  const channel = new MessageChannel()
+  channel.port1.onmessage = () => {
+    channel.port1.close()
+    job()
+  }
+  channel.port2.postMessage(0)
 }

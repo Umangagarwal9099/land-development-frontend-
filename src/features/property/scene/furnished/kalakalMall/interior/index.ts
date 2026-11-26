@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Camera, type MeshStandardMaterial, type Object3D } from 'three'
+import { Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Camera, type Material, type MeshStandardMaterial, type Object3D } from 'three'
 import { GOLD } from '../../../../../../lib/palette'
 import { Kit } from '../../kit'
 import { mergeStatic } from '../../optimize'
@@ -28,6 +28,24 @@ export { FLOORS } from './units'
 
 /** Kept whole when a floor merges: everything that moves, is operated, or is found by name. */
 const LIVE = /^(door_|drawer_|button_|switch_|liftdoor_|liftcar_|live_|room_|esc_walk_|void_|autoleaf_|info_)/
+/**
+ * Of those, the ones shown only on the floor being looked at. A fitted mall floor holds hundreds
+ * of them — a shop's cabinet doors, its drawers, its light switches, the info hotspot on every
+ * piece of stock — and each is a draw call of its own. Five floors of them drawn at once was most
+ * of the frame (measured: 13,000 draw calls at 6.2 µs each, and draw calls were 92% of the cost),
+ * which is why the hospital, built the same way, shows a floor's at a time. The mall now does too.
+ */
+const LOCAL = /^(door_|drawer_|switch_|info_|button_)/
+/**
+ * A shop's display pieces (its stock, its rides, its machines) are shown with their floor too.
+ * The atrium's own — the escalators, the ribbons, the chandelier — are seen from the whole height
+ * of the void and from outside, so they stay.
+ */
+const LOCAL_LIVE = /^live_(?!esc_|atrium_|chandelier_|crown_)/
+/** Pieces smaller than this (radius, m) are a floor's fittings rather than its structure. */
+const DETAIL = 0.5
+/** How far out the ground floor's interior still reads through the entrance glazing, metres. */
+const OUTSIDE_REACH = 150
 
 export interface MallInterior {
   root: Group
@@ -97,7 +115,35 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
 
   // Glass panels never overlap much: they merge like the rest instead of a draw call each.
   for (const mat of [m.shopGlass, m.railGlass, lux.glassClear, lux.smokeGlass, lux.amberGlass]) mat.userData.mergeable = true
-  for (const g of floors) mergeStatic(g, LIVE)
+  // Each floor's static parts into a mesh per material, its fittings (anything under half a metre)
+  // merged apart as `detail`, and the operable parts listed so a floor's can be shown on their own.
+  const local: Object3D[][] = []
+  const details: Object3D[][] = []
+  for (const g of floors) {
+    // Small see-through pieces (a shop's glazing, its vitrines, glassware on a shelf) never
+    // overlap one another much, so they merge like the rest instead of a draw call each; the mall
+    // was drawing 1,600 of them. The hospital's floors are merged the same way.
+    g.traverse((o) => {
+      const mat = (o as Mesh).material as Material | undefined
+      if ((o as Mesh).isMesh && mat && !Array.isArray(mat) && mat.transparent) mat.userData.mergeable = true
+    })
+    mergeStatic(g, LIVE, DETAIL)
+    const d: Object3D[] = []
+    // The floor's own merged group is the last child mergeStatic added (baked parts have their own).
+    const statics = g.children[g.children.length - 1]
+    if (statics?.name === 'static') for (const c of statics.children) if (c.userData.detail) d.push(c)
+    details.push(d)
+    const l: Object3D[] = []
+    const visit = (o: Object3D) => {
+      if (LOCAL.test(o.name) || LOCAL_LIVE.test(o.name)) {
+        l.push(o)
+        return
+      }
+      for (const c of o.children) visit(c)
+    }
+    visit(g)
+    local.push(l)
+  }
 
   let view: ModelView = { level: null, walking: false, room: null }
   let walkLevel: number | null = null
@@ -106,8 +152,16 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
     return r ? (r[1] === 'g' ? 0 : Number(r[1])) : null
   }
   const focus = () => (view.walking ? walkLevel : (roomLevel(view.room) ?? (view.level !== null && view.level >= 0 ? view.level : null)))
+  /** With no floor chosen: the floors the camera is close to and level with, seen into from the atrium. */
+  let near: boolean[] = FLOORS.map(() => false)
   const apply = () => {
     const f = focus()
+    local.forEach((list, level) => {
+      for (const o of list) o.visible = level === f || (f === null && near[level])
+    })
+    details.forEach((list, level) => {
+      for (const o of list) o.visible = f === null ? near[level] : level === f
+    })
     hotspots.forEach((list, level) => {
       for (const o of list) o.visible = !view.walking && level === f
     })
@@ -175,7 +229,22 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
       const indoors = p.x > ENV.x0 - 1 && p.x < ENV.x1 + 1 && p.z > ENV.z0 - 1 && p.z < ENV.z1 + 1 && p.y < ROOF
       // Running while they can be seen: inside the building, or looking into a floor from above.
       running = frustum.intersectsBox(atrium) && (indoors || focus() !== null) && escalators.some((esc) => shown(esc.group))
-      return running
+      let changed = false
+      if (focus() === null) {
+        // Which floors' fittings can be seen from here. Above the ground the facade is a solid
+        // skin — nothing of those floors shows from outside — while the ground floor is glazed
+        // all round the entrance, so its interior reads from well back. From inside, the floor
+        // the camera stands on and the galleries it overlooks across the atrium.
+        const next = indoors
+          ? LEVELS.map((y) => p.y > y - 6 && p.y < y + 10)
+          : LEVELS.map((_, i) => i === 0 && Math.hypot(p.x - (ENV.x0 + ENV.x1) / 2, p.z - (ENV.z0 + ENV.z1) / 2) < OUTSIDE_REACH)
+        if (!next.every((v, i) => v === near[i])) {
+          near = next
+          apply()
+          changed = true
+        }
+      }
+      return running || changed
     },
     zoneAt: (x, y, z) => {
       if (x < ENV.x0 - 1.2 || x > ENV.x1 + 1.2 || z < ENV.z0 - 1.2 || z > ENV.z1 + 1.2 || y < LEVELS[0] - 0.6 || y > ROOF) return null

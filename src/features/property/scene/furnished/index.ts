@@ -12,7 +12,7 @@ import { buildKalakalD65, SITE as KALAKAL_D65_SITE } from './kalakalD65'
 import { buildKalakalMall, SITE as KALAKAL_MALL_SITE } from './kalakalMall'
 import { MALL_BASEMENT } from './kalakalMall/basement'
 import { buildNyshasHaven, SITE as NYSHAS_HAVEN_SITE } from './nyshasHaven'
-import { DETAIL_RADIUS, LIVE_ON_PLAN, mergeStatic, prepareRaycast } from './optimize'
+import { DETAIL_RADIUS, LIVE_ON_PLAN, mergeStatic, prepareRaycastGradually } from './optimize'
 import type { FurnishedModel } from './shared'
 
 export type { FurnishedModel }
@@ -75,10 +75,16 @@ export function furnishedModel(design: FurnishedDesign, onPlot = false): Furnish
   const key = `${design}${onPlot ? ':plot' : ''}`
   let model = built.get(key)
   if (!model) {
+    const mark = import.meta.env.DEV ? performance.now() : 0
     model = build()
+    if (import.meta.env.DEV) console.log(`[perf] build ${key}: ${Math.round(performance.now() - mark)} ms`)
+    const merged = import.meta.env.DEV ? performance.now() : 0
     if (onPlot) mergeStatic(model.root, LIVE_ON_PLAN, DETAIL_RADIUS)
     else mergeStatic(model.root)
-    prepareRaycast(model.root)
+    if (import.meta.env.DEV) console.log(`[perf] mergeStatic ${key}: ${Math.round(performance.now() - merged)} ms`)
+    // Off the critical path: the model goes on screen first, its raycast trees catch up behind it
+    // (the biggest meshes first, so picking is fast straight away). A walk waits for the rest.
+    prepareRaycastGradually(model.root)
     built.set(key, model)
   }
   return model

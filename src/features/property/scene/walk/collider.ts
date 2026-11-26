@@ -1,5 +1,6 @@
 import { DoubleSide, InstancedMesh, Line3, Matrix3, Matrix4, Mesh, MeshBasicMaterial, Ray, Sphere, Vector3, Box3, type Material, type Object3D } from 'three'
 import type { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh'
+import { finishRaycast } from '../furnished/optimize'
 
 /**
  * Nodes that aren't solid: room hotspots' floor overlays, the earth a basement is cut from in the
@@ -42,6 +43,9 @@ export class Collider {
   private parts: Part[] = []
 
   constructor(root: Object3D) {
+    // Raycast trees are built in idle time after a model goes on screen; a walker meets the house
+    // through them, so any still waiting are finished before the first step.
+    finishRaycast()
     root.updateMatrixWorld(true)
     const visit = (o: Object3D) => {
       if (GHOST.test(o.name)) return

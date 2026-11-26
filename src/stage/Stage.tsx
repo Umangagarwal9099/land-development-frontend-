@@ -133,6 +133,7 @@ function ShadowCache() {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
   const last = useRef('')
+  const due = useRef(0)
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
@@ -141,6 +142,13 @@ function ShadowCache() {
     }
   }, [gl])
   useFrame(() => {
+    // The fingerprint costs about 3 ms over a mall's thirty-five thousand objects: a fifth of a
+    // frame, spent on frames where nothing but the camera had moved. A door, a lift or a light
+    // marks the map dirty where it changes; this only has to catch what doesn't say so itself,
+    // and a tenth of a second late is far less than the move it is following.
+    const now = performance.now()
+    if (now < due.current) return
+    due.current = now + SHADOW_CHECK_MS
     const signature = shadowSignature(scene)
     if (signature === last.current) return
     last.current = signature
@@ -150,6 +158,9 @@ function ShadowCache() {
   })
   return null
 }
+
+/** How often the shadow fingerprint is taken (see ShadowCache). */
+const SHADOW_CHECK_MS = 100
 
 /** A scene whose data or model fails renders nothing; the screen on top shows the error state. */
 class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
