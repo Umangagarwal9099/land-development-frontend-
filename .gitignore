@@ -30,3 +30,6 @@ public/decoders
 
 # Original export, over GitHub's 100 MB limit; public/videos/nyshas-haven-film.mp4 is the compressed copy
 public/videos/Nysha’s Haven.mp4
+
+# Rendered presentation images (regenerable; 74 MB of PNGs)
+hotel-renders

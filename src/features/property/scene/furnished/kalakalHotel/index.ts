@@ -13,6 +13,7 @@ import { buildPodium } from './podium'
 import { buildContext, buildSite, SITE } from './site'
 import { buildStarbucks } from './starbucks'
 import { buildBackBlock } from './annex'
+import { buildBlocking } from './blocking'
 
 export { SITE }
 
@@ -24,6 +25,11 @@ export { SITE }
  * cup set into the main block at the north end of the front. Parking is in two basements reached
  * by a covered ramp down the south side; behind the hotel, only the pool deck. See plan.ts for how
  * the references were fitted to the 124′3″ × 340′7″ east-facing plot.
+ *
+ * Inside it, the Phase 1 space plan (program.ts, blocking.ts): the floor-wise division into
+ * functional zones, built as floor plates, blocking partitions and a lettered plan drawing a
+ * level. It is shown only while a floor is chosen on the viewer's level rail, so the exterior
+ * reads exactly as it did before.
  */
 
 type Zone = [x0: number, x1: number, z0: number, z1: number]
@@ -59,6 +65,8 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   buildPodium(ctx, building)
   buildBackBlock(ctx, building)
   buildStarbucks(ctx, building)
+  // The space plan goes in the property view only; the master plan shows the hotel from outside.
+  const blocking = context ? buildBlocking(ctx, building) : undefined
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -104,9 +112,13 @@ export function buildKalakalHotel(context = true): FurnishedModel {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
     }
-    // By day the glass reads mostly as reflection; at dusk the lit floors show through it.
+    // By day the clear glass reads mostly as reflection; at dusk the lit rooms show through it.
     for (const m of clearGlass) m.opacity = day ? 0.55 : 0.3
     c.shopGlass.opacity = day ? 0.58 : 0.3
+    // The curtain wall's black glass stays near-solid: by day a mirror of the sky, at dusk almost
+    // unbroken, so the empty shell behind it never reads as rooms.
+    c.darkGlass.opacity = day ? 0.93 : 0.88
+    c.darkGlass.envMapIntensity = day ? 1.25 : 0.6
   }
   setSky(false)
   const lifts: LiftHost | undefined = basement && {
@@ -122,5 +134,9 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     syncLights: () => pool.sync(),
     basement,
     lifts,
+    setView: (v) => blocking?.setLevel(v.walking ? null : v.level),
+    // The viewer drives `floor_*` groups itself (floors at or below the one chosen); the space
+    // plan wants none of them on until a floor is chosen, so it re-asserts that each frame.
+    frame: blocking && (() => blocking.frame()),
   }
 }

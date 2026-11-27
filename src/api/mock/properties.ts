@@ -1,4 +1,5 @@
 import type { Floor, MediaItem, Property, Room } from '../types'
+import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/kalakalHotel/program'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
 
@@ -623,6 +624,16 @@ function kalakalHotel(): Property {
     dimensions: { length: lengthFt, width: widthFt, unit: 'ft' }, areaSqft: Math.round(lengthFt * widthFt), description, specs, amenities, media: [],
   })
   const levels = basementFloors()
+  // The Phase 1 space plan's levels on the rail (see kalakalHotel/program.ts): choosing one cuts
+  // the building open above its partitions and shows that floor's zoning, labelled and dimensioned.
+  const body: [number, number, number, number] = [-17.5, -26.0, 14.4, 34.6]
+  const tower: [number, number, number, number] = [-12.0, 6.0, 14.4, 37.0]
+  levels.G.name = HOTEL_LEVELS[0].title
+  levels.G.cutY = HOTEL_LEVELS[0].cutY
+  levels.G.focus = body
+  const upper: Floor[] = HOTEL_LEVELS.slice(1).map((lv) => ({
+    id: id('floor'), name: lv.title, level: lv.level, groupName: `floor_${lv.label}`, cutY: lv.cutY, focus: lv.level >= 4 ? tower : body,
+  }))
   const rooms: Room[] = [
     area('Main Entrance & Lobby', 'amenity_entrance', [52, 30],
       'The drop-off under the deep, curved canopy: a thick silver blade edged along its top in warm LED light over a set-back fascia with its own LED line, its soffit lit by a grid of linear lights, on three brushed stainless columns. Behind it the double-height lobby\'s storefront of floor-to-ceiling glass in stainless frames with automatic sliding doors, opening onto a stone floor under a lit ceiling, the reception before a back-lit onyx wall, lounge seating under a ring chandelier, and the lift wall at the back, from which two lifts and a stair go down to the basements.',
@@ -661,7 +672,7 @@ function kalakalHotel(): Property {
       Height: 'Podium band 12.65 m, drum 23.1 m, roof shell 24.65 m, block behind the drum 26.15 m (parapet 26.9 m)', Plan: 'Podium up to 31.9 × 60.6 m; drum 14.4 m across; block behind it 15 × 17 m', 'Façade': 'Clear and back-painted curtain glass, silver aluminium bands, LED lines',
       Setbacks: 'South 7.0 m beside the ramp, 1.2 m behind it · north 4.5 m (service lane) · front 17 m to the glass · rear 25.7 m (pool deck)', Parking: '55 bays on B1 and B2; none above ground',
     },
-    model: { kind: 'furnished', design: 'kalakal-hotel' }, floors: levels.floors, rooms,
+    model: { kind: 'furnished', design: 'kalakal-hotel' }, floors: [...levels.floors, ...upper], rooms,
     // Camera positions in scene metres: +z east (the HMDA road), +x north. The lobby's doors are at (0, 33).
     presets: [
       { id: 'reference', name: 'As in the reference', position: [36, 20, 100], target: [-1, 12, 20], fov: 38 },
@@ -678,6 +689,14 @@ function kalakalHotel(): Property {
       { id: 'rear', name: 'Rear', position: [-40, 26, -100], target: [0, 10, -10], fov: 50 },
       { id: 'aerial', name: 'Aerial', position: [80, 80, 110], target: [0, 5, 0] },
       { id: 'top', name: 'Plan view', position: [0, 240, -0.01], target: [0, 0, 0] },
+      // The Phase 1 space plan, a floor at a time: looking down on the plan from the south-east.
+      { id: 'g-space-plan', name: 'Ground floor · space plan', position: [22, 72, 58], target: [-1.5, 0.15, 3], fov: 42, level: 0 },
+      { id: '1-space-plan', name: 'First floor · space plan', position: [22, 76, 58], target: [-1.5, 4.15, 3], fov: 42, level: 1 },
+      { id: '2-space-plan', name: 'Second floor · space plan', position: [22, 80, 58], target: [-1.5, 8.15, 3], fov: 42, level: 2 },
+      { id: '3-space-plan', name: 'Third level · space plan', position: [22, 84, 58], target: [-1.5, 12.15, 3], fov: 42, level: 3 },
+      { id: '4-space-plan', name: 'Fourth level · space plan', position: [26, 60, 62], target: [-2.0, 15.65, 20], fov: 40, level: 4 },
+      { id: '5-space-plan', name: 'Fifth level · space plan', position: [26, 62, 62], target: [-2.0, 19.15, 20], fov: 40, level: 5 },
+      { id: '6-space-plan', name: 'Sixth level · space plan', position: [26, 64, 62], target: [-4.0, 22.65, 16], fov: 40, level: 6 },
       { id: 'b1', name: 'B1 · overview', position: [36, 26, 66], target: [0, -3.3, 25], level: -1 },
       { id: 'b1-ramp', name: 'B1 · down the ramp', position: [-15.4, 1.0, 33], target: [-15.4, -3.0, 6], fov: 60, level: -1 },
       { id: 'b1-aisle', name: 'B1 · south aisle, eye level', position: [-9.25, -1.75, 46], target: [-9.25, -2.2, 10], fov: 60, level: -1 },

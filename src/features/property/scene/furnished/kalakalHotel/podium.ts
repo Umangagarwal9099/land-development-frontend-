@@ -127,22 +127,17 @@ const notchFor = (y0: number, y1: number) => (y0 >= CUP_TOP - 1e-6 ? 0 : Math.ma
 
 /* ---------- curtain walls ---------- */
 
-/** How deep the lit rooms are drawn behind the glass. */
-const ROOM = 3.0
-
 /**
- * Every storey round the outline: glass to the band's underside, a spandrel over each slab, silver
- * mullions at 1.5 m, and behind the glass a lit room (its back wall, ceiling and floor). The lobby's
- * front is left to the storefront (buildLobby); the notch to the cup.
+ * Every storey round the outline: black vision glass to the band's underside, a spandrel over each
+ * slab and silver mullions at 1.5 m. Nothing is drawn behind the glass — the curtain wall is dark
+ * enough to read as a solid face, and the floors inside are the space plan's (blocking.ts). The
+ * lobby's front is left to the storefront (buildLobby); the notch to the cup.
  */
 function buildCurtain(ctx: HotelCtx, parent: Object3D) {
   const { c, k } = ctx
   const glass = new Tris()
   const spandrel = new Tris()
   const nosing = new Tris()
-  const wall = new Tris()
-  const ceil = new Tris()
-  const floor = new Tris()
   const mullions = new Group()
   mullions.name = 'mullions'
   parent.add(mullions)
@@ -162,20 +157,11 @@ function buildCurtain(ctx: HotelCtx, parent: Object3D) {
         rail(spandrel, pts, 0.01, 0.05, ya - 0.5, (q) => Math.min(ya + 0.1, top(q)))
         rail(nosing, pts, 0.0, 0.12, ya + 0.12, ya + 0.17)
       }
-      // The room behind: its ceiling is the slab above, if there is one in this band.
-      const ceilY = yb === CUP_TOP && ya < CUP_TOP ? null : yb - SLAB
-      const wallTop = (q: PP) => Math.min(top(q), ceilY ?? top(q))
-      band(wall, pts, -ROOM, ya, wallTop, false, ya)
-      if (ceilY !== null) strip(ceil, pts, -ROOM, 0, (q) => Math.min(ceilY, top(q) - 0.02), false)
-      if (hasSlab || ya === GL) strip(floor, pts, -ROOM, 0, ya + 0.01, true)
     }
   }
-  glass.mesh(c.glass, parent, 'podium_glass', false)
+  glass.mesh(c.darkGlass, parent, 'podium_glass', false)
   spandrel.mesh(c.spandrel, parent, 'podium_spandrel')
   nosing.mesh(c.fin, parent, 'podium_nosing')
-  wall.mesh(c.floorWall, parent, 'podium_rooms', false)
-  ceil.mesh(c.slotCeiling, parent, 'podium_ceilings', false)
-  floor.mesh(c.lobbyFloor, parent, 'podium_floors', false)
   const foot = outline(notchFor(GL, LV[1]))
   ctx.shade.edge(foot, GL + 0.004, 0.8, -1, 0.45, true)
 }
@@ -315,16 +301,14 @@ function buildRoof(ctx: HotelCtx, parent: Object3D) {
 
 /**
  * The drum over the south block: its first floor set back behind the band, then two floors bulging
- * out over a lit soffit, silver bands at the floors, and the roof whose blade sweeps down south.
+ * out over a lit soffit in black glass, silver bands at the floors, and the roof whose blade sweeps
+ * down south.
  */
 function buildDrum(ctx: HotelCtx, parent: Object3D) {
   const { c, k } = ctx
   const { x, z, r, rIn, y0, mid, top, roof } = DRUM
   const glass = new Tris()
   const bands = new Tris()
-  const wall = new Tris()
-  const ceil = new Tris()
-  const floor = new Tris()
   const g = new Group()
   g.name = 'drum'
   parent.add(g)
@@ -334,9 +318,6 @@ function buildDrum(ctx: HotelCtx, parent: Object3D) {
   const soffitY = mid - 0.45
   band(glass, inner, 0, y0, soffitY)
   fins(k, g, inner, 0.06, y0, soffitY, 1.5, 0.06, 0.14, c.fin, false)
-  band(wall, inner, -2.2, y0, soffitY - 0.3, false, y0)
-  strip(ceil, inner, -2.2, 0, soffitY - 0.02, false)
-  strip(floor, inner, -2.2, 0, y0 + 0.01, true)
   // The bulge's soffit, lit at its edge.
   const sof = new Tris()
   for (const q of [inner]) strip(sof, q, 0, r - rIn + 0.12, soffitY, false)
@@ -351,21 +332,13 @@ function buildDrum(ctx: HotelCtx, parent: Object3D) {
   for (const y of [soffitY, mid + fl])
     rail(bands, outer, -0.05, 0.12, y - (y === soffitY ? 0 : 0.6), y + 0.35, false)
   for (const y of [mid + fl / 2, mid + fl * 1.5]) rail(bands, outer, 0.0, 0.06, y, y + 0.05, false)
-  for (const [a, b] of [[mid, mid + fl], [mid + fl, top]]) {
-    band(wall, outer, -2.4, a, b - 0.45, false, a)
-    strip(ceil, outer, -2.4, 0, b - 0.47, false)
-    strip(floor, outer, -2.4, 0, a + 0.36, true)
-  }
   // Roof slab and its silver edge.
   rail(bands, outer, -0.05, 0.2, top - 0.05, roof + 0.25, false)
   const lid = new Tris()
   strip(lid, outer, -r + 0.01, 0.2, roof + 0.15, true)
   lid.mesh(c.roof, g, 'drum_roof', false)
-  glass.mesh(c.glass, g, 'drum_glass', false)
+  glass.mesh(c.darkGlass, g, 'drum_glass', false)
   bands.mesh(c.silver, g, 'drum_bands')
-  wall.mesh(c.floorWall, g, 'drum_rooms', false)
-  ceil.mesh(c.slotCeiling, g, 'drum_ceilings', false)
-  floor.mesh(c.lobbyFloor, g, 'drum_floors', false)
   buildBlade(ctx, g)
 }
 

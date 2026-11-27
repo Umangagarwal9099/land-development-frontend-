@@ -75,70 +75,6 @@ const lobbyWall: Paint = (g, w, h) => {
   }
 }
 
-/**
- * The podium's upper floors behind the glass, 12 m of them: restaurant, bar and pre-function
- * spaces in warm timber and stone, pendant lights, tables, a lit back bar here and there.
- */
-const floorWall: Paint = (g, w, h) => {
-  const r = rng(913)
-  const base = g.createLinearGradient(0, 0, 0, h)
-  base.addColorStop(0, '#cdb594')
-  base.addColorStop(1, '#8c7254')
-  g.fillStyle = base
-  g.fillRect(0, 0, w, h)
-  let x = 0
-  while (x < w) {
-    const bay = w * (0.12 + r() * 0.16)
-    const kind = r()
-    if (kind < 0.35) {
-      // Timber slats.
-      for (let s = x; s < x + bay; s += 9) {
-        g.fillStyle = r() < 0.5 ? '#6f4c30' : '#7d5838'
-        g.fillRect(s, 0, 6, h)
-      }
-    } else if (kind < 0.55) {
-      // A back bar: lit shelves of bottles.
-      g.fillStyle = '#2d241d'
-      g.fillRect(x, h * 0.15, bay, h * 0.7)
-      for (let y = h * 0.25; y < h * 0.75; y += h * 0.13) {
-        g.fillStyle = 'rgba(255,214,150,.95)'
-        g.fillRect(x + 4, y, bay - 8, 3)
-        for (let b = x + 8; b < x + bay - 8; b += 7) {
-          g.fillStyle = `hsla(${20 + r() * 40},50%,${30 + r() * 30}%,.9)`
-          g.fillRect(b, y - 16, 4, 16)
-        }
-      }
-    } else {
-      // Stone with a framed piece of art.
-      g.fillStyle = r() < 0.5 ? '#e1d5c3' : '#cfc0a8'
-      g.fillRect(x, 0, bay, h)
-      g.fillStyle = '#2e2924'
-      g.fillRect(x + bay * 0.25, h * 0.25, bay * 0.5, h * 0.3)
-      g.fillStyle = `hsl(${r() * 50 + 10},30%,${45 + r() * 15}%)`
-      g.fillRect(x + bay * 0.25 + 4, h * 0.25 + 4, bay * 0.5 - 8, h * 0.3 - 8)
-    }
-    x += bay
-  }
-  // Pendants, and tables and chairs in silhouette along the floor.
-  for (let px = w * 0.04; px < w; px += w * (0.05 + r() * 0.04)) {
-    const pg = g.createRadialGradient(px, h * 0.3, 2, px, h * 0.3, h * 0.2)
-    pg.addColorStop(0, 'rgba(255,220,160,1)')
-    pg.addColorStop(1, 'rgba(255,220,160,0)')
-    g.fillStyle = pg
-    g.fillRect(px - h * 0.2, h * 0.1, h * 0.4, h * 0.4)
-    g.fillStyle = 'rgba(40,30,22,.85)'
-    g.fillRect(px - 1, 0, 2, h * 0.28)
-    g.fillRect(px - 26, h * 0.72, 52, 5)
-    g.fillRect(px - 3, h * 0.72, 6, h * 0.2)
-    g.fillRect(px - 38, h * 0.76, 10, h * 0.16)
-    g.fillRect(px + 28, h * 0.76, 10, h * 0.16)
-  }
-  const cove = g.createLinearGradient(0, 0, 0, h * 0.15)
-  cove.addColorStop(0, 'rgba(255,236,204,.8)')
-  cove.addColorStop(1, 'rgba(255,236,204,0)')
-  g.fillStyle = cove
-  g.fillRect(0, 0, w, h * 0.15)
-}
 
 /** A plasterboard ceiling, 3 m of it, with linear light slots on a 1.5 m grid and downlights between. */
 const slotCeiling = (lit: boolean): Paint => (g, w, h) => {
@@ -317,10 +253,12 @@ export function terranovaMaterials(k: Kit, lighting: Lighting) {
 
   return {
     ...base,
-    /** The podium's vision glass: clear, cool, reflective; the lit floors show through at dusk (index.ts). */
+    /** Clear glass, where the inside is meant to be seen: the lobby's storefront, the doors, the cup. */
     glass: new MeshPhysicalMaterial({ color: '#5f7480', metalness: 0.15, roughness: 0.03, ior: 1.52, specularIntensity: 1, transparent: true, opacity: 0.38, depthWrite: false }),
-    /** Back-painted spandrel glass over the slab edges. */
-    spandrel: std({ color: '#66737e', metalness: 0.45, roughness: 0.18 }),
+    /** The curtain wall's vision glass: deep blue, mirror-smooth, reflecting the sky (index.ts). */
+    darkGlass: new MeshPhysicalMaterial({ color: '#102b45', metalness: 0.42, roughness: 0.035, ior: 1.52, specularIntensity: 1, transparent: true, opacity: 0.9, depthWrite: false }),
+    /** Back-painted spandrel glass over the slab edges: the vision glass a shade deeper and flatter. */
+    spandrel: std({ color: '#0e2236', metalness: 0.5, roughness: 0.18 }),
     /** Silver aluminium composite: the swoosh band, the drum's blade, the canopy, the roofs. */
     silver: std({ color: '#dfe2e5', metalness: 0.5, roughness: 0.3 }),
     /** The canopy's soffit, a satin silver a shade darker. */
@@ -331,10 +269,8 @@ export function terranovaMaterials(k: Kit, lighting: Lighting) {
     led: glow({ color: '#fff5e4', emissive: '#ffd49a', emissiveIntensity: 2.4, roughness: 0.4 }, 0.3),
     /** Brushed stainless columns. */
     stainless: std({ color: '#e1e4e7', metalness: 0.8, roughness: 0.16 }),
-    /** What shows through the glass: the lobby's wall, the floors above, their ceilings. */
+    /** What shows through the lobby's glass: its back wall, and the ceilings above. */
     lobbyWall: glow({ map: tex(2048, 680, lobbyWall), emissive: '#ffffff', emissiveMap: tex(2048, 680, lobbyWall), emissiveIntensity: 0.6, roughness: 0.85 }, 0.18),
-    /** UVs in metres: 12 m of wall per repeat, one podium storey (to the ceiling) high. */
-    floorWall: glow({ map: metric(1024, 256, floorWall, 12, 3.55), emissive: '#ffffff', emissiveMap: metric(1024, 256, floorWall, 12, 3.55), emissiveIntensity: 0.55, roughness: 0.9 }, 0.15),
     slotCeiling: glow({ map: metric(256, 256, slotCeiling(false), 3, 3), emissive: '#ffffff', emissiveMap: metric(256, 256, slotCeiling(true), 3, 3), emissiveIntensity: 1.4, roughness: 0.85 }, 0.2),
     lobbyFloor: std({ color: '#d9d1c3', roughness: 0.16, metalness: 0.05 }),
     /** The cup: board-formed concrete, the white lid, bronze mullions, the siren, the café behind. */
