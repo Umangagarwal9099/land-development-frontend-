@@ -1,9 +1,13 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type Object3D } from 'three'
 import type { Point2 } from '../../../../../api/types'
+import { whenIdle } from '../../../../../lib/idle'
 import { sheet } from '../kalakalMall/solids'
-import { mergeStatic } from '../optimize'
+import { mergeStatic, prepareRaycastGradually } from '../optimize'
 import type { Kit } from '../kit'
+import type { ModelView } from '../shared'
 import type { HotelCtx } from './ctx'
+import { buildDeluxeRooms, DELUXE_SPACE_IDS, type DeluxeRooms } from './rooms'
+import { DELUXE_LEVEL } from './rooms/plan'
 import { clipHalf, CUP_BANDS, cupR } from './plan'
 import { outline } from './podium'
 import {
@@ -79,7 +83,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000
 /** A space that people pass through rather than occupy: no door is needed between two of them. */
 const isWay = (c: Cat) => c === 'circulation' || c === 'terrace'
 
-interface Placed { space: Space; rect: Rect; shell: Shell }
+interface Placed { space: Space; rect: Rect; shell: Shell; fitted: boolean }
 
 /**
  * Every line between two different spaces, as segments that each have one space on either side.
@@ -120,7 +124,7 @@ function spaceAt(items: Placed[], shell: Shell, x: number, z: number) {
   for (const it of items) {
     if (it.shell !== shell) continue
     const [x0, x1, z0, z1] = it.rect
-    if (x > x0 && x < x1 && z > z0 && z < z1) return it.space
+    if (x > x0 && x < x1 && z > z0 && z < z1) return it
   }
   return null
 }
@@ -138,20 +142,22 @@ function buildPartitions(b: Blocks, g: Group, lv: Level, items: Placed[], shells
     const n = 0.09
     const a = seg.axis === 'x' ? spaceAt(items, seg.shell, ax - n, az) : spaceAt(items, seg.shell, ax, az - n)
     const c = seg.axis === 'x' ? spaceAt(items, seg.shell, ax + n, az) : spaceAt(items, seg.shell, ax, az + n)
-    if (a && c && a.id === c.id) continue
+    if (a && c && a.space.id === c.space.id) continue
     if (!a && !c) continue
+    // A fitted-out room builds its own walls, floor to ceiling: the blocking leaves its lines alone.
+    if (a?.fitted || c?.fitted) continue
     const one = a ?? c!
     const other = a && c ? (a === one ? c : a) : null
     // Two corridors running into each other need no wall between them.
-    if (a && c && isWay(a.cat) && isWay(c.cat)) continue
-    const core = (a?.cat === 'core' || c?.cat === 'core') && !!a && !!c
-    const needsDoor = !!other && ((isWay(a!.cat) !== isWay(c!.cat)) || core)
+    if (a && c && isWay(a.space.cat) && isWay(c.space.cat)) continue
+    const core = (a?.space.cat === 'core' || c?.space.cat === 'core') && !!a && !!c
+    const needsDoor = !!other && ((isWay(a!.space.cat) !== isWay(c!.space.cat)) || core)
     const gap = core ? CORE_DOOR : DOOR
     const open: [number, number] = needsDoor && seg.to - seg.from > gap + 0.6
       ? [mid - gap / 2, mid + gap / 2]
       : [NaN, NaN]
-    const y = Math.max(yOf(one), other ? yOf(other) : -Infinity) + LIFT[seg.shell]
-    const dark = a?.cat === 'core' || c?.cat === 'core'
+    const y = Math.max(yOf(one.space), other ? yOf(other.space) : -Infinity) + LIFT[seg.shell]
+    const dark = a?.space.cat === 'core' || c?.space.cat === 'core'
     // Walk the segment, keeping the parts that fall inside the shell and outside the opening.
     const step = 0.25
     let start: number | null = null
@@ -334,15 +340,17 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
     if (space.cat === 'void') continue
     const shell: Shell = space.shell ?? 'podium'
     const poly = shellFor(shell)
+    const fitted = lv.level === DELUXE_LEVEL && DELUXE_SPACE_IDS.has(space.id)
     for (const rect of space.rects) {
       const a = clipArea(rect, poly)
       if (a < 0.4) continue
-      items.push({ space, rect, shell })
+      items.push({ space, rect, shell, fitted })
       areas.set(`${space.id}|${rect.join()}`, a)
     }
   }
-  // The plates, cut to their shell.
-  for (const { space, rect, shell } of items) {
+  // The plates, cut to their shell. A room that has been fitted out lays its own floor.
+  for (const { space, rect, shell, fitted } of items) {
+    if (fitted) continue
     const poly = clipRect(shellFor(shell), rect)
     if (poly.length >= 3) sheet(g, poly, spaceY(lv, space) + LIFT[shell], b.plate, false, [], 'plate')
   }
@@ -351,6 +359,8 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
   // and the tower block all stand at levels of their own.
   const byPlate = new Map<string, Placed[]>()
   for (const it of items) {
+    // A fitted room is drawn, not washed and lettered: the plan stops at its walls.
+    if (it.fitted) continue
     const key = `${it.shell}|${spaceY(lv, it.space)}`
     const list = byPlate.get(key)
     if (list) list.push(it)
@@ -386,19 +396,43 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
 export interface Blocking {
   /** The level groups, by rail level. */
   floors: Map<number, Group>
-  /** Told which level is being looked at; nothing shows until one is chosen. */
-  setLevel: (level: number | null) => void
+  /** Told what is being looked at; nothing shows until a level or a room on it is chosen. */
+  setView: (view: ModelView) => void
   /** Re-asserts what should be on screen each frame (the viewer also drives `floor_*` groups). */
   frame: () => boolean
 }
 
-export function buildBlocking(ctx: HotelCtx, parent: Object3D): Blocking {
+/** The level a room hotspot stands on, from its name (`room_hotel_2_deluxe_2_19`). */
+function levelOfRoom(mesh: string | null) {
+  const m = mesh ? /^room_hotel_(\d+)_/.exec(mesh) : null
+  return m ? Number(m[1]) : null
+}
+
+export function buildBlocking(ctx: HotelCtx, parent: Object3D, highlights: Map<string, MeshBasicMaterial>, onFitted: (rooms: DeluxeRooms) => void): Blocking {
   const root = new Group()
   root.name = 'space_plan'
   parent.add(root)
   const b = blockingMaterials(ctx.k)
   const floors = new Map<number, Group>()
   for (const lv of LEVELS) floors.set(lv.level, buildLevel(ctx, b, root, lv))
+
+  /*
+   * The fitted deluxe rooms (./rooms) are the one part of the plan that is a real interior, and
+   * they cost more to build than the rest of the model's blocking put together. So they are not
+   * built with it: they go up when the browser next falls idle, or the moment the second floor is
+   * looked at, whichever comes first.
+   */
+  let deluxe: DeluxeRooms | null = null
+  const fitDeluxe = () => {
+    const floor = floors.get(DELUXE_LEVEL)
+    if (deluxe || !floor) return
+    deluxe = buildDeluxeRooms(ctx, floor)
+    for (const [name, mat] of deluxe.highlights) highlights.set(name, mat)
+    onFitted(deluxe)
+    prepareRaycastGradually(deluxe.group)
+  }
+  whenIdle(fitDeluxe)
+
   let shown: number | null = null
   // A floor at a time: with the floors below it on, a level whose plate does not cover the whole
   // footprint (the sky wing, the tower) reads as though the floor beneath it were part of it.
@@ -417,8 +451,10 @@ export function buildBlocking(ctx: HotelCtx, parent: Object3D): Blocking {
   apply()
   return {
     floors,
-    setLevel: (level) => {
-      shown = level !== null && level >= 0 ? level : null
+    setView: (v) => {
+      const level = v.walking ? null : (levelOfRoom(v.room) ?? (v.level !== null && v.level >= 0 ? v.level : null))
+      if (level === DELUXE_LEVEL) fitDeluxe()
+      shown = level
       apply()
     },
     frame: apply,

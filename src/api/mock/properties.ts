@@ -1,5 +1,6 @@
 import type { Floor, MediaItem, Property, Room } from '../types'
 import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/kalakalHotel/program'
+import { DELUXE_BAYS, DELUXE_LEVEL, DELUXE_MESH_NAMES } from '../../features/property/scene/furnished/kalakalHotel/rooms/plan'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
 
@@ -660,6 +661,29 @@ function kalakalHotel(): Property {
       'The lower basement, reached by the ramp along the north wall and laid out like B1, with its green level band; where the ramp from the ground stands on B1, B2 has a row of bays along the south wall. The fire pump room and the DG set and transformer room are in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'DG set and transformer room', 'Two lifts and a stair to the lobby']),
   ]
+  /*
+   * The fitted-out guest rooms. The deluxe rooms are the first of the Phase 2 interiors: six
+   * identical rooms in the second floor's rear north band (kalakalHotel/rooms), each with its own
+   * bathroom. Opening one puts the camera inside it, at the end of the dressing passage.
+   */
+  const deluxeFloor = upper.find((fl) => fl.level === DELUXE_LEVEL)!
+  rooms.push(...DELUXE_BAYS.map((bay, i) => ({
+    id: id('room'), name: `Deluxe Room ${bay.id}`, kind: 'room' as const, meshName: DELUXE_MESH_NAMES[i], floorId: deluxeFloor.id,
+    dimensions: { length: 29.5, width: 18.5, unit: 'ft' as const }, areaSqft: 546,
+    description:
+      'A deluxe king room on the second floor, 9.00 × 5.63 m, looking north over the service lane. Off the corridor a dressing passage runs between the bathroom and a wardrobe wall with an open niche, a luggage bench and a minibar cabinet, and opens into the room. The bed stands broadside against a floor-to-ceiling fluted walnut wall on a plinth lit beneath so it floats, under a channel-tufted headboard, with floating nightstands and an alabaster globe hanging over each, and a round landscape in a bronze frame on the wall beside it. Facing the foot of the bed, a warm stone wall carries a floating console under a television in a back-lit recess, with a lit display unit of open shelves beside it. At the end of the room a curved cream sofa on a round rug faces a wall of glass and the city beyond, with marble and timber tables at three heights before it, a swivel chair and its drum table, a writing console, a floor lamp and palms in the corners. Overhead, a layered cove tray: a plaster field of recessed downlights, a continuous warm LED line round a rounded rectangle, the tray below it, a second lit line, and a fibre-optic star panel recessed in the middle. The bathroom follows the room: marble, walnut and dark bronze, a walk-in rain shower behind frameless glass, a floating vanity under a back-lit mirror, and a wall-hung WC in its own screened bay. No bathtub.',
+    specs: [
+      '9.00 × 5.63 m, 50.7 m² (546 sq ft) including the bathroom',
+      'Ceiling 3.05 m, with a two-step cove tray and a star panel',
+      'King bed on a lit plinth, fluted walnut feature wall',
+      'Wardrobe run with open niche, luggage bench and minibar',
+      'Writing console, curved sofa and lounge chair at the glass',
+      'Bathroom 3.00 × 3.15 m: walk-in shower, vanity, wall-hung WC, no bathtub',
+      'Warm LED coves, downlights and hidden joinery lighting throughout',
+    ],
+    amenities: ['King bed', 'Lounge seating', 'Writing desk', 'Walk-in rain shower', 'Back-lit vanity mirror', 'Wardrobe and safe', 'Minibar', 'Smart television', 'City view'],
+    media: [],
+  })))
   return {
     id: 'p_kalakal_hotel', slug: 'kalakal-hotel', name: 'Terranova Hotel', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A curved-glass hotel with its glass drum, Starbucks in a giant coffee cup, a pool deck and basement parking, on the HMDA road frontage',
@@ -693,6 +717,7 @@ function kalakalHotel(): Property {
       { id: 'g-space-plan', name: 'Ground floor · space plan', position: [22, 72, 58], target: [-1.5, 0.15, 3], fov: 42, level: 0 },
       { id: '1-space-plan', name: 'First floor · space plan', position: [22, 76, 58], target: [-1.5, 4.15, 3], fov: 42, level: 1 },
       { id: '2-space-plan', name: 'Second floor · space plan', position: [22, 80, 58], target: [-1.5, 8.15, 3], fov: 42, level: 2 },
+      { id: '2-deluxe', name: 'Second floor · fitted deluxe rooms', position: [34, 30, -4], target: [9.9, 8.6, -9.1], fov: 46, level: 2 },
       { id: '3-space-plan', name: 'Third level · space plan', position: [22, 84, 58], target: [-1.5, 12.15, 3], fov: 42, level: 3 },
       { id: '4-space-plan', name: 'Fourth level · space plan', position: [26, 60, 62], target: [-2.0, 15.65, 20], fov: 40, level: 4 },
       { id: '5-space-plan', name: 'Fifth level · space plan', position: [26, 62, 62], target: [-2.0, 19.15, 20], fov: 40, level: 5 },
