@@ -1,0 +1,245 @@
+import { LEVELS, type Rect } from '../program'
+
+/*
+ * Terranova Hotel — the Luxury Suite with Jacuzzi, measured plan (bedroom phase). Plain data.
+ *
+ * WHICH ROOMS. The programme has eleven 'suiteJ' keys, in five kinds of shell:
+ *
+ *      2-11              second floor, west end: 11.50 × 9.00, glass onto the pool deck
+ *      2-37              second floor, south-east front corner, cut by the bowed façade
+ *      3-10, 3-11, 4-08,
+ *      5-04, 6-02        the tower block's rounded plan (6-02 the penthouse)
+ *      4-04, 4-05, 5-01  the drum's circle (5-01 the presidential suite, the whole floor)
+ *      4-03              the sky suite under the rising glass shell
+ *
+ * The master room is 2-11: a big rectangle with a wall of glass at one end, as the reference is.
+ *
+ * THE REFERENCE (client's photograph), read element by element:
+ *
+ *   room        long and very tall; the bed against the left long wall, the glass across the far
+ *               end, a commode on the right wall towards the glass
+ *   ceiling     a deep cornice with a carved acanthus frieze and dentils; a recessed round dome,
+ *               lit round its rim, its border carved with rinceaux, a carved medallion at its
+ *               crown; a few downlights in the field
+ *   chandelier  a large crystal chandelier of tiers of candle arms in a waterfall of drops
+ *   walls       ivory boiserie: fluted, arabesque-carved pilasters with leafy capitals, moulded
+ *               panels with carved corners, a dado rail, a tall skirting
+ *   bed         king, a tall camel-backed headboard deep-buttoned in ivory velvet within a carved
+ *               gilt frame, turned gilt posts with finials and a carved crest; ivory bedding with a
+ *               gold-embroidered border, a gold runner falling down both sides, many shams; a long
+ *               deep-buttoned bench on carved gilt cabriole legs at its foot
+ *   case goods  black lacquer nightstands and commode, carved gilt mounts; porcelain urn lamps
+ *               with pleated ivory shades
+ *   pictures    a large old master in a carved gilt frame between candle sconces; a portrait over
+ *               a console towards the glass
+ *   glass       tall arched French windows and door, each dressed in champagne silk swags with
+ *               tails, full drapes tied back and pooled; a stone balustrade and trees beyond
+ *   seating     two ivory bergères, one with its ottoman, round a carved gilt pedestal table
+ *   floor       dark walnut herringbone; a large ivory-and-gold Tabriz under the bed and the room,
+ *               a second at the window seats
+ *
+ * THE ONE THING THE SHELL WILL NOT GIVE: the reference room is about 5.5 m high; this floor is
+ * 4.0 m floor to floor. The cornice is taken as high as the slab allows (3.30 m) and the dome to
+ * 3.50 m; everything else is at the reference's proportions.
+ *
+ * LOCAL FRAME: u from the corridor wall (z −17.0) to the glass (z −26.0), v across from the
+ * service-corridor wall (x −6.1) to the deluxe band's party wall (x +5.4).
+ */
+
+export const LUXURY_SPACES: { id: string; level: number; y: number; rect: Rect }[] = LEVELS.flatMap((lv) =>
+  lv.spaces.filter((s) => s.cat === 'suiteJ').map((s) => ({ id: s.id, level: lv.level, y: lv.y, rect: s.rects[0] })),
+)
+
+export const luxuryMeshName = (id: string) => {
+  const sp = LUXURY_SPACES.find((s) => s.id === id)!
+  return `room_hotel_${sp.level}_suitej_${id.replace('-', '_')}`
+}
+
+export const LFLOOR_LIFT = 0.02
+
+/** 2-11: 9.00 deep (corridor → glass) × 11.50 wide. */
+export const LX = (() => {
+  const depth = 9.0
+  const width = 11.5
+  const S = { u0: 0.15, u1: depth - 0.18, v0: 0.10, v1: width - 0.10, tray: 3.30, ceiling: 3.50, skirt: 0.20, dado: 0.88, frieze: 2.84 }
+  const uc = 4.70
+  return {
+    key: 'west', depth, width, S, wallT: 0.15,
+    door: { v0: 5.40, v1: 6.90, h: 2.62 },
+    /** The jacuzzi bathroom: reserved for the next phase (walls and its door only). */
+    bath: { u0: S.u0, u1: 4.20, v0: 7.55, v1: S.v1 },
+    bathDoor: { v0: 9.00, v1: 9.95, h: 2.45 },
+    uc,
+    bed: {
+      head: { half: 1.20, y0: 0.32, y1: 1.62, crest: 1.98, depth: 0.09 },
+      length: 2.30,
+      frame: { half: 1.06, h: 0.42 },
+      mattress: { half: 0.99, top: 0.72 },
+    },
+    bench: { half: 0.86, v0: 2.86, v1: 3.36, h: 0.48 },
+    stands: [-1, 1].map((s) => ({ uc: uc + s * 1.70, w: 0.72, d: 0.48, h: 0.70 })),
+    pilasters: { v0: [2.35, 7.05], v1: [5.05, 7.75] },
+    painting: { u: 1.20, y: 2.02, w: 1.10, h: 1.38 },
+    sconces: [0.34, 2.02],
+    console: { u0: 7.35, u1: 8.25, d: 0.40, h: 0.80 },
+    smallPainting: { u: 7.80, y: 1.88, w: 0.52, h: 0.70 },
+    /** The arched French windows and door in the glass wall: centre v, clear width, head height. */
+    windows: [{ v: 2.85, w: 1.30, top: 2.72 }, { v: 5.75, w: 1.70, top: 2.80 }, { v: 8.65, w: 1.30, top: 2.72 }],
+    chairs: [{ u: 7.72, v: 4.42 }, { u: 7.72, v: 7.08 }],
+    chairFace: [5.6, 5.75] as [number, number],
+    ottoman: { u: 6.98, v: 4.20 },
+    table: { u: 8.02, v: 5.75, r: 0.38, h: 0.68 },
+    commode: { u0: 5.55, u1: 7.25, d: 0.54, h: 0.98 },
+    rug: { u0: 1.40, u1: 6.90, v0: 0.95, v1: 7.25 },
+    rug2: { u0: 6.95, u1: 8.62, v0: 3.55, v1: 7.95 },
+    dome: { u: 4.90, v: 5.00, r: 2.30 },
+    /** The stem's foot: the bowl hangs just under it and the bottom finial clears head height. */
+    chandelier: { y: 2.46 },
+    view: { from: [0.55, 1.75, 7.15] as [number, number, number], to: [8.8, 1.45, 4.3] as [number, number, number] },
+  }
+})()
+export type LuxuryLayout = typeof LX
+
+/* ----------------------------------------------------------------------------------------------
+ * The same room, set out to another shell.
+ *
+ * Every other suite stands in a shell that is curved (the tower block's rounded plan, the drum's
+ * circle) or cut (the bowed façade), so none of them is the clean rectangle 2-11 is. Each one is
+ * therefore given the largest rectangle that fits inside its own shell — computed on a 5 cm grid
+ * against the shell outlines in ../plan.ts — and the approved design is set out inside it.
+ *
+ * Nothing is scaled: the bed, its headboard, the bench, the nightstands, the bergères, the
+ * commode and every moulding keep the sizes 2-11 has. What changes is where they stand, and how
+ * many windows the glass wall carries. The suite is entered from the edge that gives the deeper
+ * of the two axes, so the sequence stays: door, entry beside the reserved bathroom, then the
+ * bedroom with the bed on a long wall and the glass across the far end.
+ */
+
+interface Shape {
+  key: string
+  depth: number
+  width: number
+  /** Where the shell leaves less headroom than the podium floors (the sky suite). */
+  tray?: number
+}
+
+function makeLayout({ key, depth, width, tray = 3.30 }: Shape): LuxuryLayout {
+  const S = {
+    u0: 0.15, u1: depth - 0.18, v0: 0.10, v1: width - 0.10,
+    tray, ceiling: tray + 0.20, skirt: 0.20, dado: 0.88, frieze: tray - 0.46,
+  }
+  const wallT = 0.15
+  // The reserved jacuzzi bathroom, at the corridor end on the far side of the width.
+  const bw = Math.min(3.9, Math.max(2.5, width * 0.42))
+  const bd = Math.min(4.2, Math.max(2.8, depth * 0.42))
+  const bath = { u0: S.u0, u1: bd, v0: S.v1 - bw, v1: S.v1 }
+  const bathDoorW = Math.min(0.95, bw * 0.4)
+  const bathDoorC = bath.v0 + bw * 0.42
+  // The room door, in the corridor wall beside the bathroom block.
+  const strip0 = S.v0
+  const strip1 = bath.v0 - wallT
+  const doorW = Math.min(1.5, (strip1 - strip0) * 0.6)
+  const doorC = (strip0 + strip1) / 2
+  // The bed's centre line: clear of the bathroom block, so its length never meets it.
+  const uc = bath.u1 + wallT + 1.35
+  const bedV1 = S.v0 + 0.06 + 0.1 + 2.30
+
+  const n = Math.min(4, Math.max(1, Math.round(width / 3.3)))
+  const windows = Array.from({ length: n }, (_, i) => {
+    const v = S.v0 + ((S.v1 - S.v0) * (i + 0.5)) / n
+    const mid = n >= 3 && i === (n - 1) / 2
+    // The head must stay clear of the entablature, which starts lower where the shell is lower.
+    return { v, w: mid ? 1.70 : 1.30, top: Math.min(mid ? 2.80 : 2.72, S.frieze - 0.1) }
+  })
+
+  const tv = (S.v0 + S.v1) / 2
+  const spread = Math.min(1.33, (width - 2.3) / 2)
+  const table = { u: S.u1 - 0.80, v: tv, r: 0.38, h: 0.68 }
+  // The commode on the far wall, between the bathroom block and the seating.
+  const cu = (bath.u1 + wallT + S.u1 - 1.6) / 2
+  const commode = { u0: cu - 0.85, u1: cu + 0.85, d: 0.54, h: 0.98 }
+  const pu = Math.max(1.2, bath.u1 * 0.32)
+  // The dome: centred on the bedroom's own open rectangle, so it never reaches over the
+  // bathroom block, which carries a lower ceiling.
+  const openU0 = bath.u1 + wallT
+  const domeU = (openU0 + S.u1) / 2
+  const domeR = Math.min(2.3, (S.u1 - openU0) / 2 - 0.15, (S.v1 - S.v0) / 2 - 0.15)
+
+  return {
+    key, depth, width, S, wallT,
+    door: { v0: doorC - doorW / 2, v1: doorC + doorW / 2, h: 2.62 },
+    bath,
+    bathDoor: { v0: bathDoorC - bathDoorW / 2, v1: bathDoorC + bathDoorW / 2, h: 2.45 },
+    uc,
+    bed: {
+      head: { half: 1.20, y0: 0.32, y1: 1.62, crest: 1.98, depth: 0.09 },
+      length: 2.30,
+      frame: { half: 1.06, h: 0.42 },
+      mattress: { half: 0.99, top: 0.72 },
+    },
+    bench: { half: 0.86, v0: bedV1 + 0.30, v1: bedV1 + 0.80, h: 0.48 },
+    stands: [-1, 1].map((k) => ({ uc: uc + k * 1.70, w: 0.72, d: 0.48, h: 0.70 })),
+    pilasters: {
+      v0: [Math.max(0.5, uc - 2.35), Math.min(S.u1 - 0.4, uc + 2.35)],
+      v1: [commode.u0 - 0.5, commode.u1 + 0.5],
+    },
+    painting: { u: pu, y: 2.02, w: 1.10, h: 1.38 },
+    sconces: [pu - 0.85, pu + 0.85],
+    console: { u0: S.u1 - 1.47, u1: S.u1 - 0.57, d: 0.40, h: 0.80 },
+    smallPainting: { u: S.u1 - 1.02, y: 1.88, w: 0.52, h: 0.70 },
+    windows,
+    chairs: [{ u: S.u1 - 1.10, v: tv - spread }, { u: S.u1 - 1.10, v: tv + spread }],
+    chairFace: [S.u1 - 3.2, tv] as [number, number],
+    ottoman: { u: S.u1 - 1.84, v: tv - spread - 0.22 },
+    table,
+    commode,
+    rug: {
+      u0: Math.max(0.5, uc - 3.3), u1: Math.min(S.u1 - 2.0, uc + 2.4),
+      v0: Math.max(S.v0 + 0.5, 0.95), v1: Math.min(S.v1 - 0.3, 7.25),
+    },
+    rug2: {
+      u0: S.u1 - 1.9, u1: S.u1 - 0.2,
+      v0: Math.max(S.v0 + 0.1, tv - 2.2), v1: Math.min(S.v1 - 0.1, tv + 2.2),
+    },
+    dome: { u: domeU, v: tv, r: domeR },
+    chandelier: { y: 2.46 },
+    view: { from: [0.55, 1.78, doorC], to: [S.u1, 1.35, tv] },
+  }
+}
+
+/** The shapes the other ten suites give, each the largest rectangle inside its own shell. */
+export const LSHAPES = {
+  front: makeLayout({ key: 'front', depth: 7.90, width: 7.20 }),
+  // The tower block and the drum are 3.5 m floor to floor (BACK_BLOCK.floor, DRUM.floor), against
+  // the podium's 4.0: their ceilings have to come down or the dome breaks through the slab above.
+  tower: makeLayout({ key: 'tower', depth: 8.90, width: 5.10, tray: 2.80 }),
+  penthouse: makeLayout({ key: 'penthouse', depth: 9.55, width: 7.25, tray: 2.80 }),
+  drumWest: makeLayout({ key: 'drumWest', depth: 9.20, width: 5.00, tray: 2.80 }),
+  drumEast: makeLayout({ key: 'drumEast', depth: 9.20, width: 5.80, tray: 2.80 }),
+  presidential: makeLayout({ key: 'presidential', depth: 9.20, width: 10.80, tray: 2.80 }),
+  sky: makeLayout({ key: 'sky', depth: 10.00, width: 6.40, tray: 3.10 }),
+}
+
+/**
+ * Every Luxury Suite with Jacuzzi, with the rectangle it is built in and which way it is laid.
+ * `corner` is the plan corner the room's own origin sits at, and `turn` the quarter turns that
+ * take the local (u, v) frame onto the plan: local u runs from the corridor towards the glass.
+ */
+export const LUXURY_ROOMS: { id: string; layout: LuxuryLayout; at: [x: number, z: number]; turn: 1 | 3 }[] = [
+  // Second floor: the master, and the south-east front corner under the drum.
+  { id: '2-11', layout: LX, at: [-6.10, -17.00], turn: 1 },
+  { id: '2-37', layout: LSHAPES.front, at: [-4.00, 25.00], turn: 3 },
+  // The tower block, four suites of one shape, each entered from core A at z = 19.4.
+  { id: '3-10', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
+  { id: '3-11', layout: LSHAPES.tower, at: [-2.70, 19.40], turn: 1 },
+  { id: '4-08', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
+  { id: '5-04', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
+  { id: '6-02', layout: LSHAPES.penthouse, at: [-9.95, 19.40], turn: 1 },
+  // The drum, entered from core A at z = 25.
+  { id: '4-04', layout: LSHAPES.drumWest, at: [-4.00, 25.00], turn: 3 },
+  { id: '4-05', layout: LSHAPES.drumEast, at: [1.80, 25.00], turn: 3 },
+  { id: '5-01', layout: LSHAPES.presidential, at: [1.80, 25.00], turn: 3 },
+  // The sky suite, under the rising shell.
+  { id: '4-03', layout: LSHAPES.sky, at: [14.40, 15.00], turn: 3 },
+]
+

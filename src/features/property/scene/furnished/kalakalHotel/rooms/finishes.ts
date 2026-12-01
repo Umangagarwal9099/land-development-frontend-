@@ -405,7 +405,17 @@ const leafAtlas: Paint = (g, w, h) => {
  * painted once, the materials counted once by the merge, and the day-to-night switch drives the
  * coves and the lamps through `lighting`.
  */
-export function deluxeFinishes(k: Kit, lighting: Lighting) {
+export function deluxeFinishes(k: Kit, lighting: Lighting): DeluxePalette {
+  // One palette a model: the premium rooms build on the same textures and materials.
+  let f = palettes.get(k)
+  if (!f) palettes.set(k, (f = makeDeluxeFinishes(k, lighting)))
+  return f
+}
+
+const palettes = new WeakMap<Kit, DeluxePalette>()
+type DeluxePalette = ReturnType<typeof makeDeluxeFinishes>
+
+function makeDeluxeFinishes(k: Kit, lighting: Lighting) {
   const glow = (p: MeshStandardMaterialParameters, day: number) => lighting.glow(std(p), day)
   /** A painted texture laid at a true size in metres, rather than per face. */
   const metric = (w: number, h: number, paint: Paint, mw: number, mh: number) => {
@@ -575,4 +585,4 @@ export function deluxeFinishes(k: Kit, lighting: Lighting) {
   }
 }
 
-export type DeluxeFinishes = ReturnType<typeof deluxeFinishes>
+export type DeluxeFinishes = DeluxePalette

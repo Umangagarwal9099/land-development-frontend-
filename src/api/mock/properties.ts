@@ -1,6 +1,10 @@
 import type { Floor, MediaItem, Property, Room } from '../types'
 import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/kalakalHotel/program'
 import { DELUXE_BAYS, DELUXE_LEVEL, DELUXE_MESH_NAMES } from '../../features/property/scene/furnished/kalakalHotel/rooms/plan'
+import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/premiumPlan'
+import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
+import { LUXURY_ROOMS, LUXURY_SPACES, luxuryMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/luxuryPlan'
+import { SUITE_ROOMS, SUITE_SPACES, suiteMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/suitePlan'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
 
@@ -684,6 +688,116 @@ function kalakalHotel(): Property {
     amenities: ['King bed', 'Lounge seating', 'Writing desk', 'Walk-in rain shower', 'Back-lit vanity mirror', 'Wardrobe and safe', 'Minibar', 'Smart television', 'City view'],
     media: [],
   })))
+  // The Premium Rooms without Jacuzzi: one approved design (2-26) in all four, set out to each room's walls.
+  const FLOOR_NAME = ['ground floor', 'first floor', 'second floor', 'third level']
+  rooms.push(...PREMIUM_ROOMS.map(({ id: roomId, layout: L, facing }) => {
+    const sp = PREMIUM_SPACES.find((s) => s.id === roomId)!
+    const m2 = L.depth * L.width
+    const sqft = Math.round(m2 * 10.7639)
+    const size = `${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m`
+    return {
+      id: id('room'), name: `Premium Room ${roomId}`, kind: 'room' as const, meshName: premiumMeshName(roomId), floorId: upper.find((fl) => fl.level === sp.level)!.id,
+      dimensions: { length: Math.round(L.depth * 32.808) / 10, width: Math.round(L.width * 32.808) / 10, unit: 'ft' as const }, areaSqft: sqft,
+      description:
+        `A premium king room without a jacuzzi, ${size}, on the ${FLOOR_NAME[sp.level]}, its glass facing ${facing}. From the corridor the entry runs past a fluted-oak wardrobe with a lit open section and a minibar under a back-lit mirror, and opens into a pale, warm bedroom. The bed is centred on a floor-to-ceiling feature wall: a limewashed plaster panel carrying a large abstract canvas, flanked by plaster strips and fluted light oak, with warm LED in every joint and a wall-washer above. A cluster of slim brass tube pendants hangs over a cream upholstered bed with a two-panel headboard, white linen, taupe cushions and a taupe throw, with a bouclé bench and a fringed throw at its foot, two-drawer oak nightstands with ceramic lamps, and a large textured rug on wide pale oak boards. At the full-height black-framed glazing, hung with sheers, stand a bouclé lounge chair, a travertine drum table and an olive tree in a stone planter. The bathroom follows the room in cream stone, rift oak and polished brass: a walk-in rain shower behind a frameless screen, a floating vanity with a vessel basin under a back-lit mirror, a wall-hung WC and a heated towel ladder. No jacuzzi and no bathtub.`,
+      specs: [
+        `${size}, ${m2.toFixed(1)} m² (${sqft} sq ft) including the bathroom`,
+        'Ceiling 3.05 m; the reference\'s double-height wall is taken to the full storey',
+        'King bed centred on a plaster, fluted-oak and LED feature wall',
+        'Brass tube-pendant cluster over the bed; lounge chair, drum table and olive tree at the glass',
+        `Bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m: walk-in shower, vanity, wall-hung WC, no bathtub or jacuzzi`,
+      ],
+      amenities: ['King bed', 'Lounge chair', 'Walk-in rain shower', 'Back-lit vanity mirror', 'Wardrobe with lit open shelving', 'Minibar', 'Garden view'],
+      media: [],
+    }
+  }))
+  // The Premium Rooms with Jacuzzi: bedroom phase, the approved 3-05 design in all three. The
+  // bathroom (with the jacuzzi) keeps its allocated space and is fitted in the next phase.
+  rooms.push(...JACUZZI_ROOMS.map(({ id: roomId, layout: L }) => {
+    const sp = JACUZZI_SPACES.find((s) => s.id === roomId)!
+    const m2 = L.depth * L.width
+    const sqft = Math.round(m2 * 10.7639)
+    return {
+      id: id('room'), name: `Premium Room with Jacuzzi ${roomId}`, kind: 'room' as const, meshName: jacuzziMeshName(roomId), floorId: upper.find((fl) => fl.level === sp.level)!.id,
+      dimensions: { length: Math.round(L.depth * 32.808) / 10, width: Math.round(L.width * 32.808) / 10, unit: 'ft' as const }, areaSqft: sqft,
+      description:
+        `A premium king room with a jacuzzi, ${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m, ${sp.level === 3 ? 'in the sky wing on the third level' : 'on the second floor off the north corridor'}, its glass facing north. The room door opens into a lit walk-in closet — open shelving and hanging on two walls round a cream lacquer island dresser under white marble — which opens wide onto the bedroom between bronze-mirror pilasters. The bed stands against a wall of taupe upholstered panels with brass inlays, under a half-moon copper-and-cream roundel on a warm halo, with linked-ring LED sconces on brass strips either side and cream lacquer nightstands. It is a cream channel-tufted bed with white linen, taupe and cocoa cushions and a cocoa throw laid across its foot. Before it, on a large beige rug over herringbone oak, a curved cream velvet sofa wraps round a reeded drum coffee table with a white marble top, with a blush velvet tub chair and a slim brass side table; a looping three-ring LED chandelier hangs over the group. A cream vanity with a round back-lit mirror and an upholstered stool stands on the bathroom wall; sheers and taupe drapes hang at the glass. Overhead, a coffered ceiling with warm LED coves and downlights. The bathroom with the jacuzzi is the next phase.`,
+      specs: [
+        `${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m, ${m2.toFixed(1)} m² (${sqft} sq ft) including the bathroom`,
+        'Walk-in closet with island dresser, open to the bedroom',
+        'Upholstered panel bed wall with roundel and linked-ring sconces',
+        'Curved sofa, drum coffee table, tub chair and ring chandelier',
+        `Jacuzzi bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m: next phase`,
+      ],
+      amenities: ['King bed', 'Walk-in closet', 'Curved sofa lounge', 'Vanity', 'Jacuzzi (bathroom, next phase)'],
+      media: [],
+    }
+  }))
+  // The Luxury Suites with Jacuzzi: bedroom phase, the approved 2-11 design in all eleven, each
+  // set out to the largest rectangle its own shell allows. The jacuzzi bathroom keeps its
+  // allocated space and is fitted in the next phase.
+  const WHERE: Record<string, string> = {
+    '2-11': 'at the west end of the second floor, looking onto the pool deck',
+    '2-37': "on the second floor's south-east front corner, under the drum",
+    '3-10': 'in the tower block on the third level, facing west',
+    '3-11': 'in the tower block on the third level, facing east',
+    '4-08': 'in the tower block on the fourth level, facing west',
+    '5-04': 'in the tower block on the fifth level, facing west',
+    '6-02': "the penthouse, the west side of the tower block's top floor",
+    '4-04': 'in the drum on the fourth level, facing west',
+    '4-05': 'in the drum on the fourth level, facing east',
+    '5-01': "the presidential suite, on the drum's fifth level",
+    '4-03': 'the sky suite, under the rising shell on the fourth level',
+  }
+  rooms.push(...LUXURY_ROOMS.map(({ id: roomId, layout: L }) => {
+    const sp = LUXURY_SPACES.find((s) => s.id === roomId)!
+    const m2 = L.depth * L.width
+    const sqft = Math.round(m2 * 10.7639)
+    return {
+      id: id('room'), name: `${roomId === '5-01' ? 'Presidential Suite' : roomId === '6-02' ? 'Penthouse Suite' : roomId === '4-03' ? 'Sky Suite' : 'Luxury Suite with Jacuzzi'} ${roomId}`, kind: 'room' as const, meshName: luxuryMeshName(roomId), floorId: upper.find((fl) => fl.level === sp.level)!.id,
+      dimensions: { length: Math.round(L.width * 32.808) / 10, width: Math.round(L.depth * 32.808) / 10, unit: 'ft' as const }, areaSqft: sqft,
+      description:
+        `A luxury suite with a jacuzzi, ${L.width.toFixed(2)} × ${L.depth.toFixed(2)} m, ${WHERE[roomId] ?? 'in the hotel'}, with ${['', 'one', 'two', 'three', 'four'][L.windows.length]} arched French window${L.windows.length === 1 ? '' : 's'}. A white-and-gold French classical bedroom: ivory boiserie with moulded panels, fluted pilasters, a dado rail and a deep cornice; a recessed dome lit round its rim, with a carved medallion and a tiered crystal chandelier. The bed stands against the long wall, a camel-backed diamond-tufted ivory headboard in a carved gilt frame with a crest, ivory silk bedding with a gold-embroidered runner and three rows of shams and cushions, a tufted bench on gilt cabriole legs at its foot, black lacquer and gilt nightstands with porcelain lamps. A great gilt-framed oil hangs between candle sconces by the door, a portrait over a lacquer console by the glass. Champagne silk swags and tied-back drapes over sheers dress the windows; before them two ivory bergères, one with its ottoman, stand round a pedestal table of white flowers; a black lacquer commode with a great arrangement stands opposite the bed. A dark walnut herringbone floor under a large ivory-and-gold Persian rug. The jacuzzi bathroom is the next phase.`,
+      specs: [
+        `${L.width.toFixed(2)} × ${L.depth.toFixed(2)} m, ${m2.toFixed(1)} m² (${sqft} sq ft) including the bathroom`,
+        'Recessed lit dome with medallion and crystal chandelier',
+        'Tufted ivory bed in a carved gilt frame; tufted bench',
+        `${['', 'One', 'Two', 'Three', 'Four'][L.windows.length]} arched French window${L.windows.length === 1 ? '' : 's'} with swags and tied drapes; two bergères`,
+        `Jacuzzi bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m: next phase`,
+      ],
+      amenities: ['King bed', 'Bergère seating', 'Crystal chandelier', 'Pool-deck view', 'Jacuzzi (bathroom, next phase)'],
+      media: [],
+    }
+  }))
+  // The Luxury Suites without Jacuzzi: one design, bedroom and bathroom together, in all five.
+  const SUITE_WHERE: Record<string, string> = {
+    '2-38': 'on the second floor over the lobby, facing the forecourt and the road',
+    '2-39': 'on the second floor beside the Starbucks cup, which notches this corner',
+    '4-09': 'in the tower block on the fourth level, facing east',
+    '5-05': 'in the tower block on the fifth level, facing east',
+    '6-03': "on the tower block's top floor, facing east",
+  }
+  rooms.push(...SUITE_ROOMS.map(({ id: roomId, layout: L }) => {
+    const sp = SUITE_SPACES.find((s) => s.id === roomId)!
+    const m2 = L.depth * L.width
+    const sqft = Math.round(m2 * 10.7639)
+    const bathA = (L.bath.u1 - L.bath.u0) * (L.bath.v1 - L.bath.v0)
+    return {
+      id: id('room'), name: `Luxury Suite ${roomId}`, kind: 'room' as const, meshName: suiteMeshName(roomId), floorId: upper.find((fl) => fl.level === sp.level)!.id,
+      dimensions: { length: Math.round(L.depth * 32.808) / 10, width: Math.round(L.width * 32.808) / 10, unit: 'ft' as const }, areaSqft: sqft,
+      description:
+        `A luxury suite without a jacuzzi, ${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m, ${SUITE_WHERE[roomId] ?? 'in the hotel'}. The bed stands in a tall arched alcove lined with blue-grey velvet in deep vertical channels, inside a cream surround with a slim gold reveal; a cream channel-tufted headboard, white linen, a blue-grey throw folded across the foot, and cream reeded night cabinets with gold pulls under slim gold-and-crystal pendants. A cream bouclé bench on gold legs stands at its foot. The exterior wall beside the bed is full-height curtain-wall glazing, with silver mullions and a horizontal transom matching the hotel façade; open blue-grey curtains frame the clear glass. A curved cream bouclé sofa, round white marble table and blue-grey velvet swivel chair sit by the glazing, with an olive tree in a pale planter beside the bed. Cream marble underfoot, a large blue-and-cream rug, quiet panelled walls, a deep cornice and a lit cove, and a tiered crystal chandelier over the room. The bathroom follows the bedroom in the same cream marble, reeded lacquer and soft gold: a walk-in shower behind a frameless screen, a floating vanity with a vessel basin under a lit mirror, a wall-hung WC and a heated towel bar. No bath and no jacuzzi.`,
+      specs: [
+        `${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m, ${m2.toFixed(1)} m² (${sqft} sq ft) including the bathroom`,
+        'Arched velvet alcove bed wall with a gold reveal',
+        'Full-height exterior curtain wall with silver mullions and open blue-grey side curtains',
+        'Tiered crystal chandelier and paired bedside pendants',
+        `Bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m (${bathA.toFixed(1)} m²): walk-in shower, vanity, WC — no bath`,
+      ],
+      amenities: ['King bed', 'Curved sofa lounge', 'Walk-in shower', 'Sea view', 'Crystal chandelier'],
+      media: [],
+    }
+  }))
   return {
     id: 'p_kalakal_hotel', slug: 'kalakal-hotel', name: 'Terranova Hotel', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A curved-glass hotel with its glass drum, Starbucks in a giant coffee cup, a pool deck and basement parking, on the HMDA road frontage',

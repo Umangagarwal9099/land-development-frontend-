@@ -75,11 +75,11 @@ export function buildKalakalHotel(context = true): FurnishedModel {
    * lamps as a zone of its own, and the rooms take the sky the façades are reflecting.
    */
   let pool: LightPool | undefined
-  let fitted: DeluxeRooms | undefined
+  const fitted: DeluxeRooms[] = []
   let daylight = false
   const blocking = context
     ? buildBlocking(ctx, building, highlights, (rooms) => {
-        fitted = rooms
+        fitted.push(rooms)
         for (const { zone, part } of rooms.lamps) pool?.adopt(zone, part)
         rooms.setSky(c.env, daylight)
       })
@@ -125,7 +125,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   const clearGlass: MeshPhysicalMaterial[] = [c.glass]
   const setSky = (day: boolean) => {
     daylight = day
-    fitted?.setSky(c.env, day)
+    for (const rooms of fitted) rooms.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45

@@ -8,6 +8,10 @@ import type { ModelView } from '../shared'
 import type { HotelCtx } from './ctx'
 import { buildDeluxeRooms, DELUXE_SPACE_IDS, type DeluxeRooms } from './rooms'
 import { DELUXE_LEVEL } from './rooms/plan'
+import { buildPremiumRooms, PREMIUM_LEVELS, PREMIUM_SPACE_IDS } from './rooms/premium'
+import { buildJacuzziRooms, JACUZZI_LEVELS, JACUZZI_SPACE_IDS } from './rooms/jacuzzi'
+import { buildLuxuryRooms, LUXURY_LEVELS, LUXURY_SPACE_IDS } from './rooms/luxury'
+import { buildSuiteRooms, SUITE_LEVELS, SUITE_SPACE_IDS } from './rooms/suite'
 import { clipHalf, CUP_BANDS, cupR } from './plan'
 import { outline } from './podium'
 import {
@@ -340,7 +344,7 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
     if (space.cat === 'void') continue
     const shell: Shell = space.shell ?? 'podium'
     const poly = shellFor(shell)
-    const fitted = lv.level === DELUXE_LEVEL && DELUXE_SPACE_IDS.has(space.id)
+    const fitted = (lv.level === DELUXE_LEVEL && DELUXE_SPACE_IDS.has(space.id)) || PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id)
     for (const rect of space.rects) {
       const a = clipArea(rect, poly)
       if (a < 0.4) continue
@@ -431,7 +435,59 @@ export function buildBlocking(ctx: HotelCtx, parent: Object3D, highlights: Map<s
     onFitted(deluxe)
     prepareRaycastGradually(deluxe.group)
   }
+  // The premium rooms likewise, a level at a time.
+  const premium = new Set<number>()
+  const fitPremium = (level: number) => {
+    const floor = floors.get(level)
+    if (premium.has(level) || !floor || !PREMIUM_LEVELS.has(level)) return
+    premium.add(level)
+    const rooms = buildPremiumRooms(ctx, floor, level)
+    if (!rooms) return
+    for (const [name, mat] of rooms.highlights) highlights.set(name, mat)
+    onFitted(rooms)
+    prepareRaycastGradually(rooms.group)
+  }
+  // And the premium rooms with jacuzzi.
+  const jacuzzi = new Set<number>()
+  const fitJacuzzi = (level: number) => {
+    const floor = floors.get(level)
+    if (jacuzzi.has(level) || !floor || !JACUZZI_LEVELS.has(level)) return
+    jacuzzi.add(level)
+    const rooms = buildJacuzziRooms(ctx, floor, level)
+    if (!rooms) return
+    for (const [name, mat] of rooms.highlights) highlights.set(name, mat)
+    onFitted(rooms)
+    prepareRaycastGradually(rooms.group)
+  }
+  // And the luxury suites with jacuzzi.
+  const luxury = new Set<number>()
+  const fitLuxury = (level: number) => {
+    const floor = floors.get(level)
+    if (luxury.has(level) || !floor || !LUXURY_LEVELS.has(level)) return
+    luxury.add(level)
+    const rooms = buildLuxuryRooms(ctx, floor, level)
+    if (!rooms) return
+    for (const [name, mat] of rooms.highlights) highlights.set(name, mat)
+    onFitted(rooms)
+    prepareRaycastGradually(rooms.group)
+  }
+  // And the luxury suites without jacuzzi.
+  const suites = new Set<number>()
+  const fitSuite = (level: number) => {
+    const floor = floors.get(level)
+    if (suites.has(level) || !floor || !SUITE_LEVELS.has(level)) return
+    suites.add(level)
+    const rooms = buildSuiteRooms(ctx, floor, level)
+    if (!rooms) return
+    for (const [name, mat] of rooms.highlights) highlights.set(name, mat)
+    onFitted(rooms)
+    prepareRaycastGradually(rooms.group)
+  }
   whenIdle(fitDeluxe)
+  for (const level of PREMIUM_LEVELS) whenIdle(() => fitPremium(level))
+  for (const level of JACUZZI_LEVELS) whenIdle(() => fitJacuzzi(level))
+  for (const level of LUXURY_LEVELS) whenIdle(() => fitLuxury(level))
+  for (const level of SUITE_LEVELS) whenIdle(() => fitSuite(level))
 
   let shown: number | null = null
   // A floor at a time: with the floors below it on, a level whose plate does not cover the whole
@@ -454,6 +510,12 @@ export function buildBlocking(ctx: HotelCtx, parent: Object3D, highlights: Map<s
     setView: (v) => {
       const level = v.walking ? null : (levelOfRoom(v.room) ?? (v.level !== null && v.level >= 0 ? v.level : null))
       if (level === DELUXE_LEVEL) fitDeluxe()
+      if (level !== null) {
+        fitPremium(level)
+        fitJacuzzi(level)
+        fitLuxury(level)
+        fitSuite(level)
+      }
       shown = level
       apply()
     },
