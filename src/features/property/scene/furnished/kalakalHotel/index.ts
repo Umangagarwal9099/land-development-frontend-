@@ -14,6 +14,8 @@ import { buildContext, buildSite, SITE } from './site'
 import { buildStarbucks } from './starbucks'
 import { buildBackBlock } from './annex'
 import { buildBlocking } from './blocking'
+import { buildGrandLobby, ENTRY_VIEW as LOBBY_VIEW, LOBBY_ZONE } from './lobby'
+import { B as LOUNGE_BAY, H as LOBBY_HALL } from './lobby/plan'
 import type { DeluxeRooms } from './rooms'
 
 export { SITE }
@@ -31,13 +33,28 @@ export { SITE }
  * functional zones, built as floor plates, blocking partitions and a lettered plan drawing a
  * level. It is shown only while a floor is chosen on the viewer's level rail, so the exterior
  * reads exactly as it did before.
+ *
+ * And the fitted interiors: the guest rooms (rooms/), which go up when their floor is first
+ * looked at, and the Grand Lobby (lobby/), which cannot wait for that — it stands behind a
+ * storefront of clear glass — and so is built with the model.
  */
 
 type Zone = [x0: number, x1: number, z0: number, z1: number]
 
-/** Tappable outdoor areas, in site coordinates. */
-const HOTSPOTS: Record<string, { y: number; height: number; zones: Zone[] }> = {
-  amenity_entrance: { y: GL, height: 6, zones: [[LOBBY.x0 - 4, LOBBY.x1, MAIN.front, canopyFrontZ(-2.5) - 0.5]] },
+/** Tappable areas, in site coordinates; `eye` composes the view one of them opens on. */
+const HOTSPOTS: Record<string, { y: number; height: number; zones: Zone[]; eye?: { from: number[]; to: number[] } }> = {
+  // The entrance takes the drop-off under the canopy and, behind the storefront, the whole of the
+  // fitted Grand Lobby: the hall, and the lounge and bar under the drum (lobby/).
+  amenity_entrance: {
+    y: GL,
+    height: 7.7,
+    eye: { from: LOBBY_VIEW.from, to: LOBBY_VIEW.to },
+    zones: [
+      [LOBBY.x0 - 4, LOBBY.x1, MAIN.front, canopyFrontZ(-2.5) - 0.5],
+      [LOBBY_HALL.south, LOBBY_HALL.north, LOBBY_HALL.back, LOBBY_HALL.front],
+      [LOUNGE_BAY.south, LOUNGE_BAY.north, LOUNGE_BAY.back, LOUNGE_BAY.front],
+    ],
+  },
   amenity_starbucks: { y: GL, height: 5, zones: [[CUP.x - 4.4, CUP.x + 4.4, CUP.z - 1.5, CUP.z + 4.4]] },
   amenity_pool: { y: GL, height: 3, zones: [[DECK.x0, DECK.x1, DECK.z0, DECK.z1]] },
   amenity_parking: { y: 0.03, height: 3.2, zones: [[DRIVE.x0, DRIVE.x1, RAMP.top - 22.9, FORECOURT.z0]] },
@@ -66,6 +83,9 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   buildPodium(ctx, building)
   buildBackBlock(ctx, building)
   buildStarbucks(ctx, building)
+  // The fitted Grand Lobby, inside the shell the podium just built. Not on the master plan, which
+  // never goes in and keeps the podium's stand-ins instead.
+  const lobby = context ? buildGrandLobby(ctx, building) : undefined
   // Hotspots: the outdoor areas below, and — added when they are built — the fitted deluxe rooms.
   const highlights = new Map<string, MeshBasicMaterial>()
   /*
@@ -76,6 +96,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
    */
   let pool: LightPool | undefined
   const fitted: DeluxeRooms[] = []
+  if (lobby) fitted.push(lobby)
   let daylight = false
   const blocking = context
     ? buildBlocking(ctx, building, highlights, (rooms) => {
@@ -90,10 +111,11 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   ctx.plant.build(site)
   ctx.shade.build(k, site)
 
-  for (const [name, { y, height, zones }] of Object.entries(HOTSPOTS)) {
+  for (const [name, { y, height, zones, eye }] of Object.entries(HOTSPOTS)) {
     const g = new Group()
     g.name = name
     g.userData.height = height
+    if (eye) g.userData.eye = eye
     const mat = new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false })
     for (const [x0, x1, z0, z1] of zones) {
       const s = new Mesh(new BoxGeometry(x1 - x0, 0.01, z1 - z0), mat)
@@ -105,22 +127,37 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     highlights.set(name, mat)
   }
 
-  pool = new LightPool(root, () => 'exterior', 6)
+  // A lamp says which zone it belongs to; everything else in the model is the exterior's.
+  pool = new LightPool(root, (l) => (l.userData.zone as string | undefined) ?? 'exterior', 6)
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, HOTEL_BASEMENT, SITE, highlights) : undefined
+  /** Whether a walker stands inside the fitted lobby (the hall, or the lounge and bar). */
+  const inLobby = (x: number, y: number, z: number) =>
+    !!lobby && y > GL - 1 && y < 9 &&
+    ((x > LOBBY_HALL.south && x < LOBBY_HALL.north && z > LOBBY_HALL.back && z < LOBBY_HALL.front) ||
+      (x > LOUNGE_BAY.south && x < LOUNGE_BAY.north && z > LOUNGE_BAY.back && z < LOUNGE_BAY.front))
   // On foot from the road: up the footpath and across the drive towards the canopy and the lobby.
   const walk: WalkArea = {
     start: [-1.0, GL, PLOT.z1 - 2.0],
     yaw: 0,
     bounds: { ...PLOT },
-    zoneAt: (_x, y) => basement?.zoneAt(y) ?? 'exterior',
+    // Walking into the lobby lights it: its lamps are a zone of the pool's, not the exterior's.
+    // (The basements answer 'exterior' for anywhere above ground, so the lobby is asked after them.)
+    zoneAt: (x, y, z) => {
+      const zone = basement?.zoneAt(y) ?? 'exterior'
+      return zone === 'exterior' && inLobby(x, y, z) ? LOBBY_ZONE : zone
+    },
   }
-  // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
+  // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts). The fitted
+  // lobby's own finishes are left out of it: they are handed the sky by the lobby itself, each
+  // keeping the strength of reflection it was given (a polished marble floor mirrors, plaster
+  // hardly does), which this one-size setting would flatten.
+  const own = new Set<MeshStandardMaterial>(lobby?.materials)
   const reflective: MeshStandardMaterial[] = []
   root.traverse((o) => {
     const mats = (o as Mesh).material
     if (!mats) return
-    for (const m of Array.isArray(mats) ? mats : [mats]) if (m instanceof MeshStandardMaterial && !reflective.includes(m)) reflective.push(m)
+    for (const m of Array.isArray(mats) ? mats : [mats]) if (m instanceof MeshStandardMaterial && !own.has(m) && !reflective.includes(m)) reflective.push(m)
   })
   const clearGlass: MeshPhysicalMaterial[] = [c.glass]
   const setSky = (day: boolean) => {

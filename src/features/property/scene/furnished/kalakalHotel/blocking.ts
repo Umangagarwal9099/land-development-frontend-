@@ -12,6 +12,7 @@ import { buildPremiumRooms, PREMIUM_LEVELS, PREMIUM_SPACE_IDS } from './rooms/pr
 import { buildJacuzziRooms, JACUZZI_LEVELS, JACUZZI_SPACE_IDS } from './rooms/jacuzzi'
 import { buildLuxuryRooms, LUXURY_LEVELS, LUXURY_SPACE_IDS } from './rooms/luxury'
 import { buildSuiteRooms, SUITE_LEVELS, SUITE_SPACE_IDS } from './rooms/suite'
+import { LOBBY_LEVEL, LOBBY_SPACE_IDS } from './lobby/plan'
 import { clipHalf, CUP_BANDS, cupR } from './plan'
 import { outline } from './podium'
 import {
@@ -344,7 +345,12 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
     if (space.cat === 'void') continue
     const shell: Shell = space.shell ?? 'podium'
     const poly = shellFor(shell)
-    const fitted = (lv.level === DELUXE_LEVEL && DELUXE_SPACE_IDS.has(space.id)) || PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id)
+    const fitted =
+      (lv.level === DELUXE_LEVEL && DELUXE_SPACE_IDS.has(space.id)) ||
+      // The Grand Lobby is fitted out and built with the model (./lobby), so the ground floor's
+      // blocking leaves its two spaces — the hall, and the lounge and bar — alone.
+      (lv.level === LOBBY_LEVEL && LOBBY_SPACE_IDS.has(space.id)) ||
+      PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id)
     for (const rect of space.rects) {
       const a = clipArea(rect, poly)
       if (a < 0.4) continue

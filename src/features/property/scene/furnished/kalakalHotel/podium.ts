@@ -489,9 +489,13 @@ function paintedPlane(mat: Material, w: number, h: number, from: number, wide = 
 
 /**
  * The double-height lobby behind the canopy: the storefront with its sliding doors, a stone floor,
- * a lit ceiling, the stone lift wall at the back (open where the lifts and stair down to the
- * basements stand, in the property view), the reception against the south wall, lounge seating, a
- * ring chandelier.
+ * and the structural lift wall at the back, open where the lifts and the stair down to the
+ * basements stand.
+ *
+ * In the property view the room inside it is the fitted Grand Lobby (./lobby), built with the
+ * model from the client's reference, so everything here that only stood in for an interior — the
+ * painted walls and ceiling, the reception desk, the lounge seating and the ring chandelier — is
+ * left to it. The master plan, which never goes inside, keeps the stand-ins.
  */
 function buildLobby(ctx: HotelCtx, parent: Object3D) {
   const { c, k, lighting } = ctx
@@ -501,11 +505,13 @@ function buildLobby(ctx: HotelCtx, parent: Object3D) {
   const { x0, x1, z1 } = LOBBY
   const W = 25.0
   const top = LV[2] - SLAB
+  /** Whether the fitted lobby is being built over this shell (everywhere but the master plan). */
+  const fitted = !ctx.onPlan
   // The floor, open over the stair well and lift shafts once the basements are built.
   const wells = ctx.openings?.wells.map(rectPoly) ?? []
   slab(g, rect(x0, x1, 19.4, z1), GL - 0.1, GL + 0.012, [c.lobbyFloor, c.concrete], wells, false, 'lobby_floor')
   ctx.openings?.wells.forEach((w, i) => slab(g, rectPoly(w), GL - 0.1, GL + 0.012, [c.lobbyFloor, c.concrete], [], false, `void_lobby_well_${i}`))
-  sheet(g, rect(x0, x1, W, z1), top, c.slotCeiling, true)
+  if (!fitted) sheet(g, rect(x0, x1, W, z1), top, c.slotCeiling, true)
   // The back wall, its face on the lobby, open where the lifts and the stair door stand.
   const doors = (ctx.openings?.doors ?? []).slice().sort((a, b) => a.x - b.x)
   const H = 2.43
@@ -516,7 +522,7 @@ function buildLobby(ctx: HotelCtx, parent: Object3D) {
     const uv = p.geometry.getAttribute('uv') as BufferAttribute
     for (let i = 0; i < uv.count; i++) uv.setY(i, (y0 - GL + uv.getY(i) * (y1 - y0)) / (top - GL))
     p.position.set((a + b) / 2, (y0 + y1) / 2, W + 0.006)
-    if (!name) g.add(p)
+    if (!name && !fitted) g.add(p)
   }
   let at = x0
   for (const d of doors) {
@@ -534,39 +540,41 @@ function buildLobby(ctx: HotelCtx, parent: Object3D) {
       k.box(g, 0.01, 2.3, 0.045, c.void, dx, GL + 1.15, W + 0.05, false)
     }
   }
-  // The south wall with the reception's onyx, the north wall in stone.
-  const south = paintedPlane(c.lobbyWall, z1 - W, top - GL, 0.33)
-  south.position.set(x0 + 0.01, (GL + top) / 2, (W + z1) / 2)
-  south.rotation.y = PI / 2
-  g.add(south)
-  const north = paintedPlane(c.lobbyWall, z1 - W, top - GL, 0.7)
-  north.position.set(x1 - 0.01, (GL + top) / 2, (W + z1) / 2)
-  north.rotation.y = -PI / 2
-  g.add(north)
-  // The reception desk before the onyx: dark timber, a stone top, a lit plinth.
-  const dz = (W + z1) / 2
-  k.box(g, 0.75, 1.05, 4.2, c.darkTimber, x0 + 1.6, GL + 0.525, dz)
-  k.box(g, 0.85, 0.05, 4.3, c.poolCoping, x0 + 1.6, GL + 1.075, dz)
-  k.box(g, 0.02, 0.04, 4.1, c.led, x0 + 1.99, GL + 0.08, dz, false)
-  // Lounge seating on a rug, and the ring chandelier over it.
-  const cx = 0.6
-  const cz = 29.0
-  k.box(g, 4.2, 0.01, 3.2, c.greigeMetric, cx, GL + 0.017, cz, false)
-  for (const s of [-1, 1]) {
-    k.box(g, 2.4, 0.42, 0.9, c.cushion, cx, GL + 0.21, cz + s * 1.15)
-    k.box(g, 2.4, 0.4, 0.2, c.cushion, cx, GL + 0.62, cz + s * 1.5)
+  if (!fitted) {
+    // The stand-ins the master plan keeps: painted side walls, a desk, lounge seating and a ring.
+    const south = paintedPlane(c.lobbyWall, z1 - W, top - GL, 0.33)
+    south.position.set(x0 + 0.01, (GL + top) / 2, (W + z1) / 2)
+    south.rotation.y = PI / 2
+    g.add(south)
+    const north = paintedPlane(c.lobbyWall, z1 - W, top - GL, 0.7)
+    north.position.set(x1 - 0.01, (GL + top) / 2, (W + z1) / 2)
+    north.rotation.y = -PI / 2
+    g.add(north)
+    const dz = (W + z1) / 2
+    k.box(g, 0.75, 1.05, 4.2, c.darkTimber, x0 + 1.6, GL + 0.525, dz)
+    k.box(g, 0.85, 0.05, 4.3, c.poolCoping, x0 + 1.6, GL + 1.075, dz)
+    k.box(g, 0.02, 0.04, 4.1, c.led, x0 + 1.99, GL + 0.08, dz, false)
+    const cx = 0.6
+    const cz = 29.0
+    k.box(g, 4.2, 0.01, 3.2, c.greigeMetric, cx, GL + 0.017, cz, false)
+    for (const s of [-1, 1]) {
+      k.box(g, 2.4, 0.42, 0.9, c.cushion, cx, GL + 0.21, cz + s * 1.15)
+      k.box(g, 2.4, 0.4, 0.2, c.cushion, cx, GL + 0.62, cz + s * 1.5)
+    }
+    k.cyl(g, 0.55, 0.55, 0.4, c.bronze, cx, GL + 0.2, cz, 32)
+    const ring = new Mesh(new TorusGeometry(1.7, 0.06, 10, 72), c.led)
+    ring.rotation.x = PI / 2
+    ring.position.set(cx, top - 2.2, cz)
+    g.add(ring)
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * PI * 2
+      k.cyl(g, 0.006, 0.006, 2.2, c.bronze, cx + Math.cos(a) * 1.7, top - 1.1, cz + Math.sin(a) * 1.7, 4).castShadow = false
+    }
   }
-  k.cyl(g, 0.55, 0.55, 0.4, c.bronze, cx, GL + 0.2, cz, 32)
-  const ring = new Mesh(new TorusGeometry(1.7, 0.06, 10, 72), c.led)
-  ring.rotation.x = PI / 2
-  ring.position.set(cx, top - 2.2, cz)
-  g.add(ring)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2
-    k.cyl(g, 0.006, 0.006, 2.2, c.bronze, cx + Math.cos(a) * 1.7, top - 1.1, cz + Math.sin(a) * 1.7, 4).castShadow = false
-  }
-  const l = lighting.light(new PointLight('#ffe2bb', 14, 16, 2), 0.2)
-  l.position.set(cx, 5.2, 29.5)
+  // The lobby's general glow, which the forecourt sees through the storefront: this one belongs to
+  // the exterior's lights, the fitted room's own are a zone of their own (./lobby).
+  const l = lighting.light(new PointLight('#ffe2bb', fitted ? 9 : 14, 16, 2), 0.2)
+  l.position.set(0.6, 5.2, 29.5)
   g.add(l)
   buildStorefront(ctx, g)
 }
