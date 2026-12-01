@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Group, Mesh, SphereGeometry, Vector2, type Material, type Object3D } from 'three'
 import { arcRing, rectPts, Room, type P2 } from './parts'
 import type { PremiumFinishes } from './premiumFinishes'
-import { bathPlan, bedPlan, FEATURE, FEATURE_HALF, sheersOf, type PremiumLayout } from './premiumPlan'
+import { bathPlan, bedPlan, FEATURE, FEATURE_HALF, type PremiumLayout } from './premiumPlan'
 
 /*
  * One Premium Room (without Jacuzzi), built in its own (u, y, v) frame — see ./premiumPlan.ts for
@@ -373,7 +373,7 @@ function windowWall(r: Room, f: P, g: Object3D, L: PremiumLayout) {
   const transom = 2.42
   const panes = Math.max(2, Math.round((v1 - v0) / 1.45))
 
-  r.panel(g, f.garden, u + 0.12, u + 0.14, -0.3, H + 0.4, -0.3, L.width + 0.3)
+  // Keep the exterior view visible through the clear glass.
   r.span(g, f.travertine, u - 0.02, u + 0.1, 0, sill, v0, v1)
   r.span(g, f.glass, u + 0.03, u + 0.05, sill, H + 0.08, v0, v1)
   // Slim black steel frames: tall panes with a transom high up, as the reference's.
@@ -390,8 +390,9 @@ function windowWall(r: Room, f: P, g: Object3D, L: PremiumLayout) {
   r.plate(g, rectPts(pu, u + 0.02, v0, v1), [], H + 0.1, f.ceiling)
   r.span(g, f.plaster, pu - 0.04, pu, H - 0.002, H + 0.1, v0, v1)
   r.span(g, f.brassSatin, pu + 0.08, pu + 0.1, H + 0.07, H + 0.09, v0, v1)
-  for (const s of sheersOf(L)) r.drape(g, pu + 0.13, s.v0, s.v1, 0.01, H + 0.08, Math.round((s.v1 - s.v0) / 0.09), 0.03, f.sheer)
-  r.drape(g, pu + 0.17, v0 + 0.68, v0 + 1.22, 0.01, H + 0.08, 5, 0.022, f.sheer)
+  // Sheers stack at the jambs, leaving the window wall open.
+  r.drape(g, pu + 0.13, v0 + 0.04, v0 + 0.42, 0.01, H + 0.08, 7, 0.03, f.sheer)
+  r.drape(g, pu + 0.13, v1 - 0.42, v1 - 0.04, 0.01, H + 0.08, 7, 0.03, f.sheer)
 }
 
 function lounge(r: Room, f: P, g: Object3D, L: PremiumLayout) {

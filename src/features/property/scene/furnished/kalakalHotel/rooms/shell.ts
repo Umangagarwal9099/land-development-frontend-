@@ -202,8 +202,7 @@ export function buildWindow(r: Room, g: Object3D) {
   const v1 = S.v1
   const head = w.head
 
-  // The city beyond, on a plane just outside the glass, and the sill it stands over.
-  r.panel(g, f.city, u + w.backdrop, u + w.backdrop + 0.03, -0.4, head + 0.5, -0.4, BAY.width + 0.4)
+  // Keep the exterior glazing clear: the hotel facade and its real surroundings show through it.
   r.span(g, f.stone, u - 0.02, u + 0.12, 0, w.sill, v0, v1)
 
   // Vision glass in slim blackened mullions: four panes, with a head and a jamb each side.
@@ -222,6 +221,8 @@ export function buildWindow(r: Room, g: Object3D) {
   r.plate(g, rectPts(po.u0, u, v0, v1), [], soffit, f.stoneDark)
   r.span(g, f.plaster, po.u0 - 0.05, po.u0, soffit, S.ceiling, v0, v1)
   r.span(g, f.bronze, po.u0 - 0.055, po.u0 - 0.005, soffit + 0.015, soffit + 0.05, v0, v1)
-  r.drape(g, w.sheerU, w.sheer.v0, w.sheer.v1, 0.02, soffit - 0.01, 7, 0.022, f.sheerFabric)
+  // Sheers are stacked at the jambs so the glass stays visible from inside the room.
+  r.drape(g, w.sheerU, v0 + 0.04, v0 + 0.42, 0.02, soffit - 0.01, 7, 0.022, f.sheerFabric)
+  r.drape(g, w.sheerU, v1 - 0.42, v1 - 0.04, 0.02, soffit - 0.01, 7, 0.022, f.sheerFabric)
   for (const d of w.drapes) r.drape(g, w.drapeU, d.v0, d.v1, 0.015, soffit - 0.01, 5, 0.045, f.drape)
 }

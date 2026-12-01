@@ -143,7 +143,7 @@ function windowWall(r: Room, f: F, g: Object3D, l: L) {
   const H = S.ceiling
   const v0 = S.v0
   const v1 = S.v1
-  r.panel(g, f.garden, u + 0.12, u + 0.14, -0.3, H + 0.4, -0.3, l.width + 0.3)
+  // Leave the exterior view unobstructed behind the clear glazing.
   r.span(g, f.marble, u - 0.02, u + 0.1, 0, 0.04, v0, v1)
   r.span(g, f.glass, u + 0.03, u + 0.05, 0.04, H + 0.08, v0, v1)
   const panes = 4
@@ -157,7 +157,9 @@ function windowWall(r: Room, f: F, g: Object3D, l: L) {
   r.plate(g, rectPts(pu, u + 0.02, v0, v1), [], H + 0.1, f.ceiling)
   r.span(g, f.ceiling, pu - 0.03, pu, S.tray - 0.002, H + 0.1, v0, v1)
   r.span(g, f.brassSatin, pu + 0.06, pu + 0.08, H + 0.07, H + 0.09, v0, v1)
-  r.drape(g, pu + 0.17, v0 + 0.62, v1 - 1.55, 0.01, H + 0.08, 26, 0.022, f.sheer)
+  // Open sheers gathered at both ends leave the glass visible.
+  r.drape(g, pu + 0.17, v0 + 0.04, v0 + 0.42, 0.01, H + 0.08, 7, 0.022, f.sheer)
+  r.drape(g, pu + 0.17, v1 - 0.42, v1 - 0.04, 0.01, H + 0.08, 7, 0.022, f.sheer)
   r.drape(g, pu + 0.09, v0 + 0.02, v0 + 0.62, 0.01, H + 0.08, 7, 0.05, f.drape)
   r.drape(g, pu + 0.09, v1 - 0.62, v1 - 0.02, 0.01, H + 0.08, 7, 0.05, f.drape)
   // A tall stoneware vase of branches in the window corner, as the reference has.
