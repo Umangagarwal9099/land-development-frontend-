@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Group, Mesh, Sph
 import { arcRing, rectPts, Room, type P2 } from './parts'
 import type { PremiumFinishes } from './premiumFinishes'
 import { bathPlan, bedPlan, FEATURE, FEATURE_HALF, type PremiumLayout } from './premiumPlan'
+import { buildMiniFridge, buildWallTv } from './appliances'
 
 /*
  * One Premium Room (without Jacuzzi), built in its own (u, y, v) frame — see ./premiumPlan.ts for
@@ -507,6 +508,9 @@ function minibar(r: Room, f: P, g: Object3D, len: number, depth: number) {
   for (const o of [-0.06, 0.06]) r.cyl(g, 0.032, 0.027, 0.09, f.screen, len - 0.36, 0.935, tz + o, 14)
   r.span(g, f.led, 0.06, len - 0.06, 1.18, 2.02, 0.004, 0.012)
   r.span(g, f.mirror, 0.09, len - 0.09, 1.21, 1.99, 0.012, 0.03)
+  buildMiniFridge(r, g, { body: f.d.steel, bezel: f.d.stoneDark, door: f.d.stoneDark, handle: f.brass }, {
+    u: 0.25, v: 0.01, width: 0.42, height: 0.68, depth: depth - 0.02, y: 0.08,
+  })
 }
 
 function entry(r: Room, f: P, L: PremiumLayout) {
@@ -645,6 +649,9 @@ function bathroom(r: Room, f: P, g: Object3D, L: PremiumLayout) {
 /** Builds a whole room into `g`, to the given layout. */
 export function buildPremiumRoom(r: Room, f: P, g: Object3D, L: PremiumLayout) {
   shell(r, f, g, L)
+  buildWallTv(r, g, f.frame, f.d.stoneDark, {
+    axis: 'v', at: L.S.v0, center: L.uc, y: 1.55, width: 1.35, height: 0.76,
+  })
   featureWall(r, f, g, L)
   bed(r, f, g, L)
   windowWall(r, f, g, L)

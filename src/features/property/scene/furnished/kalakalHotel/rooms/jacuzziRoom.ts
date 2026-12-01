@@ -3,6 +3,7 @@ import { arcRing, rectPts, roundedRect, type Room } from './parts'
 import type { JacuzziFinishes } from './jacuzziFinishes'
 import type { JacuzziLayout } from './jacuzziPlan'
 import { downlight, lathe, pillow, seeded, spray } from './premiumRoom'
+import { buildMiniFridge, buildWallTv } from './appliances'
 
 /*
  * One Premium Room with Jacuzzi — the bedroom, the walk-in closet and the reserved bathroom
@@ -579,6 +580,12 @@ function closet(r: Room, f: F, g: Object3D, l: L) {
 /** Builds the whole room (bedroom, closet, reserved bathroom shell) into `g`. */
 export function buildJacuzziRoom(r: Room, f: F, g: Object3D, l: L) {
   shell(r, f, g, l)
+  buildWallTv(r, g, f.p.frame, f.d.stoneDark, {
+    axis: 'v', at: l.S.v0, center: l.uc, y: 1.55, width: 1.35, height: 0.76,
+  })
+  buildMiniFridge(r, g, { body: f.lacquer, bezel: f.p.frame, door: f.d.stoneDark, handle: f.brass }, {
+    u: l.roomU0 + 0.9, v: l.S.v0 + 0.02, width: 0.46, height: 0.68, depth: 0.44,
+  })
   windowWall(r, f, g, l)
   bedWall(r, f, g, l)
   bed(r, f, g, l)

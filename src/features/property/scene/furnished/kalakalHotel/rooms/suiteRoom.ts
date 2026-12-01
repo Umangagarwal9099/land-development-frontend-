@@ -7,6 +7,7 @@ import {
 } from './luxuryRoom'
 import type { SuiteFinishes } from './suiteFinishes'
 import type { SuiteLayout } from './suitePlan'
+import { buildMiniFridge, buildWallTv } from './appliances'
 
 /*
  * One Luxury Suite without Jacuzzi — the bedroom and its bathroom — built in the room's own
@@ -598,6 +599,13 @@ function bathroom(r: Room, f: F, g: Object3D, l: L) {
 /** Builds the whole suite — bedroom and bathroom — into `g`. */
 export function buildSuiteRoom(r: Room, f: F, g: Object3D, l: L) {
   shell(r, f, g, l)
+  const tvAtBedFoot = l.S.u1 - l.bed.length / 2
+  buildWallTv(r, g, f.silver, f.d.stoneDark, l.doorOn === 'u0'
+    ? { axis: 'v', at: l.S.v0, center: tvAtBedFoot, y: 1.58, width: 1.3, height: 0.74 }
+    : { axis: 'u', at: l.S.u0, center: l.vc, y: 1.58, width: 1.3, height: 0.74 })
+  buildMiniFridge(r, g, { body: f.lacquer, bezel: f.silver, door: f.d.stoneDark, handle: f.gold }, {
+    u: l.bath.u1 + l.wallT + 0.24, v: l.S.v0 + 0.02, width: 0.48, height: 0.68, depth: 0.44,
+  })
   glassWall(r, f, g, l)
   bed(r, f, g, l)
   sitting(r, f, g, l)

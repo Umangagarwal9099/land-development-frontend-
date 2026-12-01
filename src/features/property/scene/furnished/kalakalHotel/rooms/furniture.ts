@@ -1,6 +1,7 @@
 import { Group, type Object3D } from 'three'
 import { BED, ENTRY, LOUNGE, MEDIA, S } from './plan'
 import { arcRing, type Room } from './parts'
+import { buildMiniFridge } from './appliances'
 
 /*
  * What stands in a Deluxe Room, piece by piece, as the client's reference photograph has it:
@@ -327,6 +328,9 @@ export function buildDressing(r: Room, g: Object3D) {
   r.box(g, 0.24, 0.014, 0.02, f.brass, (mb.u0 + mb.u1) / 2, mb.h - 0.12, bv + mb.depth + 0.028)
   // The tray on it: a kettle, two glasses and a small bowl.
   const mv = bv + mb.depth / 2
+  buildMiniFridge(r, g, { body: f.steel, bezel: f.stoneDark, door: f.stoneDark, handle: f.brass }, {
+    u: mb.u0 + 0.28, v: bv + 0.015, width: 0.44, height: mb.h - 0.12, depth: mb.depth - 0.03, y: 0.08,
+  })
   r.tray(g, mb.u0 + 0.30, mv, mb.h + 0.03, 0.34, 0.26)
   r.cyl(g, 0.055, 0.065, 0.17, f.satin, mb.u0 + 0.22, mb.h + 0.12, mv, 18)
   for (const o of [-0.06, 0.06]) r.cyl(g, 0.033, 0.028, 0.09, f.screen, mb.u0 + 0.42, mb.h + 0.08, mv + o, 14)

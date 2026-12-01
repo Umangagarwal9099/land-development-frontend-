@@ -454,7 +454,7 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   const pil = (a: number): [number, number] => [a - 0.25, a + 0.25]
   const bedSpan: [number, number] = [l.uc - 2.12, l.uc + 2.12]
   const pictSpan: [number, number] = [0.15, 2.15]
-  const consSpan: [number, number] = [7.3, 8.45]
+  const consSpan: [number, number] = [l.console.u0 - 0.15, l.console.u1 + 0.15]
   panels(r, f, g, W.v0, S.u0, S.u1, [pil(pv0[0]), pil(pv0[1]), bedSpan, pictSpan, consSpan], l)
   for (const sp of [bedSpan, pictSpan, consSpan]) panels(r, f, g, W.v0, sp[0], sp[1], [pil(pv0[0]), pil(pv0[1])], l, false)
   panels(r, f, g, W.v1, bf, S.u1, [pil(pv1[0]), pil(pv1[1])], l)
@@ -934,7 +934,12 @@ function furnishings(r: Room, f: F, g: Object3D, l: L) {
   r.books(g, cu + 0.18, S.v0 + 0.2, c.h, 3)
   const sp = l.smallPainting
   giltFrame(r, f, group(g, 0, 0, S.v0), sp.u, sp.y, sp.w, sp.h, f.paintingPortrait, 0.06)
-  sconce(r, f, g, sp.u + 0.62, sp.y - 0.1, S.v0)
+  const sconceOffset = sp.w / 2 + 0.35
+  const rightSconceU = sp.u + sconceOffset
+  const sconceU = l.pilasters.v0.some((u) => Math.abs(u - rightSconceU) < 0.4) || S.u1 - rightSconceU < 0.38
+    ? sp.u - sconceOffset
+    : rightSconceU
+  sconce(r, f, g, sconceU, sp.y - 0.1, S.v0)
 
   // The commode: black lacquer, carved gilt mounts and apron, a marble top, a great arrangement.
   const cm = l.commode

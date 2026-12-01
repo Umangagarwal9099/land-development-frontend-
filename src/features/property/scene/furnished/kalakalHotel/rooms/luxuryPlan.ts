@@ -155,6 +155,19 @@ function makeLayout({ key, depth, width, tray = 3.30 }: Shape): LuxuryLayout {
   const tv = (S.v0 + S.v1) / 2
   const spread = Math.min(1.33, (width - 2.3) / 2)
   const table = { u: S.u1 - 0.80, v: tv, r: 0.38, h: 0.68 }
+  const consoleU0 = Math.max(S.u1 - 1.47, uc + 2.06 + 0.12)
+  const consoleU1 = Math.min(S.u1 - 0.12, consoleU0 + 0.90)
+  const console = { u0: consoleU0, u1: consoleU1, d: 0.40, h: 0.80 }
+  const chairs = [{ u: S.u1 - 1.10, v: tv - spread }, { u: S.u1 - 1.10, v: tv + spread }]
+  const chairFace: [number, number] = [S.u1 - 3.2, tv]
+  const firstChair = chairs[0]
+  const faceU = chairFace[0] - firstChair.u
+  const faceV = chairFace[1] - firstChair.v
+  const faceLength = Math.hypot(faceU, faceV)
+  const ottoman = {
+    u: firstChair.u + (faceU / faceLength) * 0.85,
+    v: firstChair.v + (faceV / faceLength) * 0.85,
+  }
   // The commode on the far wall, between the bathroom block and the seating.
   const cu = (bath.u1 + wallT + S.u1 - 1.6) / 2
   const commode = { u0: cu - 0.85, u1: cu + 0.85, d: 0.54, h: 0.98 }
@@ -180,17 +193,19 @@ function makeLayout({ key, depth, width, tray = 3.30 }: Shape): LuxuryLayout {
     bench: { half: 0.86, v0: bedV1 + 0.30, v1: bedV1 + 0.80, h: 0.48 },
     stands: [-1, 1].map((k) => ({ uc: uc + k * 1.70, w: 0.72, d: 0.48, h: 0.70 })),
     pilasters: {
-      v0: [Math.max(0.5, uc - 2.35), Math.min(S.u1 - 0.4, uc + 2.35)],
+      v0: [Math.max(0.5, uc - 2.35)],
       v1: [commode.u0 - 0.5, commode.u1 + 0.5],
     },
     painting: { u: pu, y: 2.02, w: 1.10, h: 1.38 },
     sconces: [pu - 0.85, pu + 0.85],
-    console: { u0: S.u1 - 1.47, u1: S.u1 - 0.57, d: 0.40, h: 0.80 },
-    smallPainting: { u: S.u1 - 1.02, y: 1.88, w: 0.52, h: 0.70 },
+    console,
+    smallPainting: {
+      u: (console.u0 + console.u1) / 2, y: 1.88, w: Math.min(0.52, console.u1 - console.u0 - 0.24), h: 0.70,
+    },
     windows,
-    chairs: [{ u: S.u1 - 1.10, v: tv - spread }, { u: S.u1 - 1.10, v: tv + spread }],
-    chairFace: [S.u1 - 3.2, tv] as [number, number],
-    ottoman: { u: S.u1 - 1.84, v: tv - spread - 0.22 },
+    chairs,
+    chairFace,
+    ottoman,
     table,
     commode,
     rug: {
