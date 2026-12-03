@@ -5,6 +5,7 @@ import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/p
 import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
 import { LUXURY_ROOMS, LUXURY_SPACES, luxuryMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/luxuryPlan'
 import { SUITE_ROOMS, SUITE_SPACES, suiteMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/suitePlan'
+import { SUITES as SUITES_1 } from '../../features/property/scene/furnished/kalakalHotel/first/plan'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
 
@@ -745,6 +746,58 @@ function kalakalHotel(): Property {
       'The General Manager\'s cabin: a dark-marble executive desk on a walnut pedestal with a high-back leather chair and two bouclé visitors\' chairs on a wool rug, a walnut credenza under the window, a library wall of walnut shelving over cupboards, a round marble meeting table for four, a framed landscape, a floor lamp and a lit ceiling tray.',
       ['8.8 × 4.4 m', 'Executive desk, meeting table for 4, library wall'],
       ['Executive office', 'Meeting table']),
+  )
+  /*
+   * The first floor's recreation, dining, meeting and spa rooms (kalakalHotel/first), fitted out
+   * and walkable. Each opens in the room viewer on a composed view.
+   */
+  const firstFloor = upper.find((fl) => fl.level === 1)!
+  const firstRoom = (name: string, key: string, [lengthM, widthM]: [number, number], description: string, specs: string[], amenities: string[]): Room => ({
+    ...groundRoom(name, key, [lengthM, widthM], description, specs, amenities), meshName: `room_hotel_1_${key}`, floorId: firstFloor.id,
+  })
+  rooms.push(
+    firstRoom('Luxury Gym', 'gym', [14.0, 9.0],
+      'The hotel\'s fitness centre in the first floor\'s north-west corner, glass on two sides over the pool deck and the lane, laid out in bands from the glass: the cardio line facing the pool (four treadmills, two cross-trainers, a stair climber) with the safety zone behind the belts kept clear; upright and recumbent bikes, an air bike and a walnut water rower; three selectorised strength stations and a dual-pulley cable trainer; free weights before a mirror wall (dumbbells to 35 kg, benches, plates, barbells); and a functional corner with a rig, suspension straps, kettlebells, medicine balls, plyo boxes and mats. By the door, a welcome station with towels, chilled water and fruit, and a bank of day lockers. Charcoal rubber sports flooring, oak slats on black felt, three long lit coffers.',
+      ['14.0 × 9.0 m, ceiling 3.3 m', '4 treadmills, 2 cross-trainers, stair climber, 4 bikes, rower', '3 selectorised stations, cable trainer, dumbbells to 35 kg', 'Functional zone with rig and suspension straps', 'Rubber sports flooring, thicker under the weights'],
+      ['Cardio', 'Strength', 'Free weights', 'Functional training', 'Towels and chilled water', 'Day lockers']),
+    firstRoom('Indoor Games Area', 'games', [9.0, 9.0],
+      'A private members\' games room with glass to the north: an 8-ft walnut billiards table under a three-shade pendant and a walnut-lined coffer, which converts to table tennis from a wall cabinet beside it; air hockey and foosball; two walnut arcade cabinets by the door; a console lounge with a 75" screen, a cognac leather sofa and an oxblood armchair; and a games table set for chess, backgammon or cards, with the board-game library beside it. Club carpet, a walnut dado under acoustic taupe felt. Everything plays: the billiards balls run on a physics model, the tables play to a score, the screens run their games.',
+      ['9.0 × 9.0 m, ceiling 3.2 m', '8-ft billiards table with table-tennis conversion', 'Air hockey, foosball, 2 arcade cabinets', '75" console lounge', 'Games table and board-game library'],
+      ['Billiards', 'Table tennis', 'Air hockey', 'Foosball', 'Arcade', 'Console gaming', 'Chess and board games']),
+    firstRoom("Kids' Activity Area", 'kids', [9.0, 4.8],
+      'A supervised kids\' club between the games room and the cross corridor, glass to the north, colourful but quiet in oak, cream, sage, terracotta, mustard, blush and sky. By the door shoe cubbies and the host\'s desk where children are signed in; a touch-screen learning station, a double easel, a drawing table with six small chairs, a block corner, toy bins in oak cubbies and a banquette for parents; on the glass, soft play on 40 mm safety mats inside a padded surround: a padded tower with a slide and a climbing face, and a ball pit. Cushioned vinyl floor, rounded corners, finger guards and a low vision panel on the door.',
+      ['9.0 × 4.8 m, ceiling 3.0 m', 'Soft-play tower, slide, climbing face, ball pit', 'Learning station, easel, drawing table, block corner', 'Host desk with sign-in, first-aid cupboard'],
+      ['Supervised play', 'Soft play', 'Arts and crafts', 'Learning games']),
+    firstRoom('Private Dining Room', 'private_dining', [5.0, 4.4],
+      'Dinner for eight at one book-matched walnut table under a crystal chandelier in a lit tray, its door off the private dining foyer, glass to the north behind a sheer and heavy drapes. Eight places laid with charger, plates, three glasses, silver and a named card, low roses and hurricane candles down the middle, bouclé chairs. Walnut boiserie with silk panels in bronze reveals and sconces; a walnut credenza with a stone top, a wine fridge, the coffee service and decanters, a painting over it.',
+      ['5.0 × 4.4 m, ceiling 3.05 m, tray to 3.42 m', 'Table 2.6 × 1.2 m for 8', 'Wine fridge and service credenza'],
+      ['Private dining for 8', 'Wine service', 'Set menus']),
+    firstRoom('Guest Washrooms', 'washrooms', [9.0, 4.0],
+      'The recreation floor\'s washrooms off the north corridor, Ladies and Gents, in grey Bardiglio marble floor to ceiling with charcoal lacquer cubicles to full height, brushed-brass hardware and back-lit round mirrors. Ladies: a carved marble trough with two spouts, a powder counter with a lit mirror and a stool, two cubicles and an accessible one, a fold-down baby changer. Gents: two stone vessel basins on a walnut counter, two urinals with a divider, two cubicles and an accessible one. Hand dryers in both.',
+      ['9.0 × 4.0 m, two rooms', 'Accessible cubicle in each', 'Baby changer in the Ladies'],
+      ['Ladies', 'Gents', 'Accessible WC', 'Baby changing']),
+    firstRoom('Meeting Room 1 · The Boardroom', 'meeting_1', [8.8, 4.6],
+      'A boardroom off the south corridor, glass to the south behind sheers: a 5 m walnut table with leather inlays for eleven in high-back leather chairs on a dark carpet, an 86" display over a media credenza at the far end with a video-conferencing bar, ceiling microphone arrays in a slatted raft, felt acoustic panels between walnut fins. The display runs slides, a video call or a shared screen.',
+      ['8.8 × 4.6 m, ceiling 3.0 m', 'Table for 11', '86" display, video conferencing, ceiling microphones'],
+      ['Board meetings', 'Video conferencing', 'Presentations']),
+    firstRoom('Meeting Room 2 · The Studio', 'meeting_2', [8.8, 4.4],
+      'A collaborative room in oak and warm felt beside the boardroom: a rounded oak table for eight in task chairs, a 75" interactive whiteboard, a glass writing wall the length of the room, a lounge pair by the window and a coffee point, under felt drum pendants.',
+      ['8.8 × 4.4 m, ceiling 3.05 m', 'Table for 8', '75" interactive whiteboard, glass writing wall'],
+      ['Workshops', 'Brainstorming', 'Interactive whiteboard', 'Coffee point']),
+    ...SUITES_1.map((st) => firstRoom(`${st.name} (${st.id})`, st.key, [8.8, st.z1 - st.z0],
+      st.kind === 'couple'
+        ? 'A couples\' treatment suite off the spa corridor. By the door, on travertine: robe hooks and slippers, an oak wardrobe with a safe, a glass rain shower and a stone vanity. Beyond, on warm oak under an oak-slatted cove: two electric massage tables (they rise and lower) with therapists\' stools, a curtain on a ceiling track between them, a treatment trolley with warmed oils and hot stones, and a back-lit honey-onyx wall with candles on a stone ledge, which the mood switch brings up with an “in treatment” light outside.'
+        : 'The signature treatment suite off the spa corridor. By the door, on travertine: robe hooks and slippers, an oak wardrobe with a safe, a glass rain shower and a stone vanity. Beyond, on warm oak under an oak-slatted cove: one electric massage table, a carved stone soaking bath with a floor-standing filler, a daybed for resting after, a treatment trolley, and a back-lit honey-onyx wall with candles on a stone ledge, which the mood switch brings up with an “in treatment” light outside.',
+      ['8.8 × 4.5 m, ceiling 3.0 m', st.kind === 'couple' ? 'Two electric treatment tables, dividing curtain' : 'One electric table, stone soaking bath, daybed', 'Rain shower and vanity in the suite', 'Back-lit onyx wall, mood lighting'],
+      st.kind === 'couple' ? ['Couples\' treatments', 'Private shower', 'Mood lighting'] : ['Signature treatments', 'Soaking bath', 'Private shower', 'Mood lighting'])),
+    firstRoom('Spa Changing · Ladies', 'spa_ladies', [8.8, 5.0],
+      'The ladies\' spa changing room off the spa corridor, laid out from dry to wet. By the door, towel shelves and a hamper, and a seated dressing vanity in stone and oak under a full-width mirror with bouclé stools and wall-holstered hairdryers, and a basin. Then twenty oak lockers in two tiers with keypad locks either side of a teak bench on a limestone plinth, and a full-length mirror. Along the stone-lined outer wall, on an anti-slip honed floor behind a teak duckboard: three glass rain showers and two private changing cubicles.',
+      ['8.8 × 5.0 m, ceiling 2.95 m', '20 lockers', '3 rain showers, 2 changing cubicles', 'Seated vanity with hairdryers'],
+      ['Lockers', 'Showers', 'Changing cubicles', 'Vanity and hairdryers', 'Towels and robes']),
+    firstRoom('Spa Changing · Gents', 'spa_gents', [8.8, 4.8],
+      'The gents\' spa changing room off the spa corridor, laid out from dry to wet. By the door, towel shelves and a hamper, and a standing grooming vanity in stone and oak with two stone vessel basins and brass spouts, hairdryers and grooming kit. Then twenty oak lockers in two tiers with keypad locks either side of a teak bench on a limestone plinth, and a full-length mirror. Along the stone-lined outer wall, on an anti-slip honed floor behind a teak duckboard: three glass rain showers and a private changing cubicle.',
+      ['8.8 × 4.8 m, ceiling 2.95 m', '20 lockers', '3 rain showers, 1 changing cubicle', 'Grooming vanity with two basins'],
+      ['Lockers', 'Showers', 'Changing cubicle', 'Grooming vanity', 'Towels and robes']),
   )
   const deluxeFloor = upper.find((fl) => fl.level === DELUXE_LEVEL)!
   rooms.push(...DELUXE_BAYS.map((bay, i) => ({

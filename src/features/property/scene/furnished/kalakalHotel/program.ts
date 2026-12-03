@@ -310,10 +310,12 @@ const L1: Space[] = [
   { id: '1-23', name: 'North Corridor', cat: 'circulation', rects: [[XE, XF, ZX, ZD]] },
   { id: '1-24', name: 'Guest Washrooms · Ladies, Gents & Accessible', cat: 'wc', rects: [[XF, XG, ZX, ZD]] },
   { id: '1-25', name: 'Core B · Guest Lifts & Fire Stair', cat: 'core', rects: [CORE_B] },
-  { id: '1-26', name: 'Private Dining Room', cat: 'fnb', rects: [[XG, NW, ZC, ZD]], note: 'Served from the main kitchen below by core C' },
+  { id: '1-26', name: 'Private Dining Room', cat: 'fnb', rects: [[XG, NW, ZC, ZD]], note: 'Entered from the Private Dining foyer (1-30); served from the floor pantry' },
   /* --- the front --- */
   { id: '1-27', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', rects: [CORE_A] },
-  { id: '1-28', name: 'Executive & VIP Guest Lounge', cat: 'lobby', rects: [[LBN, NW, ZD, ZE], [LBN, NW, ZE, FRONT]] },
+  { id: '1-28', name: 'Executive & VIP Guest Lounge', cat: 'lobby', rects: [[LBN, NW, 20.7, ZE], [LBN, NW, ZE, FRONT]] },
+  /* The Private Dining Room's only way in (Phase 6): its door is off this foyer across the lounge's back. */
+  { id: '1-30', name: 'Private Dining Foyer', cat: 'circulation', rects: [[LBN, NW, ZD, 20.7]] },
   { id: '1-29', name: 'Business Centre, Boardroom & Meeting Foyer', cat: 'business', rects: [[SF, LBS, ZE, FRONT]] },
   { id: 'void_lobby_1', name: 'Void over the Grand Lobby', cat: 'void', rects: [[LBS, LBN, ZE, FRONT]] },
 ]

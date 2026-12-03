@@ -31,7 +31,11 @@ scene.background = new Color('#0b0c0f')
 const t0 = performance.now()
 const model = buildKalakalHotel()
 const ms = performance.now() - t0
-document.title = `build ${Math.round(ms)} ms`
+// The first floor's fit-out goes up after the model in the app (when idle); here, at once.
+const t1 = performance.now()
+const firstFloor = (model as unknown as { fitFirst?: () => { group: import("three").Object3D; stats: { meshes: number; triangles: number }; tick: (dt: number) => boolean } | undefined }).fitFirst?.()
+const msFirst = performance.now() - t1
+document.title = `build ${Math.round(ms)} ms · first floor ${Math.round(msFirst)} ms · ${firstFloor?.stats.meshes} meshes · ${firstFloor?.stats.triangles} tris`
 scene.add(model.root)
 
 // The stage's own lighting (src/stage/environment.tsx), at the hotel's scale.
@@ -175,7 +179,51 @@ const VIEWS: Record<string, View> = {
   groundPlan: { from: [2.0, 62.0, -4.0], to: [2.0, 0.2, -4.01], fov: 50, cut: 3.05 },
   plan4: { from: [0.0, 34.0, 23.2], to: [0.0, 15.0, 23.1], fov: 40, cut: 15.65 + 2.6, lifts: 4 },
   plan1: { from: [0.0, 22.0, 23.2], to: [0.0, 4.0, 23.1], fov: 40, cut: 4.15 + 2.6, lifts: true },
+  planFirstN: { from: [3.0, 30.0, -4.0], to: [3.0, 4.0, -4.01], fov: 60, cut: 4.15 + 2.6, lifts: true },
+  planFirstS: { from: [-6.0, 30.0, 4.0], to: [-6.0, 4.0, 3.99], fov: 66, cut: 4.15 + 2.6, lifts: true },
   overrun: { from: [26.0, 22.0, 46.0], to: [1.5, 15.0, 22.0], fov: 42, room: false },
+  // The first floor (kalakalHotel/first): Y = 4.17 + eye height.
+  gym: { from: [6.2, 5.92, -13.0], to: [12.0, 5.17, -23.5], fov: 76, room: false, zone: 'room_hotel_1_gym' },
+  gymCardio: { from: [10.2, 5.95, -20.2], to: [9.2, 5.2, -25.8], fov: 74, room: false, zone: 'room_hotel_1_gym' },
+  gymWeights: { from: [9.0, 5.9, -17.2], to: [9.4, 5.0, -12.0], fov: 74, room: false, zone: 'room_hotel_1_gym' },
+  gymFunctional: { from: [10.4, 5.95, -20.0], to: [13.6, 4.9, -14.0], fov: 74, room: false, zone: 'room_hotel_1_gym' },
+  gymTread: { from: [8.4, 5.55, -21.6], to: [7.6, 5.0, -24.6], fov: 62, room: false, zone: 'room_hotel_1_gym' },
+  gymStrength: { from: [6.1, 5.8, -14.6], to: [9.0, 4.8, -18.4], fov: 70, room: false, zone: 'room_hotel_1_gym' },
+  gymDoor: { from: [12.5, 5.9, -21.0], to: [6.0, 5.1, -13.4], fov: 74, room: false, zone: 'room_hotel_1_gym' },
+  games: { from: [6.0, 5.92, 2.4], to: [12.6, 5.07, -4.2], fov: 76, room: false, zone: 'room_hotel_1_games' },
+  games2: { from: [13.9, 5.9, -5.5], to: [7.0, 4.9, 1.5], fov: 76, room: false, zone: 'room_hotel_1_games' },
+  gamesLounge: { from: [10.2, 5.8, 0.2], to: [6.6, 4.9, -4.4], fov: 74, room: false, zone: 'room_hotel_1_games' },
+  gamesPool: { from: [10.6, 6.0, -1.2], to: [12.1, 4.9, -3.6], fov: 60, room: false, zone: 'room_hotel_1_games' },
+  gamesArcade: { from: [7.0, 5.75, 0.9], to: [7.0, 5.4, 2.6], fov: 60, room: false, zone: 'room_hotel_1_games' },
+  gamesTables: { from: [10.9, 5.95, -0.6], to: [10.9, 4.9, 1.5], fov: 68, room: false, zone: 'room_hotel_1_games' },
+  gamesTv: { from: [7.4, 5.7, -2.6], to: [7.4, 5.4, -6.0], fov: 60, room: false, zone: 'room_hotel_1_games' },
+  kids: { from: [5.9, 5.77, 7.3], to: [13.0, 4.87, 4.0], fov: 78, room: false, zone: 'room_hotel_1_kids' },
+  kids2: { from: [13.6, 5.85, 3.4], to: [8.5, 4.6, 6.4], fov: 72, room: false, zone: 'room_hotel_1_kids' },
+  kidsPlay: { from: [10.3, 5.6, 6.9], to: [11.9, 4.3, 4.0], fov: 66, room: false, zone: 'room_hotel_1_kids' },
+  dining: { from: [10.3, 5.82, 19.0], to: [13.4, 5.12, 15.6], fov: 74, room: false, zone: 'room_hotel_1_private_dining' },
+  dining2: { from: [13.9, 5.7, 15.4], to: [10.0, 5.0, 19.0], fov: 74, room: false, zone: 'room_hotel_1_private_dining' },
+  wcLadies: { from: [7.6, 5.82, 10.75], to: [5.9, 5.1, 13.8], fov: 76, room: false, zone: 'room_hotel_1_washrooms' },
+  wcLadies2: { from: [6.2, 5.82, 12.2], to: [8.6, 5.0, 12.6], fov: 76, room: false, zone: 'room_hotel_1_washrooms' },
+  wcGents: { from: [7.6, 5.82, 19.1], to: [5.9, 5.0, 15.3], fov: 76, room: false, zone: 'room_hotel_1_washrooms' },
+  meeting1: { from: [-3.6, 5.87, 14.1], to: [-10.6, 5.17, 12.2], fov: 74, room: false, zone: 'room_hotel_1_meeting_1' },
+  meeting1b: { from: [-11.3, 5.8, 11.0], to: [-3.6, 5.0, 13.4], fov: 74, room: false, zone: 'room_hotel_1_meeting_1' },
+  meeting2: { from: [-11.2, 5.87, 18.8], to: [-4.0, 5.27, 16.4], fov: 74, room: false, zone: 'room_hotel_1_meeting_2' },
+  meeting2b: { from: [-3.7, 5.8, 16.5], to: [-11.0, 5.0, 17.6], fov: 74, room: false, zone: 'room_hotel_1_meeting_2' },
+  suite1: { from: [-9.5, 5.82, -19.45], to: [-16.2, 4.97, -19.25], fov: 76, room: false, zone: 'room_hotel_1_spa_suite_1' },
+  suite2: { from: [-9.5, 5.82, -14.95], to: [-16.2, 4.97, -14.75], fov: 76, room: false, zone: 'room_hotel_1_spa_suite_2' },
+  suiteBack: { from: [-16.9, 5.7, -13.0], to: [-9.6, 4.9, -16.4], fov: 76, room: false, zone: 'room_hotel_1_spa_suite_2' },
+  spaLadies: { from: [-9.5, 5.82, 2.5], to: [-15.6, 5.17, -0.6], fov: 76, room: false, zone: 'room_hotel_1_spa_ladies' },
+  spaGents: { from: [-9.5, 5.82, 3.5], to: [-15.6, 5.17, 6.6], fov: 76, room: false, zone: 'room_hotel_1_spa_gents' },
+  spaWet: { from: [-11.9, 5.82, 0.6], to: [-17.2, 5.1, 0.4], fov: 70, room: false, zone: 'room_hotel_1_spa_ladies' },
+  spaCorridor: { from: [-7.4, 5.85, 7.0], to: [-7.4, 5.3, -12.0], fov: 70, room: false, zone: 'hotel_first_corridors' },
+  cross1: { from: [8.8, 5.85, 9.1], to: [-11.0, 5.3, 9.1], fov: 70, room: false, zone: 'hotel_first_corridors' },
+  northR: { from: [4.1, 5.85, 7.0], to: [4.1, 5.3, -14.0], fov: 70, room: false, zone: 'hotel_first_corridors' },
+  foyer: { from: [4.4, 5.85, 19.9], to: [14.0, 5.3, 19.9], fov: 70, room: false, zone: 'hotel_first_corridors' },
+  coreB1: { from: [11.85, 5.82, 9.5], to: [6.0, 5.4, 9.2], fov: 74, room: false, zone: 'hotel_first_corridors' },
+  firstPlan: { from: [-1.5, 62.0, -3.0], to: [-1.5, 4.2, -3.01], fov: 52, cut: 4.15 + 2.9 },
+  firstPlanN: { from: [9.9, 30.0, -9.5], to: [9.9, 4.2, -9.51], fov: 50, cut: 4.15 + 2.9 },
+  firstPlanS: { from: [-9.5, 30.0, -6.5], to: [-9.5, 4.2, -6.51], fov: 50, cut: 4.15 + 2.9 },
+  firstPlanF: { from: [1.0, 26.0, 14.6], to: [1.0, 4.2, 14.59], fov: 50, cut: 4.15 + 2.9 },
   // And the whole room from above, cut at the level rail's section.
   plan: { from: [-3.60, 26.00, 29.60], to: [-3.60, 0.20, 29.55], fov: 48, cut: 3.05 },
 }
@@ -231,9 +279,27 @@ const shoot = (name: string) => {
 const w = window as unknown as Record<string, unknown>
 w.shoot = shoot
 w.views = () => Object.keys(VIEWS)
-w.stats = () => ({ ms: Math.round(ms), views: Object.keys(VIEWS) })
+w.stats = () => ({ ms: Math.round(ms), msFirst: Math.round(msFirst), first: firstFloor?.stats, views: Object.keys(VIEWS) })
+w.tick = (secs: number) => { for (let t = 0; t < secs; t += 1 / 30) firstFloor?.tick(1 / 30) }
 
-const wanted = location.hash.replace('#', '').replace('-dusk', '')
+/**
+ * Plays a first-floor piece before the shot: `#view&play=<info name part>:<choice>:<secs>` runs
+ * the action on the card of the first info volume whose name holds the part, with that choice,
+ * then steps the floor's animator for `secs` (a break at the billiards table, an arcade game).
+ */
+function play(hash: string) {
+  const m = /&play=([^:]+):([^:]*):([\d.]+)/.exec(decodeURIComponent(hash))
+  if (!m || !firstFloor) return
+  let card: { action?: { run: (c: string | null) => string } } | undefined
+  firstFloor.group.traverse((o) => {
+    if (!card && o.name.startsWith('info_') && o.name.includes(m[1])) card = o.userData.info
+  })
+  console.log('play', m[1], card?.action?.run(m[2] || null))
+  ;(w.tick as (s: number) => void)(Number(m[3]))
+}
+
+const wanted = location.hash.replace('#', '').replace('-dusk', '').split('&')[0]
+play(location.hash)
 aim(VIEWS[wanted] ?? VIEWS.entry)
 renderer.render(scene, cam)
 addEventListener('hashchange', () => {

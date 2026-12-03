@@ -6,6 +6,7 @@ import type { LobbyFinishes } from '../lobby/finishes'
 import { Hall } from '../lobby/parts'
 import type { Kit } from '../../kit'
 import type { GroundFinishes } from './finishes'
+import { FL } from './plan'
 
 /*
  * What every area of the ground floor is built with, and the parts of it a visitor can operate,
@@ -35,9 +36,11 @@ export interface Area {
   lamps: Group
   lighting: Lighting
   shade: (x: number, z: number, r: number, alpha: number) => void
+  /** The finished floor the area stands on (the ground floor's FL, or a floor above). */
+  fl: number
 }
 
-export function makeArea(k: Kit, f: LobbyFinishes, x: GroundFinishes, parent: Object3D, zone: string, place: string, lighting: Lighting, shade: Area['shade']): Area {
+export function makeArea(k: Kit, f: LobbyFinishes, x: GroundFinishes, parent: Object3D, zone: string, place: string, lighting: Lighting, shade: Area['shade'], fl = FL): Area {
   const g = new Group()
   g.name = `area_${zone}`
   parent.add(g)
@@ -52,7 +55,7 @@ export function makeArea(k: Kit, f: LobbyFinishes, x: GroundFinishes, parent: Ob
   const lamps = new Group()
   lamps.name = `lamps_${zone}`
   g.add(lamps)
-  return { h, f, x, g, zone, place, circuit: c, lit: { led: own(f.led), downlight: own(f.downlight), lamp: own(f.lamp) }, lamps, lighting, shade }
+  return { h, f, x, g, zone, place, circuit: c, lit: { led: own(f.led), downlight: own(f.downlight), lamp: own(f.lamp) }, lamps, lighting, shade, fl }
 }
 
 /** A real light in the area, on its circuit and in its light-pool zone. */
@@ -181,7 +184,7 @@ export function info(a: Area, target: Object3D | { min: Vector3; max: Vector3 },
   const size = new Vector3().subVectors(max, min).addScalar(0.04)
   const c = new Vector3().addVectors(min, max).multiplyScalar(0.5)
   const hit = new Mesh(new BoxGeometry(size.x, size.y, size.z), HOT)
-  hit.name = `info_hotel_${a.zone.replace(/^room_hotel_0_/, '')}_${name}_${ids++}`
+  hit.name = `info_hotel_${a.zone.replace(/^room_hotel_\d_/, '')}_${name}_${ids++}`
   hit.position.copy(c)
   hit.userData.info = { ...card, place: a.place }
   // Where a walker reaches for it: the near side's middle, at hand height.

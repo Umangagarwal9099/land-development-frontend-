@@ -25,11 +25,11 @@ export function wallZ(a: Area, mat: Material, x: number, z0: number, z1: number,
   const { h, g } = a
   let at = z0
   for (const [o0, o1, head] of [...ops].sort((p, q) => p[0] - q[0])) {
-    if (o0 > at) h.span(g, mat, x - t / 2, x + t / 2, FL - 0.06, FL + y1, at, o0)
-    h.span(g, mat, x - t / 2, x + t / 2, FL + head, FL + y1, o0, o1)
+    if (o0 > at) h.span(g, mat, x - t / 2, x + t / 2, a.fl - 0.06, a.fl + y1, at, o0)
+    h.span(g, mat, x - t / 2, x + t / 2, a.fl + head, a.fl + y1, o0, o1)
     at = o1
   }
-  if (z1 > at) h.span(g, mat, x - t / 2, x + t / 2, FL - 0.06, FL + y1, at, z1)
+  if (z1 > at) h.span(g, mat, x - t / 2, x + t / 2, a.fl - 0.06, a.fl + y1, at, z1)
 }
 
 /** A wall running along x at z, from x0 to x1, with doorways cut in it. */
@@ -37,11 +37,11 @@ export function wallX(a: Area, mat: Material, z: number, x0: number, x1: number,
   const { h, g } = a
   let at = x0
   for (const [o0, o1, head] of [...ops].sort((p, q) => p[0] - q[0])) {
-    if (o0 > at) h.span(g, mat, at, o0, FL - 0.06, FL + y1, z - t / 2, z + t / 2)
-    h.span(g, mat, o0, o1, FL + head, FL + y1, z - t / 2, z + t / 2)
+    if (o0 > at) h.span(g, mat, at, o0, a.fl - 0.06, a.fl + y1, z - t / 2, z + t / 2)
+    h.span(g, mat, o0, o1, a.fl + head, a.fl + y1, z - t / 2, z + t / 2)
     at = o1
   }
-  if (x1 > at) h.span(g, mat, at, x1, FL - 0.06, FL + y1, z - t / 2, z + t / 2)
+  if (x1 > at) h.span(g, mat, at, x1, a.fl - 0.06, a.fl + y1, z - t / 2, z + t / 2)
 }
 
 /** An architrave round a doorway, on both faces of its wall. */
@@ -52,25 +52,25 @@ export function architrave(a: Area, mat: Material, axis: 'x' | 'z', at: number, 
   if (axis === 'z') {
     for (const s of [-1, 1]) {
       const x0 = s < 0 ? at - d : at + d - 0.018
-      h.span(g, mat, x0, x0 + 0.018, FL, FL + head + w, from - w, from)
-      h.span(g, mat, x0, x0 + 0.018, FL, FL + head + w, to, to + w)
-      h.span(g, mat, x0, x0 + 0.018, FL + head, FL + head + w, from, to)
+      h.span(g, mat, x0, x0 + 0.018, a.fl, a.fl + head + w, from - w, from)
+      h.span(g, mat, x0, x0 + 0.018, a.fl, a.fl + head + w, to, to + w)
+      h.span(g, mat, x0, x0 + 0.018, a.fl + head, a.fl + head + w, from, to)
     }
-    h.span(g, mat, at - t / 2, at + t / 2, FL + head - 0.02, FL + head, from, to)
+    h.span(g, mat, at - t / 2, at + t / 2, a.fl + head - 0.02, a.fl + head, from, to)
   } else {
     for (const s of [-1, 1]) {
       const z0 = s < 0 ? at - d : at + d - 0.018
-      h.span(g, mat, from - w, from, FL, FL + head + w, z0, z0 + 0.018)
-      h.span(g, mat, to, to + w, FL, FL + head + w, z0, z0 + 0.018)
-      h.span(g, mat, from, to, FL + head, FL + head + w, z0, z0 + 0.018)
+      h.span(g, mat, from - w, from, a.fl, a.fl + head + w, z0, z0 + 0.018)
+      h.span(g, mat, to, to + w, a.fl, a.fl + head + w, z0, z0 + 0.018)
+      h.span(g, mat, from, to, a.fl + head, a.fl + head + w, z0, z0 + 0.018)
     }
-    h.span(g, mat, from, to, FL + head - 0.02, FL + head, at - t / 2, at + t / 2)
+    h.span(g, mat, from, to, a.fl + head - 0.02, a.fl + head, at - t / 2, at + t / 2)
   }
 }
 
 /** A floor: 60 mm of finish over the slab, over a plan rectangle (or several). */
 export function floor(a: Area, mat: Material, ...rects: { x0: number; x1: number; z0: number; z1: number }[]) {
-  for (const r of rects) slab(a.g, rect(r.x0, r.x1, r.z0, r.z1) as Point2[], FL - 0.06, FL, [mat, a.f.travertine], [], false)
+  for (const r of rects) slab(a.g, rect(r.x0, r.x1, r.z0, r.z1) as Point2[], a.fl - 0.06, a.fl, [mat, a.f.travertine], [], false)
 }
 
 /** A recessed downlight in a ceiling. */
@@ -81,7 +81,7 @@ export function downlight(a: Area, x: number, z: number, y: number) {
 
 /** A flat ceiling over a rectangle at `height` over the floor, a grid of downlights in it. */
 export function ceiling(a: Area, r: { x0: number; x1: number; z0: number; z1: number }, height: number, mat: Material, spacing = 1.8) {
-  const y = FL + height
+  const y = a.fl + height
   a.h.plate(a.g, rectPts(r.x0, r.x1, r.z0, r.z1), [], y, mat)
   const nx = Math.max(1, Math.round((r.x1 - r.x0) / spacing))
   const nz = Math.max(1, Math.round((r.z1 - r.z0) / spacing))
@@ -227,15 +227,15 @@ export function panelWall(a: Area, axis: 'x' | 'z', at: number, from: number, to
     const u1 = u0 + w
     const mid = (u0 + u1) / 2
     if (skip.some(([s0, s1]) => mid > s0 && mid < s1)) continue
-    sp(u0, u1, FL, FL + 0.15, 0, 0.05, f.stoneDark)
-    sp(u0 + 0.03, u1 - 0.03, FL + 0.2, FL + height - 0.1, 0, 0.035, x.silk)
-    for (const [ua, ub] of [[u0, u0 + 0.03], [u1 - 0.03, u1]]) sp(ua, ub, FL + 0.15, FL + height - 0.05, 0, 0.045, f.bronze)
-    sp(u0, u1, FL + 0.15, FL + 0.2, 0, 0.045, f.bronze)
-    sp(u0, u1, FL + height - 0.1, FL + height - 0.05, 0, 0.045, f.bronze)
+    sp(u0, u1, a.fl, a.fl + 0.15, 0, 0.05, f.stoneDark)
+    sp(u0 + 0.03, u1 - 0.03, a.fl + 0.2, a.fl + height - 0.1, 0, 0.035, x.silk)
+    for (const [ua, ub] of [[u0, u0 + 0.03], [u1 - 0.03, u1]]) sp(ua, ub, a.fl + 0.15, a.fl + height - 0.05, 0, 0.045, f.bronze)
+    sp(u0, u1, a.fl + 0.15, a.fl + 0.2, 0, 0.045, f.bronze)
+    sp(u0, u1, a.fl + height - 0.1, a.fl + height - 0.05, 0, 0.045, f.bronze)
     if (i % 2 === 1) {
-      sp(u0 - 0.05, u0 + 0.05, FL + 1.85, FL + 2.15, 0.04, 0.07, x.gilt)
+      sp(u0 - 0.05, u0 + 0.05, a.fl + 1.85, a.fl + 2.15, 0.04, 0.07, x.gilt)
       const c = axis === 'z' ? [p(0.12), u0] : [u0, p(0.12)]
-      h.sphere(g, 0.035, a.lit.lamp, c[0], FL + 2.02, c[1])
+      h.sphere(g, 0.035, a.lit.lamp, c[0], a.fl + 2.02, c[1])
     }
   }
 }

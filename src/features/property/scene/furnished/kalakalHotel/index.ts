@@ -17,6 +17,9 @@ import { buildBlocking } from './blocking'
 import { buildLiftOverrun } from './liftOverrun'
 import { buildGrandLobby, ENTRY_VIEW as LOBBY_VIEW, LOBBY_ZONE } from './lobby'
 import { buildGroundFloor } from './ground'
+import { buildFirstFloor, FIRST_LEVEL, type FirstFloor } from './first'
+import { whenIdle } from '../../../../../lib/idle'
+import { prepareRaycastGradually } from '../optimize'
 import { B as LOUNGE_BAY, H as LOBBY_HALL } from './lobby/plan'
 import type { DeluxeRooms } from './rooms'
 
@@ -115,6 +118,23 @@ export function buildKalakalHotel(context = true): FurnishedModel {
         rooms.setSky(c.env, daylight)
       })
     : undefined
+  /*
+   * The first floor's fit-out (first/): the gym, games room, kids' club, private dining, washrooms,
+   * meeting rooms and spa. It is the cost of the ground floor again, and is only seen from inside,
+   * so it goes up after the model — when the browser falls idle, or the moment its floor or one of
+   * its rooms is chosen — and then joins the light pool and the sky as the guest rooms do.
+   */
+  let first: FirstFloor | undefined
+  const fitFirst = () => {
+    if (first || !context) return
+    first = buildFirstFloor(ctx, building)
+    for (const [name, mat] of first.highlights) highlights.set(name, mat)
+    fitted.push(first)
+    for (const { zone, part } of first.lamps) pool?.adopt(zone, part)
+    first.setSky(c.env, daylight)
+    prepareRaycastGradually(first.group)
+  }
+  if (context) whenIdle(fitFirst)
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -156,7 +176,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     zoneAt: (x, y, z) => {
       const zone = basement?.zoneAt(y) ?? 'exterior'
       if (zone !== 'exterior') return zone
-      return inLobby(x, y, z) ? LOBBY_ZONE : (ground?.zoneAt(x, y, z) ?? 'exterior')
+      return inLobby(x, y, z) ? LOBBY_ZONE : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts). The fitted
@@ -187,6 +207,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     c.darkGlass.envMapIntensity = day ? 1.25 : 0.6
   }
   setSky(false)
+  let clock = performance.now()
   // Core A's lifts are the basement's (B2 – 4); core B's, at the cross corridor's end, the ground
   // floor's (G – 4). The walk runs and rides them all alike.
   const coreB = ground?.lifts ?? []
@@ -214,9 +235,22 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     syncLights: () => pool.sync(),
     basement,
     lifts,
-    setView: (v) => blocking?.setView(v),
+    // For the render harness: build the first floor now.
+    ...(context ? { fitFirst: () => (fitFirst(), first) } : {}),
+    setView: (v) => {
+      // The first floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
+      if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(`room_hotel_${FIRST_LEVEL}_`)) fitFirst()
+      blocking?.setView(v)
+    },
     // The viewer drives `floor_*` groups itself (floors at or below the one chosen); the space
-    // plan wants none of them on until a floor is chosen, so it re-asserts that each frame.
-    frame: blocking && (() => blocking.frame()),
+    // plan wants none of them on until a floor is chosen, so it re-asserts that each frame. The
+    // first floor's machines and games run their animations here, only while one is moving.
+    frame: blocking && (() => {
+      const now = performance.now()
+      const dt = Math.min(0.1, (now - clock) / 1000)
+      clock = now
+      const moved = first?.tick(dt) ?? false
+      return blocking.frame() || moved
+    }),
   }
 }

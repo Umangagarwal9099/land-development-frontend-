@@ -67,7 +67,7 @@ function cubicles(a: Area, name: string, z0: number, widths: number[], x1: numbe
 export function wc(a: Area, name: string, x: number, z: number, face: 1 | -1 = -1) {
   const { h, g, x: m } = a
   const at = new Group()
-  at.position.set(x, FL + 0.4, z)
+  at.position.set(x, a.fl + 0.4, z)
   at.rotation.y = face < 0 ? -PI / 2 : PI / 2
   g.add(at)
   // The pan: a rounded bowl standing out 0.54 m from the duct.

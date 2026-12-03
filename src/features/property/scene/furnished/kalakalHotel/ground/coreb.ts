@@ -7,6 +7,7 @@ import type { Kit } from '../../kit'
 import { HOTEL_BASEMENT } from '../basement'
 import { info, lamp, type Area } from './interact'
 import { CORE_B as C, CROSS, FL, WT } from './plan'
+import { COREB_OPEN } from '../first/plan'
 
 /*
  * Core B (G-22): the second pair of guest lifts, at the north end of the cross corridor, from the
@@ -108,7 +109,17 @@ export function buildCoreB(a: Area, kit: Kit): CoreB {
   for (const s of ABOVE) {
     const y = s.y
     h.span(g, f.floor, L.x0 - 0.1, L.x1 + 0.1, y - 0.2, y, L.z0 - 0.1, face)
-    h.span(g, f.plaster, L.x0 - 0.1 - WT, L.x0 - 0.1, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, face + WT)
+    // On the first floor the lobby's west side opens onto the cross corridor (first/plan.ts): the
+    // spa, the gym and the meeting rooms are reached from it. Above, the lobby is closed.
+    if (s.level === 1) {
+      const wx0 = L.x0 - 0.1 - WT
+      const wx1 = L.x0 - 0.1
+      h.span(g, f.plaster, wx0, wx1, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, COREB_OPEN.z0)
+      h.span(g, f.plaster, wx0, wx1, y - 0.2, y + CEIL + 0.3, COREB_OPEN.z1, face + WT)
+      h.span(g, f.plaster, wx0, wx1, y + COREB_OPEN.head, y + CEIL + 0.3, COREB_OPEN.z0, COREB_OPEN.z1)
+      for (const zz of [COREB_OPEN.z0, COREB_OPEN.z1]) h.span(g, f.stoneDark, wx0 - 0.02, wx1 + 0.02, y, y + COREB_OPEN.head, zz - 0.04, zz + 0.04)
+      h.span(g, f.stoneDark, wx0 - 0.02, wx1 + 0.02, y + COREB_OPEN.head, y + COREB_OPEN.head + 0.06, COREB_OPEN.z0 - 0.04, COREB_OPEN.z1 + 0.04)
+    } else h.span(g, f.plaster, L.x0 - 0.1 - WT, L.x0 - 0.1, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, face + WT)
     h.span(g, f.plaster, L.x1 + 0.1, L.x1 + 0.1 + WT, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, face + WT)
     h.span(g, f.walnut, L.x0 - 0.1, L.x1 + 0.1, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, L.z0 - 0.1)
     h.span(g, f.ceiling, L.x0 - 0.1, L.x1 + 0.1, y + CEIL, y + CEIL + 0.02, L.z0 - 0.1, face)
