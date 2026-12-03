@@ -136,7 +136,8 @@ export class Basement {
       this.links.push({ group, levels: [ramp.from, ramp.to] })
     }
     // The lifts and stair: each level's part into that level (the ground's into its own group).
-    const access = buildAccess(ctxFor(), this.spec.access, (level) => (level === 0 ? this.ground : this.storeys.get(level as Level)!), this.cars)
+    // The ground's parts, and the lift landings and lobbies on any floors above it, go in one group.
+    const access = buildAccess(ctxFor(), this.spec.access, (level) => (level >= 0 ? this.ground : this.storeys.get(level as Level)!), this.cars)
     this.lifts = access.lifts
     for (const s of access.stairs) {
       this.root.add(s.group)

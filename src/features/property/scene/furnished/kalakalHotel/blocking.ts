@@ -13,6 +13,7 @@ import { buildJacuzziRooms, JACUZZI_LEVELS, JACUZZI_SPACE_IDS } from './rooms/ja
 import { buildLuxuryRooms, LUXURY_LEVELS, LUXURY_SPACE_IDS } from './rooms/luxury'
 import { buildSuiteRooms, SUITE_LEVELS, SUITE_SPACE_IDS } from './rooms/suite'
 import { LOBBY_LEVEL, LOBBY_SPACE_IDS } from './lobby/plan'
+import { GROUND_SPACE_IDS } from './ground/plan'
 import { clipHalf, CUP_BANDS, cupR } from './plan'
 import { outline } from './podium'
 import {
@@ -350,6 +351,8 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
       // The Grand Lobby is fitted out and built with the model (./lobby), so the ground floor's
       // blocking leaves its two spaces — the hall, and the lounge and bar — alone.
       (lv.level === LOBBY_LEVEL && LOBBY_SPACE_IDS.has(space.id)) ||
+      // And the back of house and the ballroom behind it (./ground), with the corridors to them.
+      (lv.level === LOBBY_LEVEL && GROUND_SPACE_IDS.has(space.id)) ||
       PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id)
     for (const rect of space.rects) {
       const a = clipArea(rect, poly)

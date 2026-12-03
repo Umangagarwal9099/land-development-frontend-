@@ -1,5 +1,5 @@
 import type { BasementSpec } from '../basement'
-import { GL, RAMP } from './plan'
+import { BACK_BLOCK, GL, LV, PODIUM_ROOF, RAMP, SLAB } from './plan'
 
 /*
  * Terranova Hotel's two basement car-park levels, B1 and B2, under the podium and the forecourt:
@@ -12,7 +12,9 @@ import { GL, RAMP } from './plan'
  *           a two-way ramp along the north wall falls east to B2, landing in a lane to the front
  *           cross aisle.
  *   access: two lifts and a stair from B2 up to the lobby, opening in its back wall; below, onto
- *           the middle cross aisle. The LT electrical and HVAC plant rooms on B1, the fire pump
+ *           the middle cross aisle. The lifts carry on up to the fourth floor (the stair does
+ *           not): through-cars, opening at their backs on floors 1–4 onto a lift lobby inside
+ *           core A behind the shafts, since in front of them is the lobby's double-height void. The LT electrical and HVAC plant rooms on B1, the fire pump
  *           room and the DG set and transformer room on B2, in the north-east corner, clear of
  *           the ramps (there is no utility yard above ground).
  *   layout: two-way aisles 6 m wide running east–west either side of a double row of 90° bays,
@@ -20,6 +22,11 @@ import { GL, RAMP } from './plan'
  *           along the north ramp's wall; on B2, where the ramp from the ground stands on B1, a row
  *           of bays along the south wall.
  */
+
+/** How far the lift shafts run on above the top floor they serve, for the car's overrun. */
+export const LIFT_OVERRUN = 3.6
+/** The south car's lift lobby on the fifth and sixth floors, inside the tower. */
+const TOWER_LOBBY = { x0: -3.9, x1: -1.0, z0: 20.95, z1: 23.15 }
 
 const X0 = -18.45
 const X1 = 18.45
@@ -81,12 +88,35 @@ export const HOTEL_BASEMENT: BasementSpec = {
   access: {
     rect: { x0: -3.9, x1: 3.9, z0: 19.6, z1: 25.15 },
     face: '+z',
-    ground: { y: GL + 0.012, top: 4.2, label: 'Hotel lobby', frontWall: false },
+    // The ground core's ceiling stays under the first floor's lift lobby, which stands over it.
+    ground: { y: GL + 0.012, top: 3.8, label: 'Hotel lobby', frontWall: false },
     lifts: [
       { x: -2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z' },
       { x: 2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z', call: -1 },
     ],
     stair: { zone: { x0: -1.4, x1: 1.4, z0: 19.8, z1: 24.95 }, entry: '+z', door: '+z', at: 0.0 },
+    /*
+     * B2 to the fourth floor (the south car on to the sixth, the tower's top). Floors 1 and 2 are the podium's; 3 and 4 the tower block's, where
+     * core A stands (program.ts). The shafts' fronts are the lobby's own back wall as far as its
+     * ceiling (+7.70). The north shaft stands outside the tower's rounded corner, so where it
+     * rises through the podium's roof it is enclosed outside (liftOverrun.ts).
+     */
+    above: {
+      floors: [
+        { level: 1, y: LV[1], name: '1' },
+        { level: 2, y: LV[2], name: '2' },
+        { level: 3, y: PODIUM_ROOF, name: '3' },
+        { level: 4, y: PODIUM_ROOF + BACK_BLOCK.floor, name: '4' },
+        // The tower's top two floors (the Presidential Suite, the Penthouse): only the south car,
+        // which stands inside the tower, runs on to them, onto a lift lobby of its own.
+        { level: 5, y: PODIUM_ROOF + 2 * BACK_BLOCK.floor, name: '5', lifts: [0], lobby: TOWER_LOBBY },
+        { level: 6, y: PODIUM_ROOF + 3 * BACK_BLOCK.floor, name: '6', lifts: [0], lobby: TOWER_LOBBY },
+      ],
+      lobby: { x0: -3.9, x1: 3.9, z0: 20.95, z1: 23.15 },
+      frontFrom: LV[2] - SLAB,
+      overrun: LIFT_OVERRUN,
+      label: (level) => ['', 'Spa · Wellness · Meetings', 'Guest Rooms & Suites', 'Sky Wing · Drum · Tower', 'Drum · Tower · Sky Suites', 'Presidential Suite · Tower Suites', 'Penthouse · Tower Suites'][level] ?? '',
+    },
   },
   occupancy: 0.72,
   seed: 4404,

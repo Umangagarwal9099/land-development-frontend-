@@ -6,6 +6,7 @@ import { LEFT } from '../plan'
 import {
   B, CEIL, CEILING, COFFERS, COL, DIRECTORY, DRAPES, ENTRY, FL, H, LIFTS, RECEPTION, bayFrontZ,
 } from './plan'
+import { PASSAGE } from '../ground/plan'
 import { rectPts, type Hall, type P2 } from './parts'
 
 /*
@@ -313,9 +314,24 @@ export function buildBayCeiling(h: Hall, g: Object3D) {
 export function buildBay(h: Hall, g: Object3D) {
   const { f } = h
   // The core's wall behind the bar, panelled in fluted walnut, and its dark stone skirting.
-  h.span(g, f.travertine, B.south, H.south, FL - 0.06, B.slab, B.back - 0.2, B.back).userData.party = true
-  h.panel(g, f.fluted(H.south - B.south), B.south, COL.x0, FL + 0.12, B.ceiling, B.back, B.back + 0.03)
-  h.span(g, f.stoneDark, B.south, COL.x0, FL, FL + 0.12, B.back, B.back + 0.04)
+  // An open portal in it, between the bar and the colonnade, to the passage that leads on to the
+  // offices, the washrooms and the banquet hall (../ground): no door, its reveals lined in bronze
+  // and its head lit, so the way on reads from the lobby.
+  const [d0, d1] = [PASSAGE.door.x0, PASSAGE.door.x1]
+  const head = FL + PASSAGE.head
+  for (const [a, b] of [[d0, d0 + 0.02], [d1 - 0.02, d1]]) h.span(g, f.bronze, a, b, FL, head, B.back - 0.2, B.back + 0.03)
+  h.span(g, f.bronze, d0, d1, head - 0.02, head, B.back - 0.2, B.back + 0.03)
+  h.span(g, f.led, d0 + 0.05, d1 - 0.05, head - 0.025, head - 0.02, B.back - 0.15, B.back - 0.02)
+  h.span(g, f.floorInlay, d0, d1, FL - 0.01, FL + 0.0015, B.back - 0.2, B.back + 0.1)
+  for (const [a, b] of [[B.south, d0], [d1, H.south]]) h.span(g, f.travertine, a, b, FL - 0.06, B.slab, B.back - 0.2, B.back).userData.party = true
+  h.span(g, f.travertine, d0, d1, head, B.slab, B.back - 0.2, B.back).userData.party = true
+  for (const [a, b] of [[B.south, d0], [d1, COL.x0]]) {
+    h.panel(g, f.fluted(b - a), a, b, FL + 0.12, B.ceiling, B.back, B.back + 0.03)
+    h.span(g, f.stoneDark, a, b, FL, FL + 0.12, B.back, B.back + 0.04)
+  }
+  h.panel(g, f.fluted(d1 - d0), d0, d1, head, B.ceiling, B.back, B.back + 0.03)
+  for (const [a, b] of [[d0 - 0.07, d0], [d1, d1 + 0.07]]) h.span(g, f.bronze, a, b, FL, head + 0.07, B.back, B.back + 0.05)
+  h.span(g, f.bronze, d0 - 0.07, d1 + 0.07, head, head + 0.07, B.back, B.back + 0.05)
   buildBayGlazing(h, g)
   // A stone skirting at the foot of the south glazing; the curtain wall itself stays the window.
   h.span(g, f.stoneDark, B.south, B.south + 0.05, FL, FL + 0.12, B.back, LEFT.front - LEFT.r)
@@ -372,7 +388,8 @@ function buildBayGlazing(h: Hall, g: Object3D) {
  */
 export function buildStructure(h: Hall, g: Object3D) {
   const { f } = h
-  h.span(g, f.travertine, COL.x0 - 2.6, H.northWall, CEIL, CEIL + 0.45, H.back - 0.3, H.front).castShadow = true
+  // (From the lift wall's face: behind it the lift shafts run on up through this slab.)
+  h.span(g, f.travertine, COL.x0 - 2.6, H.northWall, CEIL, CEIL + 0.45, H.back, H.front).castShadow = true
   const bay: P2[] = [[COL.x0, B.back], [COL.x0, H.front], [H.south, H.front], ...lobbyOutline().slice(3)]
   slab(g, bay as Point2[], B.soffit, B.slab - 0.03, f.travertine, [], true)
   // The party walls: the café's to the north, and the lift core's behind the bar.

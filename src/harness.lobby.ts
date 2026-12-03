@@ -31,6 +31,7 @@ scene.background = new Color('#0b0c0f')
 const t0 = performance.now()
 const model = buildKalakalHotel()
 const ms = performance.now() - t0
+document.title = `build ${Math.round(ms)} ms`
 scene.add(model.root)
 
 // The stage's own lighting (src/stage/environment.tsx), at the hotel's scale.
@@ -95,7 +96,7 @@ const roomPlanes = [
 ]
 
 /** `room`: seen as the room viewer shows it, cut to the hotspot's section box (the default inside). */
-type View = { from: [number, number, number]; to: [number, number, number]; fov?: number; cut?: number; room?: boolean }
+type View = { from: [number, number, number]; to: [number, number, number]; fov?: number; cut?: number; room?: boolean; lifts?: boolean | number; zone?: string; press?: [string, number] }
 const VIEWS: Record<string, View> = {
   // Standing a pace inside the sliding doors, across the group at the feature wall — the view the
   // room opens on, and the reference photograph's own composition.
@@ -121,19 +122,103 @@ const VIEWS: Record<string, View> = {
   // Close-ups, for checking a piece on its own.
   planter: { from: [1.30, 1.40, 33.60], to: [2.15, 0.60, 32.25], fov: 60 },
   tree: { from: [-2.20, 1.60, 27.40], to: [-3.42, 1.60, 25.92], fov: 60 },
+  // The lifts: the lift lobby on the second floor, the fourth floor's with the north car standing
+  // open (sent up from the ground), and the enclosure over the podium roof from outside.
+  lift2: { from: [-0.40, 9.75, 21.25], to: [2.60, 9.30, 23.30], fov: 76, lifts: true },
+  lift4: { from: [0.60, 17.25, 21.20], to: [2.60, 16.70, 23.40], fov: 76, lifts: 4 },
+  liftG: { from: [0.60, 1.65, 28.80], to: [2.60, 1.40, 24.60], fov: 72, lifts: true },
+  // The ground floor's back of house and the ballroom (kalakalHotel/ground).
+  ballroom: { from: [-4.6, 1.82, -3.3], to: [12.2, 1.62, -15.0], fov: 74, room: false, zone: 'room_hotel_0_banquet' },
+  ballroomStage: { from: [1.5, 1.8, -15.0], to: [14.0, 1.9, -15.0], fov: 72, room: false, zone: 'room_hotel_0_banquet' },
+  ballroomBack: { from: [12.0, 1.9, -24.0], to: [-3.0, 1.3, -5.0], fov: 76, room: false, zone: 'room_hotel_0_banquet' },
+  ballroomUp: { from: [0.0, 1.3, -10.0], to: [1.6, 3.6, -16.0], fov: 80, room: false, zone: 'room_hotel_0_banquet' },
+  ballroomDoor: { from: [-4.8, 1.75, 6.5], to: [-4.8, 1.6, -3.0], fov: 70, room: false, zone: 'room_hotel_0_banquet' },
+  kitchen: { from: [-2.3, 1.92, 7.0], to: [2.2, 1.27, 1.2], fov: 74, room: false, zone: 'room_hotel_0_kitchen' },
+  kitchen2: { from: [4.0, 1.85, -1.5], to: [-2.6, 1.0, 4.0], fov: 74, room: false, zone: 'room_hotel_0_kitchen' },
+  receiving: { from: [9.9, 1.85, 7.3], to: [14.0, 1.0, 3.5], fov: 74, room: false, zone: 'room_hotel_0_kitchen' },
+  admin: { from: [-4.0, 1.82, 13.9], to: [-10.8, 1.27, 12.0], fov: 74, room: false, zone: 'room_hotel_0_admin' },
+  gm: { from: [-4.1, 1.82, 18.7], to: [-10.6, 1.37, 16.8], fov: 74, room: false, zone: 'room_hotel_0_gm' },
+  ladies: { from: [7.4, 1.82, 10.9], to: [5.6, 1.52, 14.0], fov: 76, room: false, zone: 'room_hotel_0_washrooms' },
+  gents: { from: [7.4, 1.82, 18.9], to: [5.8, 1.3, 15.3], fov: 76, room: false, zone: 'room_hotel_0_washrooms' },
+  store: { from: [-9.3, 1.92, -18.0], to: [-14.5, 1.07, -20.6], fov: 76, room: false, zone: 'room_hotel_0_banquet_store' },
+  corridor: { from: [-1.8, 1.8, 18.8], to: [-1.8, 1.5, 9.0], fov: 70, room: false, zone: 'hotel_ground_corridors' },
+  passage: { from: [-5.35, 1.8, 24.6], to: [-2.6, 1.45, 19.9], fov: 74, room: false, zone: 'hotel_ground_corridors' },
+  portal: { from: [-8.6, 1.72, 30.6], to: [-5.2, 1.45, 23.5], fov: 72, room: false, zone: 'amenity_entrance' },
+  officeFront: { from: [-1.0, 1.72, 18.6], to: [-3.6, 1.35, 12.2], fov: 72, room: false, zone: 'hotel_ground_corridors' },
+  bridal: { from: [-9.2, 1.87, -12.0], to: [-15.5, 1.42, -15.6], fov: 76, room: false, zone: 'room_hotel_0_bridal' },
+  bridal2: { from: [-15.0, 1.85, -11.0], to: [-10.0, 1.2, -15.5], fov: 76, room: false, zone: 'room_hotel_0_bridal' },
+  wine: { from: [-9.3, 1.87, -5.0], to: [-16.0, 1.47, -7.4], fov: 76, room: false, zone: 'room_hotel_0_wine' },
+  staffL: { from: [-9.4, 1.87, -1.0], to: [-16.5, 1.27, -2.2], fov: 76, room: false, zone: 'room_hotel_0_staff_ladies' },
+  staffWet: { from: [-15.3, 1.75, -0.4], to: [-17.0, 1.1, -3.4], fov: 78, room: false, zone: 'room_hotel_0_staff_ladies' },
+  cafe: { from: [4.4, 1.82, 26.0], to: [12.6, 1.27, 29.8], fov: 76, room: false, zone: 'room_hotel_0_cafe' },
+  cafeCounter: { from: [10.0, 1.72, 25.7], to: [13.6, 1.2, 29.6], fov: 74, room: false, zone: 'room_hotel_0_cafe' },
+  cafeLounge: { from: [11.6, 1.7, 26.0], to: [6.0, 1.0, 29.6], fov: 76, room: false, zone: 'room_hotel_0_cafe' },
+  cafeOut: { from: [2.0, 1.7, 40.5], to: [7.5, 1.6, 31.5], fov: 62, room: false },
+  terrace: { from: [-3.2, 1.85, 41.2], to: [-8.6, 0.6, 36.4], fov: 70, room: false },
+  restaurant: { from: [4.4, 1.87, 24.6], to: [12.4, 1.1, 17.6], fov: 76, room: false, zone: 'room_hotel_0_restaurant' },
+  restaurant2: { from: [13.6, 1.8, 24.4], to: [5.0, 1.0, 20.0], fov: 76, room: false, zone: 'room_hotel_0_restaurant' },
+  buffet: { from: [9.8, 1.8, 19.6], to: [13.0, 1.1, 15.6], fov: 76, room: false, zone: 'room_hotel_0_restaurant' },
+  coreB: { from: [11.85, 1.82, 8.0], to: [11.85, 1.45, 11.2], fov: 74, room: false, zone: 'room_hotel_0_coreb' },
+  coreB2: { from: [11.85, 5.75, 8.6], to: [11.85, 5.3, 11.2], fov: 76, room: false },
+  canteen: { from: [-9.3, 1.87, 4.5], to: [-16.2, 1.07, 6.8], fov: 76, room: false, zone: 'room_hotel_0_staff_cafeteria' },
+  canteen2: { from: [-16.9, 1.7, 4.4], to: [-10.0, 1.0, 7.2], fov: 76, room: false, zone: 'room_hotel_0_staff_cafeteria' },
+  pantry: { from: [2.35, 1.8, 15.35], to: [-0.3, 1.1, 13.0], fov: 78, room: false, zone: 'room_hotel_0_services' },
+  staffWC: { from: [-0.2, 1.75, 19.1], to: [2.4, 0.9, 16.0], fov: 80, room: false, zone: 'room_hotel_0_services' },
+  riser: { from: [-1.6, 1.7, 11.0], to: [1.6, 1.2, 11.6], fov: 74, room: false, zone: 'hotel_ground_corridors' },
+  northEnd: { from: [4.1, 1.75, 11.0], to: [4.6, 1.4, 20.5], fov: 72, room: false, zone: 'hotel_ground_corridors' },
+  coreBOpen: { from: [10.75, 1.75, 8.3], to: [10.75, 1.25, 11.8], fov: 72, room: false, zone: 'room_hotel_0_coreb', press: ['button_lift2_G_up', 2.5] },
+  coreBRide: { from: [10.75, 5.73, 8.7], to: [10.75, 5.1, 11.8], fov: 72, room: false, press: ['button_lift2_car_1', 9.0] },
+  stairDoor: { from: [-4.4, 1.75, 21.9], to: [-6.6, 1.4, 24.2], fov: 74, room: false, zone: 'room_hotel_0_main_stair' },
+  stairIn: { from: [-7.1, 1.75, 24.4], to: [-9.0, 2.6, 20.2], fov: 80, room: false, zone: 'room_hotel_0_main_stair' },
+  stairUp: { from: [-7.2, 14.0, 24.4], to: [-9.0, 13.2, 19.8], fov: 82, room: false },
+  lift6: { from: [-1.4, 24.25, 21.2], to: [-2.6, 23.6, 23.4], fov: 76, lifts: 6 },
+  groundPlan: { from: [2.0, 62.0, -4.0], to: [2.0, 0.2, -4.01], fov: 50, cut: 3.05 },
+  plan4: { from: [0.0, 34.0, 23.2], to: [0.0, 15.0, 23.1], fov: 40, cut: 15.65 + 2.6, lifts: 4 },
+  plan1: { from: [0.0, 22.0, 23.2], to: [0.0, 4.0, 23.1], fov: 40, cut: 4.15 + 2.6, lifts: true },
+  overrun: { from: [26.0, 22.0, 46.0], to: [1.5, 15.0, 22.0], fov: 42, room: false },
   // And the whole room from above, cut at the level rail's section.
   plan: { from: [-3.60, 26.00, 29.60], to: [-3.60, 0.20, 29.55], fov: 48, cut: 3.05 },
 }
 
+/** Builds the lifts (with the basements) and, for a number, sends the north car there and opens it. */
+function lifts(v: View) {
+  const b = model.basement
+  if (!v.lifts || !b) return
+  b.build()
+  b.show('walk')
+  if (typeof v.lifts === 'number') {
+    const lift = b.lifts[v.lifts > 4 ? 0 : 1]
+    ;(lift.carButton(String(v.lifts))!.userData.press as () => void)()
+    const goal = (lift.levels.find((l) => l.name === String(v.lifts))?.y ?? 15.65) - 0.05
+    for (let i = 0; i < 2000 && (lift.y < goal || lift.busy); i++) {
+      lift.tick(0.05, null)
+      if (lift.y > goal && !lift.busy) break
+      // Stop once the doors stand fully open at the top.
+      if (lift.y > goal && i > 0 && (lift as unknown as { door: number }).door >= 1) break
+    }
+  }
+}
+
+/** Presses a button by its node name and runs the lifts on for `secs`. */
+function press(v: View) {
+  if (!v.press) return
+  const [name, secs] = v.press
+  const node = model.root.getObjectByName(name)
+  ;(node?.userData.press as (() => void) | undefined)?.()
+  for (let t = 0; t < secs; t += 0.05) model.lifts?.tick(0.05, null)
+}
+
 function aim(v: View) {
+  lifts(v)
+  press(v)
   cam.fov = v.fov ?? 70
   cam.position.set(...v.from)
   cam.lookAt(new Vector3(...v.to))
   cam.updateProjectionMatrix()
-  renderer.clippingPlanes = v.cut !== undefined ? [new Plane(new Vector3(0, -1, 0), v.cut)] : v.room === false ? [] : roomPlanes
+  renderer.clippingPlanes = v.cut !== undefined ? [new Plane(new Vector3(0, -1, 0), v.cut)] : v.room === false || v.lifts ? [] : roomPlanes
   // The viewer lights the lobby's own lamps only with the lobby open (or walked into); from
   // outside it lights the exterior's.
-  model.setZone?.(v.room === false ? 'exterior' : 'amenity_entrance')
+  model.setZone?.(v.zone ?? (v.room === false ? 'exterior' : 'amenity_entrance'))
   model.syncLights?.()
 }
 

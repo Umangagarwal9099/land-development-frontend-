@@ -130,6 +130,34 @@ export interface AccessSpec {
   ground: { y: number; top: number; label: string; frontWall: boolean }
   lifts: LiftSpec[]
   stair: StairSpec
+  /**
+   * Floors above the ground that the lifts also serve (the stair does not). There the cars open
+   * at their backs — through-cars — onto a lift lobby behind the shafts, since in front of them
+   * stands whatever the ground floor's lobby has above it (a double-height hall's void).
+   */
+  above?: AboveSpec
+}
+
+/** A floor above the ground the lifts serve; `lifts` limits it to some of them (by index), `lobby` gives it a lobby of its own. */
+export interface AboveFloor {
+  level: number
+  y: number
+  name: string
+  lifts?: number[]
+  lobby?: Rect
+}
+
+export interface AboveSpec {
+  /** The floors, any order: their level on the rail, finished floor height and button name. */
+  floors: AboveFloor[]
+  /** The lift lobby on each of those floors, behind the shafts; its near side is their back walls. */
+  lobby: Rect
+  /** Up to this height the building's own wall closes the shafts' fronts (the hall's back wall). */
+  frontFrom: number
+  /** How far the shafts run on above the top floor, for the car's overrun. */
+  overrun: number
+  /** What each floor's lobby sign says under the floor's name. */
+  label: (level: number) => string
 }
 
 export interface BasementSpec {

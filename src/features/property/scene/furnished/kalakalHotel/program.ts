@@ -49,24 +49,34 @@
  *               wings together.
  *   separation  Guests move on the two 2.6 m corridors and through cores A and B; staff move on
  *               the service corridor against the rear south band, the interior spine and core C,
- *               which lands at the receiving dock on the north service lane. The two never share
+ *               which lands in the kitchen block's receiving bay on the north service lane. The two never share
  *               a corridor, a lift or a stair.
  *   grouping    Spa, sauna, steam, salon, relaxation, gym, yoga, games and the kids' club are all
  *               on L1 over the rear wing, directly above the pool deck they look onto. Dining sits
  *               over the main kitchen, which is between the all-day restaurant (east) and the
- *               banquet pre-function (west). Administration is beside reception.
- *   escape      Four stairs, each continuous: the main stair in core A, the fire stair in core B,
- *               the service stair in core C and the rear escape stair at the south-west corner, with
- *               a second protected stair in core A for the tower. The longest travel to a stair on
+ *               banquet hall (west). Administration is beside reception.
+ *
+ * PHASE 4 REVISION (the ground floor's back of house and events)
+ *
+ *   The pre-function foyer is gone: its 6 m are the banquet hall's own entrance zone, so the hall
+ *   runs 24.0 × 20.5 m from the pool deck's glass to the kitchen. The receiving dock, waste room
+ *   and service entry are gone as separate spaces: they are now part of the kitchen block, on the
+ *   north service lane, behind their own doors. Guests reach the hall by a gallery of their own
+ *   along the kitchen block's south side (G-28), off the cross corridor; staff by the service
+ *   corridor and the kitchen. From the lobby, a passage through core A's west bay (off the lounge)
+ *   leads to the south corridor, the offices, the washrooms and on to the gallery.
+ *   escape      The main stair in core A's west bay (G → L6), the service stair in core C (B2 → L6)
+ *               and the rear escape stair at the south-west corner (G → L2): every floor has two
+ *               ways down. (Core B holds its two lifts only; there was no room for a stair.) The longest travel to a stair on
  *               any floor is about 30 m, at the rear north corner.
  *
  * TWO THINGS THE SHELL FORCED (flagged for the client, no shell changed)
  *
  *   1. Of the two lifts built in the lobby's back wall, only the south one (x −2.6) stands inside
- *      the tower block's footprint; the north one (x +2.6) does not. So core A takes the whole
- *      front-south bay and reads as: two podium lifts B2 → L2, a tower lift B2 → L6 in a shaft
- *      inside the tower block, the main stair, and a second protected stair — a tower reaching
- *      +22.65 m needs two, and the tower block has room for the second only in this bay.
+ *      the tower block's footprint; the north one (x +2.6) does not. The client chose to run both
+ *      to the fourth floor (the north shaft enclosed above the podium roof) and the south one on
+ *      to the sixth, inside the tower: so no third, tower lift. Core A's west bay takes the main
+ *      stair, G → L6, the floors' second protected escape stair.
  *   2. The banquet hall has only 4.0 m floor to floor (about 3.4 m clear). A hall of 369 m² wants
  *      6 m. Leaving out the L1 slab over it would give 7.9 m, but that is a structural change and
  *      is left for the client to approve; the plan as drawn keeps the slab.
@@ -125,14 +135,14 @@ export const XE = 2.8     // interior spine | north guest corridor
 export const XF = 5.4     // north guest corridor | north rooms
 export const XG = 9.4     // north rooms: washrooms and stair lobby | core B
 export const NW = 14.4    // north wall
+export const XK = -3.5    // ground floor: the guest gallery | the kitchen block
 /** The lobby hall's own walls, built with the shell. */
 export const LBS = -4.0
 export const LBN = 3.5
 /**
- * Core A's west face. It fills the front-south bay, and has to: of the two lifts built in the
- * lobby's back wall only the south one stands inside the tower block, so the tower needs a shaft of
- * its own, and a tower reaching +22.65 m needs two protected stairs. The bay takes three lifts, two
- * stairs and the lift lobby.
+ * Core A's west face. It fills the front-south bay, and has to: a tower reaching +22.65 m needs
+ * two protected stairs, and the second can stand only in this bay. It takes the lifts in the
+ * lobby's back wall, their lift lobby and the stair to the basements, and the main stair G → L6.
  */
 export const CAW = SF
 
@@ -164,7 +174,7 @@ export const WING = {
 }
 
 /** Cores, the same footprint on every floor they serve. */
-export const CORE_A: Rect = [CAW, LBN, ZD, ZE]      // 3 lifts + the main and the tower stairs
+export const CORE_A: Rect = [CAW, LBN, ZD, ZE]      // 2 guest lifts + the basement stair + the main stair G → L6
 export const CORE_B: Rect = [XG, NW, ZX, ZC]        // 2 guest lifts + fire stair, G → L4
 export const CORE_C: Rect = [XG, NW, -2.0, 2.4]     // 2 service lifts + service stair, B2 → L6
 export const STAIR_D: Rect = [SW, -13.0, RW, ZK]    // rear escape stair, G → L2
@@ -231,22 +241,21 @@ export function shellPoly(shell: Shell, outline: (notch: number) => Point2[], no
 
 const G: Space[] = [
   /* --- events at the rear, opening west onto the pool deck --- */
-  { id: 'G-01', name: 'Banquet & Event Hall', cat: 'event', rects: [[XB, NW, RW, -8.0]], note: '300 at banquet rounds, 450 in theatre layout; 20 m of glazing onto the pool deck for outdoor functions' },
-  { id: 'G-02', name: 'Pre-function Foyer & Registration', cat: 'event', rects: [[XB, NW, -8.0, -2.0]] },
+  { id: 'G-01', name: 'Banquet & Event Hall', cat: 'event', rects: [[XB, NW, RW, -2.0]], note: 'With the former pre-function foyer as its entrance zone: 220 at banquet rounds, 450 in theatre layout; 20 m of glazing onto the pool deck for outdoor functions' },
   /* --- the rear south band: back-of-house, on the face with 1.2 m to the boundary --- */
   { id: 'G-03', name: 'Rear Escape Stair', cat: 'core', rects: [STAIR_D] },
   { id: 'G-04', name: 'Banquet Furniture & Equipment Store', cat: 'boh', rects: [[-13.0, XA, RW, ZK], [SW, XA, ZK, -17.0]] },
-  { id: 'G-05', name: 'Banquet Kitchen & Plating', cat: 'boh', rects: [[SW, XA, -17.0, -10.0]] },
-  { id: 'G-06', name: 'Laundry & Linen Room', cat: 'boh', rects: [[SW, XA, -10.0, -4.0]] },
-  { id: 'G-07', name: 'Housekeeping & Uniform Issue', cat: 'boh', rects: [[SW, XA, -4.0, 0.0]] },
-  { id: 'G-08', name: 'Staff Lockers, Changing & WC', cat: 'boh', rects: [[SW, XA, 0.0, 4.0]] },
+  { id: 'G-05', name: 'Bridal Suite & VIP Green Room', cat: 'event', rects: [[SW, XA, -17.0, -10.0]], note: 'Across the service corridor from the ballroom\'s service doors: for brides, performers and keynote speakers' },
+  { id: 'G-06', name: 'Wine Cellar & Tasting Room', cat: 'fnb', rects: [[SW, XA, -10.0, -4.0]] },
+  { id: 'G-07', name: 'Staff Changing & Washroom · Ladies', cat: 'boh', rects: [[SW, XA, -4.0, 0.0]] },
+  { id: 'G-08', name: 'Staff Changing & Washroom · Gents', cat: 'boh', rects: [[SW, XA, 0.0, 4.0]] },
   { id: 'G-09', name: 'Staff Cafeteria & Rest Room', cat: 'boh', rects: [[SW, XA, 4.0, ZS]] },
   { id: 'G-10', name: 'Service Corridor', cat: 'circulation', rects: [[XA, XB, RW, ZS]] },
-  /* --- the middle: the main kitchen between the restaurant and the pre-function --- */
-  { id: 'G-11', name: 'Main Kitchen & Food Preparation', cat: 'boh', rects: [[XB, XF, -2.0, ZS]] },
-  { id: 'G-12', name: 'Cold Rooms, Dry & Beverage Stores', cat: 'boh', rects: [[XF, XG, -2.0, 2.4]] },
+  /* --- the middle: the kitchen block between the banquet hall and the cross corridor --- */
+  { id: 'G-28', name: 'Guest Gallery to the Banquet Hall', cat: 'circulation', rects: [[XB, XK, -2.0, ZS]] },
+  { id: 'G-11', name: 'Main Kitchen, Food Preparation, Receiving & Waste', cat: 'boh', rects: [[XK, XF, -2.0, ZS], [XF, NW, 2.4, ZS]], note: 'Receiving bay and waste room on the north service lane, each behind its own door' },
+  { id: 'G-12', name: 'Kitchen Cold Rooms', cat: 'boh', rects: [[XF, XG, -2.0, 2.4]] },
   { id: 'G-13', name: 'Core C · Service Lifts & Service Stair', cat: 'core', rects: [CORE_C] },
-  { id: 'G-14', name: 'Receiving Dock, Waste & Service Entry', cat: 'boh', rects: [[XF, NW, 2.4, ZS]], note: 'Doors onto the north service and fire lane' },
   /* --- the cross corridor that hinges the two wings --- */
   { id: 'G-15', name: 'Cross Corridor', cat: 'circulation', rects: [[SF, NW, ZS, ZX]] },
   /* --- the front wing --- */
@@ -258,7 +267,7 @@ const G: Space[] = [
   { id: 'G-21', name: 'Guest Washrooms · Ladies, Gents & Accessible', cat: 'wc', rects: [[XF, XG, ZX, ZD]] },
   { id: 'G-22', name: 'Core B · Guest Lifts & Fire Stair', cat: 'core', rects: [CORE_B] },
   /* --- arrival --- */
-  { id: 'G-23', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', rects: [CORE_A], note: 'The two podium lifts and the stair down to B1 and B2 as built, plus the tower lift and the tower stair' },
+  { id: 'G-23', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', rects: [CORE_A], note: 'The two guest lifts in the lobby\'s back wall (B2 → L4, the south one on to L6) and the stair down to B1 and B2; in the west bay, off the lounge passage, the main stair G → L6' },
   { id: 'G-24', name: 'Grand Lobby & Reception', cat: 'lobby', rects: [[LBS, LBN, ZE, FRONT]], note: 'Double height to +7.7, behind the canopy and the storefront' },
   { id: 'G-25', name: 'Lobby Lounge & Bar', cat: 'fnb', rects: [[SF, LBS, ZE, FRONT]], note: 'Under the drum, opening off the lobby' },
   { id: 'G-26', name: 'All-day Restaurant', cat: 'fnb', rects: [[LBN, NW, ZD, ZE], [XG, NW, ZC, ZD]] },
@@ -303,7 +312,7 @@ const L1: Space[] = [
   { id: '1-25', name: 'Core B · Guest Lifts & Fire Stair', cat: 'core', rects: [CORE_B] },
   { id: '1-26', name: 'Private Dining Room', cat: 'fnb', rects: [[XG, NW, ZC, ZD]], note: 'Served from the main kitchen below by core C' },
   /* --- the front --- */
-  { id: '1-27', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', rects: [CORE_A] },
+  { id: '1-27', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', rects: [CORE_A] },
   { id: '1-28', name: 'Executive & VIP Guest Lounge', cat: 'lobby', rects: [[LBN, NW, ZD, ZE], [LBN, NW, ZE, FRONT]] },
   { id: '1-29', name: 'Business Centre, Boardroom & Meeting Foyer', cat: 'business', rects: [[SF, LBS, ZE, FRONT]] },
   { id: 'void_lobby_1', name: 'Void over the Grand Lobby', cat: 'void', rects: [[LBS, LBN, ZE, FRONT]] },
@@ -341,7 +350,7 @@ const L2: Space[] = [
   { id: '2-32', name: 'Core B · Guest Lifts & Fire Stair', cat: 'core', rects: [CORE_B] },
   { id: '2-33', name: 'Premium Room with Jacuzzi', cat: 'premiumJ', rects: [[XF, NW, ZC, ZD]], keys: 1 },
   /* --- the front --- */
-  { id: '2-34', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', rects: [CORE_A] },
+  { id: '2-34', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', rects: [CORE_A] },
   { id: '2-35', name: 'Floor Lounge & Lift Lobby', cat: 'circulation', rects: [[LBN, 8.0, ZD, ZE]] },
   { id: '2-36', name: 'Premium Room without Jacuzzi', cat: 'premium', rects: [[8.0, NW, ZD, ZE]], keys: 1 },
   { id: '2-37', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', rects: [[SF, LBS, ZE, FRONT]], keys: 1, note: 'South-east corner under the drum: the best front aspect' },
@@ -363,7 +372,7 @@ const L3: Space[] = [
   /* --- the drum: the specialty restaurant, on its set-back lower floor --- */
   { id: '3-07', name: 'The Drum · Specialty Restaurant & Bar', cat: 'fnb', shell: 'drumIn', rects: [[-11.0, 4.0, ZE, DZ1]], note: 'Reached from core A; show kitchen and bar on its west side, served by core C' },
   /* --- the tower block behind the drum --- */
-  { id: '3-08', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
+  { id: '3-08', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
   { id: '3-09', name: 'Tower Corridor', cat: 'circulation', shell: 'back', rects: [[-5.3, -2.7, TZ0, ZD]] },
   { id: '3-10', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'back', rects: [[TW, -5.3, TZ0, ZD]], keys: 1 },
   { id: '3-11', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'back', rects: [[-2.7, TN, TZ0, ZD]], keys: 1 },
@@ -386,7 +395,7 @@ const L4: Space[] = [
   { id: '4-04', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'drum', rects: [[-11.0, LBS, ZE, DZ1]], keys: 1 },
   { id: '4-05', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'drum', rects: [[LBS, 4.0, ZE, DZ1]], keys: 1 },
   /* --- the tower block --- */
-  { id: '4-06', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
+  { id: '4-06', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
   { id: '4-07', name: 'Tower Corridor', cat: 'circulation', shell: 'back', rects: [[-5.3, -2.7, TZ0, ZD]] },
   { id: '4-08', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'back', rects: [[TW, -5.3, TZ0, ZD]], keys: 1 },
   { id: '4-09', name: 'Luxury Suite without Jacuzzi', cat: 'suite', shell: 'back', rects: [[-2.7, TN, TZ0, ZD]], keys: 1 },
@@ -398,7 +407,7 @@ const L4: Space[] = [
 
 const L5: Space[] = [
   { id: '5-01', name: 'Presidential Suite with Jacuzzi', cat: 'suiteJ', shell: 'drum', rects: [[-11.0, 4.0, ZE, DZ1]], keys: 1, note: 'The whole of the drum’s top floor, under the silver blade' },
-  { id: '5-02', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
+  { id: '5-02', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
   { id: '5-03', name: 'Tower Corridor', cat: 'circulation', shell: 'back', rects: [[-5.3, -2.7, TZ0, ZD]] },
   { id: '5-04', name: 'Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'back', rects: [[TW, -5.3, TZ0, ZD]], keys: 1 },
   { id: '5-05', name: 'Luxury Suite without Jacuzzi', cat: 'suite', shell: 'back', rects: [[-2.7, TN, TZ0, ZD]], keys: 1 },
@@ -409,7 +418,7 @@ const L5: Space[] = [
  * ==================================================================================== */
 
 const L6: Space[] = [
-  { id: '6-01', name: 'Core A · Guest Lift Lobby, Main Stair & Tower Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
+  { id: '6-01', name: 'Core A · Guest Lift Lobby & Main Stair', cat: 'core', shell: 'back', rects: [CORE_A] },
   { id: '6-02', name: 'Penthouse · Luxury Suite with Jacuzzi', cat: 'suiteJ', shell: 'back', rects: [[TW, -2.7, TZ0, ZD]], keys: 1 },
   { id: '6-03', name: 'Luxury Suite without Jacuzzi', cat: 'suite', shell: 'back', rects: [[-2.7, TN, TZ0, ZD]], keys: 1 },
 ]

@@ -34,6 +34,8 @@ export interface Level {
   level: number
   y: number
   name: string
+  /** A floor above the ground where the car opens at its back (see AccessSpec.above). */
+  rear?: boolean
 }
 
 /** The access levels from the top: the ground (its lobby floor) and the basements. */
@@ -44,6 +46,18 @@ export function accessLevels(spec: AccessSpec): Level[] {
     { level: -2, y: LEVEL_Y[-2], name: 'B2' },
   ]
 }
+
+/** Every stop the lifts make, from the top: the floors above (if any), the ground, the basements. */
+export function liftLevels(spec: AccessSpec, index?: number): Level[] {
+  const above = (spec.above?.floors ?? [])
+    .filter((f) => index === undefined || !f.lifts || f.lifts.includes(index))
+    .slice()
+    .sort((a, b) => b.y - a.y)
+    .map(({ level, y, name }) => ({ level, y, name, rear: true }))
+  return [...above, ...accessLevels(spec)]
+}
+
+const OPPOSITE: Record<Dir, Dir> = { '+x': '-x', '-x': '+x', '+z': '-z', '-z': '+z' }
 
 /* ---------- plan frames ---------- */
 
@@ -114,6 +128,16 @@ function wallWith(ctx: Ctx, p: Object3D, side: Rect, along: 'x' | 'z', y0: numbe
     at = Math.max(at, b)
   }
   if (at < s1) piece(at, s1, y0, y1)
+}
+
+/** A side wall's strip cut back to end at the core's face, instead of running on past it. */
+function toFace(strip: Rect, face: Dir, r: Rect): Rect {
+  const s = { ...strip }
+  if (face === '+z') s.z1 = Math.min(s.z1, r.z1)
+  else if (face === '-z') s.z0 = Math.max(s.z0, r.z0)
+  else if (face === '+x') s.x1 = Math.min(s.x1, r.x1)
+  else s.x0 = Math.max(s.x0, r.x0)
+  return s
 }
 
 /** A rectangle's side as a thin strip `t` thick outside (or inside, t < 0) the rectangle. */
@@ -201,6 +225,8 @@ function drawDisplay(g: CanvasRenderingContext2D, w: number, h: number, name: st
 interface Landing {
   level: Level
   panels: Object3D[]
+  /** The frame its doors slide in: the car's front, or (a floor above) its back. */
+  f: Frame
   calls: { up?: Button; down?: Button }
 }
 
@@ -228,9 +254,14 @@ export class Lift {
   readonly levels: Level[]
   readonly index: number
   private f: Frame
+  /** The car's back, as a frame of its own: where it opens on the floors above the ground. */
+  private fr: Frame
   private faceO: number
+  /** From the car's centre to the lift lobby's side of the shaft's back wall. */
+  private faceR: number
   private landings: Landing[] = []
   private carPanels: Object3D[] = []
+  private rearPanels: Object3D[] = []
   private carButtons = new Map<string, Button>()
   private display: { canvas: HTMLCanvasElement; tex: CanvasTexture } | null = null
   private shown = ''
@@ -252,13 +283,15 @@ export class Lift {
     this.levels = levels
     this.index = index
     this.f = new Frame(spec.x, spec.z, spec.door)
+    this.fr = new Frame(spec.x, spec.z, OPPOSITE[spec.door])
+    this.faceR = spec.d / 2 + 0.4
     const r = access.rect
     const facePos = axisOf(access.face) === 'x' ? (signOf(access.face) > 0 ? r.x1 : r.x0) : signOf(access.face) > 0 ? r.z1 : r.z0
     this.faceO = Math.abs(facePos - (axisOf(access.face) === 'x' ? spec.x : spec.z))
     this.car.name = `liftcar_${index}`
     this.y = levels[0].y
     this.buildCar(ctx)
-    for (const lv of levels) this.buildLanding(ctx, lv, parentFor(lv.level))
+    for (const lv of levels) this.buildLanding(ctx, lv, parentFor(lv.level), lv.rear ? this.fr : this.f, lv.rear ? this.faceR : this.faceO)
     this.place()
   }
 
@@ -336,8 +369,23 @@ export class Lift {
     fb(ctx, g, f, [-W - t, W + t], [-0.16, 0], [-D - t, D], m.steel)
     fb(ctx, g, f, [-W, W], [-0.012, 0.004], [-D, D], granite, false)
     for (const s of [-1, 1]) fb(ctx, g, f, s < 0 ? [-W - t, -W] : [W, W + t], [0, CAR_H], [-D, D], steel)
-    fb(ctx, g, f, [-W - t, W + t], [0, CAR_H], [-D - t, -D], steel)
-    face(g, f, w - 0.24, 1.15, m.mirror, 0, 1.55, -D + 0.008)
+    const through = this.levels.some((l) => l.rear)
+    if (!through) {
+      fb(ctx, g, f, [-W - t, W + t], [0, CAR_H], [-D - t, -D], steel)
+      face(g, f, w - 0.24, 1.15, m.mirror, 0, 1.55, -D + 0.008)
+    } else {
+      // A through-car: its back is a second entrance, returns either side and doors between.
+      const fr = this.fr
+      for (const s of [-1, 1]) fb(ctx, g, fr, s < 0 ? [-W - t, -half] : [half, W + t], [0, CAR_H], [D - 0.06, D], steel)
+      fb(ctx, g, fr, [-half, half], [DOOR_H, CAR_H], [D - 0.06, D], steel)
+      for (const s of [-1, 1]) {
+        const node = new Group()
+        node.name = `liftdoor_carrear_${this.index}_${s}`
+        g.add(node)
+        fb(ctx, node, fr, [s < 0 ? -(half + 0.04) : 0, s < 0 ? 0 : half + 0.04], [0, DOOR_H], [D + 0.01, D + 0.04], steel)
+        this.rearPanels.push(node)
+      }
+    }
     for (const s of [-1, 1]) fb(ctx, g, f, s < 0 ? [-W, -W + 0.005] : [W - 0.005, W], [0, 0.12], [-D, D], m.black, false)
     // Front returns either side of the opening, and the head over it.
     for (const s of [-1, 1]) fb(ctx, g, f, s < 0 ? [-W - t, -half] : [half, W + t], [0, CAR_H], [D - 0.06, D], steel)
@@ -360,8 +408,8 @@ export class Lift {
       else c.rotation.x = PI / 2
       g.add(c)
     }
-    rail(-W + 0.12, W - 0.12, -D + 0.07, -D + 0.07)
-    for (const s of [-1, 1]) rail(s * (W - 0.07), s * (W - 0.07), -D + 0.15, D - 0.3)
+    if (!through) rail(-W + 0.12, W - 0.12, -D + 0.07, -D + 0.07)
+    for (const s of [-1, 1]) rail(s * (W - 0.07), s * (W - 0.07), -D + (through ? 0.3 : 0.15), D - 0.3)
     // Car doors: two stainless panels opening from the middle.
     const pw = half + 0.04
     for (const s of [-1, 1]) {
@@ -374,13 +422,15 @@ export class Lift {
     // The car operating panel on the return beside the doors: display, floors, open/close, alarm, stop.
     const pa = half + (W - half) / 2
     const po = D - 0.065
-    fb(ctx, g, f, [pa - 0.1, pa + 0.1], [0.85, 1.75], [po - 0.008, po], m.steel, false)
+    // A button for every level the lift serves, the highest at the top, the lowest at 1.34 m; the
+    // display over them, and the plate grown to take them all.
+    const n = this.levels.length
+    const dispY = Math.max(1.66, 1.34 + (n - 1) * 0.08 + 0.12)
+    fb(ctx, g, f, [pa - 0.1, pa + 0.1], [0.85, dispY + 0.09], [po - 0.008, po], m.steel, false)
     this.display = this.makeDisplay()
     const dmat = new MeshStandardMaterial({ map: this.display.tex, emissiveMap: this.display.tex, emissive: '#ffffff', emissiveIntensity: 1.1, roughness: 0.3 })
     ctx.lighting.glow(dmat, 1)
-    face(g, f, 0.16, 0.07, dmat, pa, 1.66, po - 0.01, true)
-    // A button for every level the lift serves, the highest at the top, the lowest at 1.34 m.
-    const n = this.levels.length
+    face(g, f, 0.16, 0.07, dmat, pa, dispY, po - 0.01, true)
     const rows: [string, string, string, number, number][] = [
       ...this.levels.map((l, i): [string, string, string, number, number] => [l.name, l.name, levelLabel(l.name), 0, 1.34 + (n - 1 - i) * 0.08]),
       ['open', '◀▶', 'Door Open', -0.045, 1.22],
@@ -409,11 +459,9 @@ export class Lift {
     return { canvas, tex }
   }
 
-  private buildLanding(ctx: Ctx, lv: Level, p: Object3D) {
+  private buildLanding(ctx: Ctx, lv: Level, p: Object3D, f: Frame, o: number) {
     const { m } = ctx
-    const f = this.f
     const half = OPENING / 2
-    const o = this.faceO
     // The landing doors in the wall, an architrave round them, the call buttons and the display over them.
     const panels: Object3D[] = []
     const pw = half + 0.04
@@ -439,7 +487,7 @@ export class Lift {
     const calls: Landing['calls'] = {}
     if (i > 0) calls.up = this.button(ctx, p, f, ca, lv.y + 1.2, o + 0.014, `lift${this.index}_${lv.name}_up`, `Lift (${lv.name}) · Up`, '▲', () => this.hallCall(i, 'up'))
     if (i < this.levels.length - 1) calls.down = this.button(ctx, p, f, ca, lv.y + (i > 0 ? 1.06 : 1.13), o + 0.014, `lift${this.index}_${lv.name}_down`, `Lift (${lv.name}) · Down`, '▼', () => this.hallCall(i, 'down'))
-    this.landings.push({ level: lv, panels, calls })
+    this.landings.push({ level: lv, panels, f, calls })
   }
 
   /* ---------- control ---------- */
@@ -508,29 +556,37 @@ export class Lift {
     return new Vector3(this.spec.x, this.y + 1.2, this.spec.z)
   }
 
+  /** The side the car opens on at the level it is at or nearest: its frame and its face. */
+  private side() {
+    return this.levels[this.nearest()].rear ? { f: this.fr, face: this.faceR } : { f: this.f, face: this.faceO }
+  }
+
   /** Is the walker standing in the doorway (doors may not close on them)? */
   private inDoorway(r: Rider | null) {
     if (!r) return false
     const p = r.position
-    const a = (p.x - this.f.cx) * this.f.ax + (p.z - this.f.cz) * this.f.az
-    const o = (p.x - this.f.cx) * this.f.ox + (p.z - this.f.cz) * this.f.oz
-    return Math.abs(p.y - this.y) < 0.8 && Math.abs(a) < OPENING / 2 + 0.15 && o > this.spec.d / 2 - 0.35 && o < this.faceO + 0.4
+    const { f, face } = this.side()
+    const a = (p.x - f.cx) * f.ax + (p.z - f.cz) * f.az
+    const o = (p.x - f.cx) * f.ox + (p.z - f.cz) * f.oz
+    return Math.abs(p.y - this.y) < 0.8 && Math.abs(a) < OPENING / 2 + 0.15 && o > this.spec.d / 2 - 0.35 && o < face + 0.4
   }
 
   /** Is the walker in the car? */
   aboard(p: Vector3) {
     const a = (p.x - this.f.cx) * this.f.ax + (p.z - this.f.cz) * this.f.az
     const o = (p.x - this.f.cx) * this.f.ox + (p.z - this.f.cz) * this.f.oz
-    return Math.abs(a) < this.spec.w / 2 && o > -this.spec.d / 2 && o < this.spec.d / 2 + 0.02 && Math.abs(p.y - this.y) < 0.6
+    const back = this.rearPanels.length ? 0.02 : 0
+    return Math.abs(a) < this.spec.w / 2 && o > -this.spec.d / 2 - back && o < this.spec.d / 2 + 0.02 && Math.abs(p.y - this.y) < 0.6
   }
 
   /** Is the walker in the car, or in its open doorway with the panel in reach? */
   reachable(p: Vector3) {
     if (this.aboard(p)) return true
     if (this.door < 0.5 || this.target !== null) return false
-    const a = (p.x - this.f.cx) * this.f.ax + (p.z - this.f.cz) * this.f.az
-    const o = (p.x - this.f.cx) * this.f.ox + (p.z - this.f.cz) * this.f.oz
-    return Math.abs(a) < OPENING / 2 + 0.2 && o > 0 && o < this.faceO + 0.8 && Math.abs(p.y - this.y) < 0.6
+    const { f, face } = this.side()
+    const a = (p.x - f.cx) * f.ax + (p.z - f.cz) * f.az
+    const o = (p.x - f.cx) * f.ox + (p.z - f.cz) * f.oz
+    return Math.abs(a) < OPENING / 2 + 0.2 && o > 0 && o < face + 0.8 && Math.abs(p.y - this.y) < 0.6
   }
 
   /** Where the car is and where it's going, for the walking overlay. */
@@ -639,12 +695,14 @@ export class Lift {
     this.car.position.y = this.y
     const at = this.atLevel()
     const slide = (OPENING / 2 + 0.02) * this.ease(this.door)
-    const set = (node: Object3D, s: number, amount: number) => {
-      node.position.x = this.f.ax * s * amount
-      node.position.z = this.f.az * s * amount
+    const set = (f: Frame, node: Object3D, s: number, amount: number) => {
+      node.position.x = f.ax * s * amount
+      node.position.z = f.az * s * amount
     }
-    this.carPanels.forEach((n, k) => set(n, k === 0 ? -1 : 1, slide))
-    this.landings.forEach((l, i) => l.panels.forEach((n, k) => set(n, k === 0 ? -1 : 1, i === at ? slide : 0)))
+    const rear = at >= 0 && !!this.levels[at].rear
+    this.carPanels.forEach((n, k) => set(this.f, n, k === 0 ? -1 : 1, rear ? 0 : slide))
+    this.rearPanels.forEach((n, k) => set(this.fr, n, k === 0 ? -1 : 1, rear ? slide : 0))
+    this.landings.forEach((l, i) => l.panels.forEach((n, k) => set(l.f, n, k === 0 ? -1 : 1, i === at ? slide : 0)))
   }
 
   private ease(t: number) {
@@ -688,7 +746,7 @@ export class Lift {
 function levelLabel(name: string) {
   if (name === 'G') return 'Ground Floor'
   if (name.startsWith('B')) return `Basement ${name.slice(1)}`
-  return `${['First', 'Second', 'Third', 'Fourth', 'Fifth'][Number(name) - 1] ?? name} Floor`
+  return `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'][Number(name) - 1] ?? name} Floor`
 }
 
 /* ---------- the stair ---------- */
@@ -831,14 +889,19 @@ export function buildAccess(ctx: Ctx, spec: AccessSpec, parentFor: (level: numbe
     if (lv.level < 0)
       for (const d of SIDES) wallWith(ctx, p, sideOf(spec.rect, d, -T), alongOf(d), base, top, d === spec.face ? openings : [], m.blockwork)
     const encl: Rect[] = [...spec.lifts.map((l) => shaftRect(l)), spec.stair.zone]
+    // With floors above, the lift shafts carry on up through the ground storey to the first of them.
+    const shaftTop = spec.above && lv.level === 0 ? Math.min(...spec.above.floors.map((f) => f.y)) : top
     for (const r of encl) {
+      const shaft = r !== spec.stair.zone
       for (const d of SIDES) {
         // On the face: where the core has its own wall (the basements) or the lobby has one, none.
         if (d === spec.face && (lv.level < 0 || !spec.ground.frontWall)) continue
         const ops = d === spec.face ? openings.filter((op) => op.at > (faceAxis === 'x' ? r.x0 : r.z0) && op.at < (faceAxis === 'x' ? r.x1 : r.z1)) : []
-        wallWith(ctx, p, sideOf(r, d, T), alongOf(d), lv.level === 0 ? base - 0.15 : base, top, ops, m.blockwork)
+        // With floors above, the lobby's wall is the building's finished face: a side wall stops at it.
+        const strip = spec.above && lv.level === 0 && d !== OPPOSITE[spec.face] ? toFace(sideOf(r, d, T), spec.face, r) : sideOf(r, d, T)
+        wallWith(ctx, p, strip, alongOf(d), lv.level === 0 ? base - 0.15 : base, shaft ? shaftTop : top, ops, m.blockwork)
       }
-      if (lv.level === 0) bx(ctx, p, [r.x0 - T, r.x1 + T], [top - 0.02, top + 0.1], [r.z0 - T, r.z1 + T], m.blockwork, false)
+      if (lv.level === 0 && !(shaft && spec.above)) bx(ctx, p, [r.x0 - T, r.x1 + T], [top - 0.02, top + 0.1], [r.z0 - T, r.z1 + T], m.blockwork, false)
     }
     // Inside the stair enclosure: the level's sign facing the flight, and a bulkhead light.
     const zc = spec.stair.zone
@@ -885,13 +948,84 @@ export function buildAccess(ctx: Ctx, spec: AccessSpec, parentFor: (level: numbe
     stairFlights(ctx, g, spec.stair, levels[i].y, levels[i + 1].y)
     out.stairs.push({ group: g, levels: [levels[i].level, levels[i + 1].level] })
   }
+  // The floors above, where the lifts open at their backs onto a lobby of their own.
+  if (spec.above) buildAbove(ctx, spec, parentFor)
   // The lifts.
   spec.lifts.forEach((l, i) => {
-    const lift = new Lift(ctx, l, spec, levels, i, parentFor)
+    const lift = new Lift(ctx, l, spec, liftLevels(spec, i), i, parentFor)
     cars.add(lift.car)
     out.lifts.push(lift)
   })
   return out
+}
+
+/**
+ * The lift shafts above the ground, a storey at a time, and on each floor the lift lobby the cars
+ * open into at their backs: a stone floor, plastered walls with the floor's sign on the far one and
+ * a door through it to the floor, a ceiling with a light, and the landing doors (built by each
+ * Lift) in the wall it shares with the shafts. Over the top floor the shafts run on for the
+ * overrun, under a roof.
+ */
+function buildAbove(ctx: Ctx, spec: AccessSpec, parentFor: (level: number) => Object3D) {
+  const { m, k } = ctx
+  const above = spec.above!
+  const T = 0.2
+  const floors = above.floors.slice().sort((a, b) => a.y - b.y)
+  const back = OPPOSITE[spec.face]
+  const faceAxis = alongOf(spec.face)
+  const along = (x: number, z: number) => (faceAxis === 'x' ? x : z)
+  const serves = (fl: (typeof floors)[number], li: number) => !fl.lifts || fl.lifts.includes(li)
+  floors.forEach((fl) => {
+    const p = parentFor(fl.level)
+    const L = fl.lobby ?? above.lobby
+    const here = spec.lifts.filter((_, li) => serves(fl, li))
+    // Where each car stopping here opens at its back: the openings in the lobby's near wall.
+    const rearOps = here.map((l) => ({ at: along(l.x, l.z), w: OPENING + 0.1, h: DOOR_H + 0.14 }))
+    const ceiling = fl.y + 2.9
+    // The shafts: their sides full height, their fronts only where the building's own wall stops.
+    for (const l of here) {
+      const li = spec.lifts.indexOf(l)
+      const next = floors.find((f) => f.y > fl.y && serves(f, li))
+      const top = next ? next.y : fl.y + above.overrun
+      const r = shaftRect(l)
+      for (const d of SIDES) {
+        if (d === back) continue
+        if (d === spec.face) {
+          const y0 = Math.max(fl.y, above.frontFrom)
+          if (top - y0 > 0.05) wallWith(ctx, p, sideOf(r, d, T), alongOf(d), y0, top, [], m.blockwork)
+          continue
+        }
+        // The sides stop at the building's own wall as far up as it closes the shafts' fronts.
+        const split = Math.min(top, Math.max(fl.y - 0.05, above.frontFrom))
+        if (split > fl.y - 0.05) wallWith(ctx, p, toFace(sideOf(r, d, T), spec.face, r), alongOf(d), fl.y - 0.05, split, [], m.blockwork)
+        if (top > split + 0.05) wallWith(ctx, p, sideOf(r, d, T), alongOf(d), split, top, [], m.blockwork)
+      }
+      // Their backs, above the lobby's ceiling (below it the lobby's near wall is theirs).
+      wallWith(ctx, p, sideOf(r, back, T), alongOf(back), ceiling, top, [], m.blockwork)
+      if (!next) bx(ctx, p, [r.x0 - T, r.x1 + T], [top - 0.02, top + 0.15], [r.z0 - T, r.z1 + T], m.concrete)
+    }
+    // The lift lobby: floor, ceiling, light, and its four walls.
+    bx(ctx, p, [L.x0, L.x1], [fl.y - 0.2, fl.y + 0.004], [L.z0, L.z1], m.lobbyTile)
+    bx(ctx, p, [L.x0, L.x1], [ceiling, ceiling + 0.06], [L.z0, L.z1], m.white, false)
+    const cx = (L.x0 + L.x1) / 2
+    const cz = (L.z0 + L.z1) / 2
+    k.box(p, Math.min(1.2, (L.x1 - L.x0) * 0.4), 0.02, Math.min(1.2, (L.z1 - L.z0) * 0.4), m.led, cx, ceiling - 0.01, cz, false)
+    const near = sideOf(L, spec.face, T)
+    wallWith(ctx, p, near, alongOf(spec.face), fl.y - 0.05, ceiling + 0.06, rearOps, m.white)
+    const far = sideOf(L, back, T)
+    const farAt = along(cx, cz)
+    wallWith(ctx, p, far, alongOf(back), fl.y - 0.05, ceiling + 0.06, [{ at: farAt, w: 1.1, h: 2.2 }], m.white)
+    for (const d of SIDES) if (d !== spec.face && d !== back) wallWith(ctx, p, sideOf(L, d, T), alongOf(d), fl.y - 0.05, ceiling + 0.06, [], m.white)
+    // The door through to the floor, shut, in the far wall's opening.
+    const fd = new Frame(cx, cz, back)
+    const depth = faceAxis === 'x' ? L.z1 - L.z0 : L.x1 - L.x0
+    fb(ctx, p, fd, [-0.55, 0.55], [fl.y, fl.y + 2.2], [depth / 2 + 0.06, depth / 2 + 0.1], m.fireDoor)
+    // The floor's sign on the far wall beside the door, facing back into the lobby.
+    const sign = new Mesh(new PlaneGeometry(0.7, 0.5), m.glowing(`liftmark${fl.level}`, 512, 384, levelMark(fl.name, '#3b3f44', above.label(fl.level)), 0.25))
+    sign.position.set(fd.x(1.2, depth / 2 - 0.01), fl.y + 1.6, fd.z(1.2, depth / 2 - 0.01))
+    sign.rotation.y = fd.yaw + PI
+    p.add(sign)
+  })
 }
 
 /** A lift's shaft, inside its walls. */

@@ -32,7 +32,8 @@ function describe(o: Object3D): WalkPrompt {
   // A part can name itself and its two actions (a bed's backrest: Raise / Lower).
   const verbs = o.userData.verbs as [string, string] | undefined
   if ((isDoor(n) || isDrawer(n)) && typeof o.userData.label === 'string') return { verb: verbs ? verbs[open ? 1 : 0] : verb, label: o.userData.label }
-  if (isSwitch(n)) return { verb: (o.userData.on ?? true) ? 'Turn off' : 'Turn on', label: 'Light' }
+  // A switch says what it works (a tap, a hand dryer, a burner) where it names it; else it is a light's.
+  if (isSwitch(n)) return { verb: (o.userData.on ?? true) ? 'Turn off' : 'Turn on', label: (o.userData.label as string | undefined) ?? 'Light' }
   if (isSpinner(n)) return { verb: o.userData.on ? 'Stop' : 'Start', label: 'Ceiling Fan' }
   if (n === 'door_main') return { verb, label: 'Main Door' }
   if (n.startsWith('door_balcony')) return { verb, label: 'Balcony Door' }

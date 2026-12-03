@@ -14,7 +14,9 @@ import { buildContext, buildSite, SITE } from './site'
 import { buildStarbucks } from './starbucks'
 import { buildBackBlock } from './annex'
 import { buildBlocking } from './blocking'
+import { buildLiftOverrun } from './liftOverrun'
 import { buildGrandLobby, ENTRY_VIEW as LOBBY_VIEW, LOBBY_ZONE } from './lobby'
+import { buildGroundFloor } from './ground'
 import { B as LOUNGE_BAY, H as LOBBY_HALL } from './lobby/plan'
 import type { DeluxeRooms } from './rooms'
 
@@ -83,11 +85,18 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   buildPodium(ctx, building)
   buildBackBlock(ctx, building)
   buildStarbucks(ctx, building)
+  // The guest lifts run on to the fourth floor; the north one's shaft is enclosed above the roof.
+  buildLiftOverrun(ctx, building)
   // The fitted Grand Lobby, inside the shell the podium just built. Not on the master plan, which
   // never goes in and keeps the podium's stand-ins instead.
   const lobby = context ? buildGrandLobby(ctx, building) : undefined
+  // And the ground floor behind it: the offices, washrooms, kitchen block, banquet store and the
+  // Grand Ballroom, with the corridors that join them to the lobby (ground/). Built with the model
+  // too, since a visitor walks into it from the lobby.
+  const ground = context ? buildGroundFloor(ctx, building) : undefined
   // Hotspots: the outdoor areas below, and — added when they are built — the fitted deluxe rooms.
   const highlights = new Map<string, MeshBasicMaterial>()
+  for (const [name, mat] of ground?.highlights ?? []) highlights.set(name, mat)
   /*
    * The space plan goes in the property view only; the master plan shows the hotel from outside.
    * Its fitted guest rooms are built later than the model, so when they appear they have to be
@@ -97,6 +106,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   let pool: LightPool | undefined
   const fitted: DeluxeRooms[] = []
   if (lobby) fitted.push(lobby)
+  if (ground) fitted.push(ground)
   let daylight = false
   const blocking = context
     ? buildBlocking(ctx, building, highlights, (rooms) => {
@@ -145,14 +155,15 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     // (The basements answer 'exterior' for anywhere above ground, so the lobby is asked after them.)
     zoneAt: (x, y, z) => {
       const zone = basement?.zoneAt(y) ?? 'exterior'
-      return zone === 'exterior' && inLobby(x, y, z) ? LOBBY_ZONE : zone
+      if (zone !== 'exterior') return zone
+      return inLobby(x, y, z) ? LOBBY_ZONE : (ground?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts). The fitted
   // lobby's own finishes are left out of it: they are handed the sky by the lobby itself, each
   // keeping the strength of reflection it was given (a polished marble floor mirrors, plaster
   // hardly does), which this one-size setting would flatten.
-  const own = new Set<MeshStandardMaterial>(lobby?.materials)
+  const own = new Set<MeshStandardMaterial>([...(lobby?.materials ?? []), ...(ground?.materials ?? [])])
   const reflective: MeshStandardMaterial[] = []
   root.traverse((o) => {
     const mats = (o as Mesh).material
@@ -176,9 +187,23 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     c.darkGlass.envMapIntensity = day ? 1.25 : 0.6
   }
   setSky(false)
+  // Core A's lifts are the basement's (B2 – 4); core B's, at the cross corridor's end, the ground
+  // floor's (G – 4). The walk runs and rides them all alike.
+  const coreB = ground?.lifts ?? []
   const lifts: LiftHost | undefined = basement && {
-    tick: (dt, walker) => basement.tick(dt, walker),
-    liftNear: (p) => basement.liftNear(p),
+    tick: (dt, walker) => {
+      let busy = basement.tick(dt, walker)
+      const rider = walker ? { position: walker } : null
+      let moved = false
+      for (const lift of coreB) {
+        lift.tick(dt, rider)
+        moved ||= lift.busy
+      }
+      if (moved) root.updateMatrixWorld()
+      busy ||= moved
+      return busy
+    },
+    liftNear: (p) => basement.liftNear(p) ?? coreB.find((l) => l.reachable(p)) ?? null,
   }
   return {
     root,

@@ -133,6 +133,9 @@ const notchFor = (y0: number, y1: number) => (y0 >= CUP_TOP - 1e-6 ? 0 : Math.ma
  * enough to read as a solid face, and the floors inside are the space plan's (blocking.ts). The
  * lobby's front is left to the storefront (buildLobby); the notch to the cup.
  */
+/** Where along x the café's door interrupts the ground band of glass (its leaf, its frame). */
+const CAFE_DOOR = [3.6, 4.85]
+
 function buildCurtain(ctx: HotelCtx, parent: Object3D) {
   const { c, k } = ctx
   const glass = new Tris()
@@ -147,7 +150,9 @@ function buildCurtain(ctx: HotelCtx, parent: Object3D) {
     const top = (q: PP) => Math.max(ya, Math.min(yb, swooshY(q.x, q.z)))
     const lobbyFront = (q: PP) => Math.abs(q.z - MAIN.front) < 0.01 && q.x > LEFT.x1 - 0.01 && q.x < MAIN.bowFrom + 0.01
     const inNotch = (q: PP) => notch > 0 && Math.hypot(q.x - CUP.x, q.z - CUP.z) < notch + 0.02
-    const parts = runs(p, (a, b) => (inNotch(a) && inNotch(b) ? 'notch' : lobbyFront(a) && lobbyFront(b) && ya < LV[2] ? 'lobby' : swooshY((a.x + b.x) / 2, (a.z + b.z) / 2) > ya + 0.6 ? 'wall' : 'none'))
+    // The fitted café's own front door stands in the bow beside the lobby's (ground/cafe.ts).
+    const cafeDoor = (q: PP) => !ctx.onPlan && ya < LV[1] && q.x > CAFE_DOOR[0] && q.x < CAFE_DOOR[1] && q.z > MAIN.front - 0.5
+    const parts = runs(p, (a, b) => (cafeDoor(a) && cafeDoor(b) ? 'none' : inNotch(a) && inNotch(b) ? 'notch' : lobbyFront(a) && lobbyFront(b) && ya < LV[2] ? 'lobby' : swooshY((a.x + b.x) / 2, (a.z + b.z) / 2) > ya + 0.6 ? 'wall' : 'none'))
     for (const { kind, pts } of parts) {
       if (kind === 'notch' || kind === 'none') continue
       if (kind === 'lobby') continue
