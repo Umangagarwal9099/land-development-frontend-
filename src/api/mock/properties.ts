@@ -5,6 +5,7 @@ import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/p
 import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
 import { LUXURY_ROOMS, LUXURY_SPACES, luxuryMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/luxuryPlan'
 import { SUITE_ROOMS, SUITE_SPACES, suiteMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/suitePlan'
+import { STANDARD_ROOMS, STANDARD_SPACES, standardMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/standardPlan'
 import { SUITES as SUITES_1 } from '../../features/property/scene/furnished/kalakalHotel/first/plan'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
@@ -924,6 +925,29 @@ function kalakalHotel(): Property {
         `Bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m (${bathA.toFixed(1)} m²): walk-in shower, vanity, WC — no bath`,
       ],
       amenities: ['King bed', 'Curved sofa lounge', 'Walk-in shower', 'Sea view', 'Crystal chandelier'],
+      media: [],
+    }
+  }))
+  // The Standard Rooms: one design, from the client's photograph, in all seven bays of the second floor's rear band.
+  rooms.push(...STANDARD_ROOMS.map(({ id: roomId, layout: L }) => {
+    const sp = STANDARD_SPACES.find((s) => s.id === roomId)!
+    const m2 = L.depth * L.width
+    const sqft = Math.round(m2 * 10.7639)
+    const size = `${L.depth.toFixed(2)} × ${L.width.toFixed(2)} m`
+    const bathA = (L.bath.u1 - L.bath.u0) * (L.bath.v1 - L.bath.v0)
+    return {
+      id: id('room'), name: `Standard Room ${roomId}`, kind: 'room' as const, meshName: standardMeshName(roomId), floorId: upper.find((fl) => fl.level === sp.level)!.id,
+      dimensions: { length: Math.round(L.depth * 32.808) / 10, width: Math.round(L.width * 32.808) / 10, unit: 'ft' as const }, areaSqft: sqft,
+      description:
+        `A standard king room, ${size}, on the second floor, its full-height glass facing south over the rear of the plot. A cool greige-and-silver room: the bed stands against a full-height grey fabric panel in a slim nickel trim carrying a large silver-framed abstract, with strips of smoked mirror either side. A grey velvet headboard in vertical channels with rounded shoulders, white linen, a chunky grey knit throw laid across on the diagonal, reeded light-grey nightstands with crystal lamps under white drum shades, and a grey velvet channel bench with a fringed throw at the foot, on a grey-and-ivory abstract rug over pale washed-oak boards. A ring chandelier of crystal drops hangs in a white tray ceiling ringed with downlights. At the window, white sheers and grey drapes, a grey velvet tub chair, a small marble-and-nickel table with an orchid, and an olive tree in a white planter. Opposite the bed, a white lacquer dresser under a marble top with a wall television over it and a bouclé pouf beside it; a tall nickel-framed mirror; an entry with a wardrobe and a minibar with its fridge. The bathroom follows the room in grey-veined white marble, pale stone, grey lacquer and polished nickel: a walk-in shower behind a glass screen, a vanity under a mirror, a wall-hung WC and a towel ladder. No bathtub and no jacuzzi.`,
+      specs: [
+        `${size}, ${m2.toFixed(1)} m² (${sqft} sq ft) including the bathroom`,
+        'Tray ceiling 3.05 m with downlights and a crystal ring chandelier',
+        'King bed on a grey fabric, smoked-mirror and nickel feature wall',
+        'Tub chair, side table and olive tree at the full-height glass',
+        `Bathroom ${(L.bath.u1 - L.bath.u0).toFixed(2)} × ${(L.bath.v1 - L.bath.v0).toFixed(2)} m (${bathA.toFixed(1)} m²): walk-in shower, vanity, wall-hung WC, no bathtub or jacuzzi`,
+      ],
+      amenities: ['King bed', 'Tub chair', 'Walk-in shower', 'Wardrobe', 'Minibar', 'Smart television', 'Crystal chandelier'],
       media: [],
     }
   }))

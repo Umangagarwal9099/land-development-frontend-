@@ -12,6 +12,7 @@ import { buildPremiumRooms, PREMIUM_LEVELS, PREMIUM_SPACE_IDS } from './rooms/pr
 import { buildJacuzziRooms, JACUZZI_LEVELS, JACUZZI_SPACE_IDS } from './rooms/jacuzzi'
 import { buildLuxuryRooms, LUXURY_LEVELS, LUXURY_SPACE_IDS } from './rooms/luxury'
 import { buildSuiteRooms, SUITE_LEVELS, SUITE_SPACE_IDS } from './rooms/suite'
+import { buildStandardRooms, STANDARD_LEVELS, STANDARD_SPACE_IDS } from './rooms/standard'
 import { LOBBY_LEVEL, LOBBY_SPACE_IDS } from './lobby/plan'
 import { GROUND_SPACE_IDS } from './ground/plan'
 import { FIRST_LEVEL, FIRST_SPACE_IDS } from './first/plan'
@@ -356,7 +357,8 @@ function buildLevel(ctx: HotelCtx, b: Blocks, parent: Object3D, lv: Level) {
       (lv.level === LOBBY_LEVEL && GROUND_SPACE_IDS.has(space.id)) ||
       // And the first floor's recreation, meeting and spa rooms (./first), with their corridors.
       (lv.level === FIRST_LEVEL && FIRST_SPACE_IDS.has(space.id)) ||
-      PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id)
+      PREMIUM_SPACE_IDS.has(space.id) || JACUZZI_SPACE_IDS.has(space.id) || LUXURY_SPACE_IDS.has(space.id) || SUITE_SPACE_IDS.has(space.id) ||
+      STANDARD_SPACE_IDS.has(space.id)
     for (const rect of space.rects) {
       const a = clipArea(rect, poly)
       if (a < 0.4) continue
@@ -495,11 +497,24 @@ export function buildBlocking(ctx: HotelCtx, parent: Object3D, highlights: Map<s
     onFitted(rooms)
     prepareRaycastGradually(rooms.group)
   }
+  // And the standard rooms.
+  const standard = new Set<number>()
+  const fitStandard = (level: number) => {
+    const floor = floors.get(level)
+    if (standard.has(level) || !floor || !STANDARD_LEVELS.has(level)) return
+    standard.add(level)
+    const rooms = buildStandardRooms(ctx, floor, level)
+    if (!rooms) return
+    for (const [name, mat] of rooms.highlights) highlights.set(name, mat)
+    onFitted(rooms)
+    prepareRaycastGradually(rooms.group)
+  }
   whenIdle(fitDeluxe)
   for (const level of PREMIUM_LEVELS) whenIdle(() => fitPremium(level))
   for (const level of JACUZZI_LEVELS) whenIdle(() => fitJacuzzi(level))
   for (const level of LUXURY_LEVELS) whenIdle(() => fitLuxury(level))
   for (const level of SUITE_LEVELS) whenIdle(() => fitSuite(level))
+  for (const level of STANDARD_LEVELS) whenIdle(() => fitStandard(level))
 
   let shown: number | null = null
   // A floor at a time: with the floors below it on, a level whose plate does not cover the whole
@@ -527,6 +542,7 @@ export function buildBlocking(ctx: HotelCtx, parent: Object3D, highlights: Map<s
         fitJacuzzi(level)
         fitLuxury(level)
         fitSuite(level)
+        fitStandard(level)
       }
       shown = level
       apply()
