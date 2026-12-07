@@ -13,6 +13,9 @@ import { useStageStore } from '../../../store/stage'
 import { Floor, Plinth, SceneLighting, Trees, useFog } from '../../../stage/environment'
 import { Amenities } from './Amenities'
 import { AmenityPin, PlotTag, SelectionOutline } from './Markers'
+import { HORIZON_HAZE, OUTDOOR_FOG } from '../../../stage/outdoor/daylight'
+import { OutdoorSetting } from './outdoor/OutdoorSetting'
+import { groundMaterial, outdoorTextures } from '../../../stage/outdoor/textures'
 import { buildPlotMesh, paintPlots } from './plotGeometry'
 import { Roads } from './Roads'
 import { BuildPreview, Units } from './Units'
@@ -29,6 +32,8 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
   const { data: plan } = useSuspenseQuery(masterPlanQuery(slug))
   const mode = useStageStore((s) => s.mode)
   const ambient = useStageStore((s) => s.ambient)
+  // A real place on a clear day, in place of the scale model on its plinth.
+  const outdoor = useStageStore((s) => s.outdoor)
   const setSceneReady = useStageStore((s) => s.setSceneReady)
   const interactive = mode === 'explore'
 
@@ -45,7 +50,14 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   const site = useMemo(() => siteBounds(plan), [plotShapeKey])
   const radius = useMemo(() => boxToSphere(site).radius, [site])
-  useFog(radius * 1.8, radius * 5.5)
+  // One fog for the scene (a second call elsewhere would race this one): outdoors, the sky's haze.
+  useFog(radius * (outdoor ? OUTDOOR_FOG.near : 1.8), radius * (outdoor ? OUTDOOR_FOG.far : 5.5), outdoor ? HORIZON_HAZE : undefined)
+  // Outdoors a vacant plot is land: kept grass over earth, laid in world space.
+  const landMaterial = useMemo(
+    () => (outdoor ? groundMaterial({ map: outdoorTextures().plot, tile: 8, tintA: '#ffffff', tintB: '#eef0d8', vertexColors: true, roughness: 0.96 }) : null),
+    [outdoor],
+  )
+  useEffect(() => () => landMaterial?.dispose(), [landMaterial])
 
   const selectedPlot = selection?.kind === 'plot' ? plan.plots.find((p) => p.id === selection.id) ?? null : null
   const hoveredPlot = hoveredPlotId ? plan.plots.find((p) => p.id === hoveredPlotId) ?? null : null
@@ -53,9 +65,9 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
   const selectedRoad = selection?.kind === 'road' ? plan.roads.find((r) => r.id === selection.id) ?? null : null
 
   useEffect(() => {
-    paintPlots(plotMesh, plan.plots, selection?.kind === 'plot' ? selection.id : null, hoveredPlotId, visibleStatuses)
+    paintPlots(plotMesh, plan.plots, selection?.kind === 'plot' ? selection.id : null, hoveredPlotId, visibleStatuses, outdoor)
     invalidate()
-  }, [plotMesh, plan.plots, selection, hoveredPlotId, visibleStatuses, invalidate])
+  }, [plotMesh, plan.plots, selection, hoveredPlotId, visibleStatuses, outdoor, invalidate])
 
   useLayoutEffect(() => {
     setSceneReady(true)
@@ -81,11 +93,17 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
         if (interactive && e.type === 'click') select(null)
       }}
     >
-      <SceneLighting radius={radius} center={[(site.minX + site.maxX) / 2, 0, (site.minZ + site.maxZ) / 2]} />
-      <Floor y={-PLINTH_HEIGHT} size={radius * 14} />
-      <Plinth {...padBox(site, PLINTH_MARGIN)} height={PLINTH_HEIGHT} />
+      {outdoor ? (
+        <OutdoorSetting plan={plan} radius={radius} />
+      ) : (
+        <>
+          <SceneLighting radius={radius} center={[(site.minX + site.maxX) / 2, 0, (site.minZ + site.maxZ) / 2]} />
+          <Floor y={-PLINTH_HEIGHT} size={radius * 14} />
+          <Plinth {...padBox(site, PLINTH_MARGIN)} height={PLINTH_HEIGHT} />
+        </>
+      )}
 
-      <Roads roads={plan.roads} plots={plan.plots} selectedId={selectedRoad?.id ?? null} interactive={interactive} onSelect={(r) => select({ kind: 'road', id: r.id })} />
+      <Roads roads={plan.roads} plots={plan.plots} selectedId={selectedRoad?.id ?? null} interactive={interactive} outdoor={outdoor} onSelect={(r) => select({ kind: 'road', id: r.id })} />
 
       <mesh
         geometry={plotMesh.geometry}
@@ -101,12 +119,13 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
         onPointerMove={(e) => interactive && e.pointerType === 'mouse' && hover(plotAt(e))}
         onPointerLeave={() => hover(null)}
       >
-        <meshStandardMaterial vertexColors roughness={0.82} />
+        {landMaterial ? <primitive key="land" object={landMaterial} attach="material" /> : <meshStandardMaterial key="model" vertexColors roughness={0.82} />}
       </mesh>
 
       <Units plots={plan.plots} interactive={interactive} onSelect={selectPlot} onHover={hover} />
-      <Amenities amenities={plan.amenities} selectedId={selectedAmenity?.id ?? null} interactive={interactive} onSelect={(a) => select({ kind: 'amenity', id: a.id })} />
-      <Trees points={plan.landscape?.trees ?? []} />
+      <Amenities amenities={plan.amenities} selectedId={selectedAmenity?.id ?? null} interactive={interactive} outdoor={outdoor} onSelect={(a) => select({ kind: 'amenity', id: a.id })} />
+      {/* Outdoors the parks' trees are planted with the rest of the setting. */}
+      {!outdoor && <Trees points={plan.landscape?.trees ?? []} />}
 
       {selectedPlot && <SelectionOutline key={selectedPlot.id} polygon={selectedPlot.polygon} />}
       {selectedRoad && <SelectionOutline key={selectedRoad.id} polygon={selectedRoad.polygon} y={0.05} />}
@@ -186,6 +205,7 @@ function useCameraDirector(plan: MasterPlan, site: ReturnType<typeof siteBounds>
   const selection = useMasterPlanStore((s) => s.selection)
   const aboutOpen = useMasterPlanStore((s) => s.aboutOpen)
   const focus = useMasterPlanStore((s) => s.focus)
+  const outdoor = useStageStore((s) => s.outdoor)
   const camera = useThree((s) => s.camera)
 
   const sphere = useMemo(() => boxToSphere(site), [site])
@@ -200,16 +220,20 @@ function useCameraDirector(plan: MasterPlan, site: ReturnType<typeof siteBounds>
     controls.minDistance = 16
     controls.maxDistance = radius * 2.8
     controls.minPolarAngle = 0
-    controls.maxPolarAngle = MathUtils.degToRad(78)
+    // Outdoors the view may come down to just above the ground, to look along the streets.
+    controls.maxPolarAngle = MathUtils.degToRad(outdoor ? 86 : 78)
     controls.setBoundary(new Box3(new Vector3(site.minX, -2, site.minZ), new Vector3(site.maxX, 20, site.maxZ)))
     return () => controls.setBoundary()
-  }, [controls, camera, site, radius])
+  }, [controls, camera, site, radius, outdoor])
 
   const overview = useCallback(
     (transition = true) => {
       if (!controls) return
       const inset = useMasterPlanStore.getState().aboutOpen ? panelInset() : NO_INSET
-      void frameSphere(controls, sphere, { polar: 50, azimuth: 14, inset, distanceScale: 0.9, transition, smoothTime: 0.9 })
+      // Outdoors, the view a photographer would take: low and oblique with the horizon in frame,
+      // from the south-east so the sun is behind the camera and the facades are lit.
+      const framing = useStageStore.getState().outdoor ? { polar: 73, azimuth: 38, distanceScale: 0.48 } : { polar: 50, azimuth: 14, distanceScale: 0.9 }
+      void frameSphere(controls, sphere, { ...framing, inset, transition, smoothTime: 0.9 })
     },
     [controls, sphere],
   )
@@ -233,6 +257,14 @@ function useCameraDirector(plan: MasterPlan, site: ReturnType<typeof siteBounds>
     })
     return () => setDive(null)
   }, [controls, plan.plots, plan.amenities, setDive])
+
+  // Turning the outdoor view on or off reframes the whole development (a selection keeps its framing).
+  const wasOutdoor = useRef(outdoor)
+  useEffect(() => {
+    if (wasOutdoor.current === outdoor) return
+    wasOutdoor.current = outdoor
+    if (mode === 'explore' && !useMasterPlanStore.getState().selection) overview()
+  }, [outdoor, mode, overview])
 
   const last = useRef<{ mode: string; selKey: string | null } | null>(null)
   useEffect(() => {

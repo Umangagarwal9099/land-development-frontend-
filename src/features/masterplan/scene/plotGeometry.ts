@@ -11,6 +11,10 @@ const SELECTED = new Color(GOLD_BRIGHT)
 // Filtered-out plots sink into the site base rather than disappearing, so the layout still reads.
 const FILTERED_OUT = new Color('#1c1f21')
 const PLOT_BASE = new Color('#8f9689')
+// Outdoors the colour multiplies the land's own finish: near white, a little different per plot
+// (mown at different times, greener or drier), and dimmed rather than blacked out when filtered.
+const LAND_TONES = ['#ffffff', '#f3f1e4', '#eef2df', '#fbf6ea', '#e9ebd8'].map((c) => new Color(c))
+const LAND_FILTERED = new Color('#8a8a80')
 
 /** Plan coordinates are (x, z) on the ground; three.js shapes live in XY, so y = -z before rotating flat. */
 export function toShape(polygon: Point2[]): Shape {
@@ -68,14 +72,15 @@ export function paintPlots(
   selectedId: string | null,
   hoveredId: string | null,
   visibleStatuses: Set<AvailabilityStatus>,
+  outdoor = false,
 ) {
   const colors = data.geometry.getAttribute('color') as BufferAttribute
   const c = new Color()
   plots.forEach((plot, i) => {
     if (plot.id === selectedId) c.copy(SELECTED)
-    else if (!visibleStatuses.has(plot.status)) c.copy(FILTERED_OUT)
+    else if (!visibleStatuses.has(plot.status)) c.copy(outdoor ? LAND_FILTERED : FILTERED_OUT)
     else if (plot.id === hoveredId) c.set(statusColor[plot.status])
-    else c.copy(PLOT_BASE)
+    else c.copy(outdoor ? LAND_TONES[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453)) % LAND_TONES.length] : PLOT_BASE)
     const { start, count } = data.ranges[i]
     for (let v = start; v < start + count; v++) colors.setXYZ(v, c.r, c.g, c.b)
   })

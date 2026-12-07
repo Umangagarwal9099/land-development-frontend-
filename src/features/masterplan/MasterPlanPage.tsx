@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { motion } from 'framer-motion'
-import { Clapperboard, Grid2x2, Images, Info, Sparkles } from 'lucide-react'
+import { Clapperboard, Grid2x2, Images, Info, Sparkles, Trees } from 'lucide-react'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router'
 import { masterPlanQuery } from '../../api/queries'
@@ -46,6 +46,8 @@ function MasterPlanScreen({ plan, onBack }: { plan: MasterPlan; onBack: () => vo
   const openMedia = useMediaStore((s) => s.open)
   const go = useShowroomNavigate()
   const dive = useStageStore((s) => s.dive)
+  const outdoor = useStageStore((s) => s.outdoor)
+  const setOutdoor = useStageStore((s) => s.setOutdoor)
 
   const blocks = useMemo(() => groupBlocks(plan.plots), [plan.plots])
   const media = plan.media ?? []
@@ -129,6 +131,8 @@ function MasterPlanScreen({ plan, onBack }: { plan: MasterPlan; onBack: () => vo
               )
             }),
           },
+          // Every building together, as the place will look on a clear day: land, sky, sun, planting.
+          { id: 'outdoor', icon: Trees, label: 'Outdoor', active: outdoor, onSelect: () => setOutdoor(!outdoor) },
           { id: 'about', icon: Info, label: 'About', active: aboutOpen, onSelect: () => setAboutOpen(!aboutOpen) },
           { id: 'gallery', icon: Images, label: 'Gallery', hidden: stills.length === 0, onSelect: () => openMedia(stills) },
           { id: 'film', icon: Clapperboard, label: 'Film', hidden: !film, onSelect: () => film && openMedia([film]) },

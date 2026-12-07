@@ -5,6 +5,7 @@ import { ACESFilmicToneMapping, type Light, type Mesh, type Scene } from 'three'
 import MasterPlanScene from '../features/masterplan/scene/MasterPlanScene'
 import PropertyScene from '../features/property/scene/PropertyScene'
 import { useStageStore } from '../store/stage'
+import { useAmbientOcclusion } from './ambientOcclusion'
 import { CameraRig } from './CameraRig'
 import { SceneBackground, StudioEnvironment } from './environment'
 import { StageLoader } from './StageLoader'
@@ -17,6 +18,8 @@ export default function Stage() {
   const scene = useStageStore((s) => s.scene)
   const visible = useStageStore((s) => s.sceneReady && !s.dimmed && !s.compiling)
   const daylight = useStageStore((s) => s.daylight)
+  // The outdoor view (master plan or a single building) brings its own sky, light and reflections.
+  const outdoor = useStageStore((s) => s.outdoor && s.scene !== null)
 
   return (
     <div className="fixed inset-0 z-0 touch-none select-none">
@@ -38,8 +41,8 @@ export default function Stage() {
         <SceneBackground />
         <CameraRig />
         <ShadowCache />
-        <RenderGate />
-        <StudioEnvironment />
+        <RenderGate ambientOcclusion={outdoor} />
+        {!outdoor && <StudioEnvironment />}
         <Suspense fallback={null}>
           {/* Keyed per scene: <Bvh> only accelerates meshes present when it mounts. */}
           {scene && (
@@ -55,7 +58,7 @@ export default function Stage() {
       </div>
       {/* Cinematic falloff toward the edges keeps the eye on the model. */}
       <div
-        className={`pointer-events-none absolute inset-0 transition-opacity duration-700 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgb(7_8_10/0.75)_100%)] ${daylight ? 'opacity-50' : ''}`}
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-700 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgb(7_8_10/0.75)_100%)] ${outdoor ? 'opacity-0' : daylight ? 'opacity-50' : ''}`}
       />
       <StageLoader />
     </div>
@@ -64,11 +67,15 @@ export default function Stage() {
 
 /**
  * Draws each frame the scene asks for, except while a newly mounted scene's shaders compile. Its
- * priority takes over R3F's own render call, after every other frame callback has run.
+ * priority takes over R3F's own render call, after every other frame callback has run. With
+ * ambient occlusion on (the outdoor view), the frame goes through its passes.
  */
-function RenderGate() {
+function RenderGate({ ambientOcclusion }: { ambientOcclusion: boolean }) {
+  const composer = useAmbientOcclusion(ambientOcclusion)
   useFrame(({ gl, scene, camera }) => {
-    if (!useStageStore.getState().compiling) gl.render(scene, camera)
+    if (useStageStore.getState().compiling) return
+    if (composer) composer.render()
+    else gl.render(scene, camera)
   }, 1)
   return null
 }

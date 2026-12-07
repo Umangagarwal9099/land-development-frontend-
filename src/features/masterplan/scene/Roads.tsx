@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ExtrudeGeometry, InstancedMesh, Object3D, Shape, ShapeGeometry } from 'three'
 import type { Plot, Point2, Road } from '../../../api/types'
 import { GOLD } from '../../../lib/palette'
+import { groundMaterial, outdoorTextures } from '../../../stage/outdoor/textures'
 import { toShape } from './plotGeometry'
 
 const ROAD_Y = 0.03
@@ -14,14 +15,20 @@ interface Props {
   plots: Plot[]
   selectedId: string | null
   interactive: boolean
+  /** Real asphalt and road paint, for the outdoor view. */
+  outdoor?: boolean
   onSelect: (road: Road) => void
 }
 
+/** The highway, which the outdoor view marks out lane by lane itself. */
+const HIGHWAY_ID = 'road_hmda'
+
 /** Asphalt strips with dashed centre lines; each road is tappable for its name and width. */
-export function Roads({ roads, plots, selectedId, interactive, onSelect }: Props) {
+export function Roads({ roads, plots, selectedId, interactive, outdoor = false, onSelect }: Props) {
   const [hovered, setHovered] = useState<string | null>(null)
   useCursor(hovered !== null)
   const mainAvenue = roads.find((road) => road.id === 'road_avenue')
+  const marked = useMemo(() => (outdoor ? roads.filter((r) => r.id !== HIGHWAY_ID) : roads), [roads, outdoor])
 
   return (
     <group>
@@ -30,6 +37,7 @@ export function Roads({ roads, plots, selectedId, interactive, onSelect }: Props
           key={road.id}
           road={road}
           state={road.id === selectedId ? 'selected' : road.id === hovered ? 'hovered' : 'idle'}
+          outdoor={outdoor}
           onClick={(e) => {
             if (!interactive || e.delta > TAP_TOLERANCE_PX) return
             e.stopPropagation()
@@ -38,8 +46,8 @@ export function Roads({ roads, plots, selectedId, interactive, onSelect }: Props
           onHover={(on) => interactive && setHovered(on ? road.id : null)}
         />
       ))}
-      <LaneMarkings roads={roads} />
-      {mainAvenue && <RoadDividers road={mainAvenue} plots={plots} />}
+      <LaneMarkings roads={marked} outdoor={outdoor} />
+      {mainAvenue && <RoadDividers road={mainAvenue} plots={plots} outdoor={outdoor} />}
     </group>
   )
 }
@@ -64,7 +72,7 @@ function roundedRect(w: number, h: number, r: number) {
   return s
 }
 
-function RoadDividers({ road, plots }: { road: Road; plots: Plot[] }) {
+function RoadDividers({ road, plots, outdoor }: { road: Road; plots: Plot[]; outdoor: boolean }) {
   const segments = useMemo(() => {
     const [a, b] = centreLine(road.polygon)
     const len = dist(a, b)
@@ -137,10 +145,10 @@ function RoadDividers({ road, plots }: { road: Road; plots: Plot[] }) {
     return result
   }, [road.polygon, plots])
 
-  return <group>{segments.filter((s) => s.length > DIVIDER_GAP + DIVIDER_WIDTH + 0.5).map((s, i) => <DividerSegment key={i} {...s} />)}</group>
+  return <group>{segments.filter((s) => s.length > DIVIDER_GAP + DIVIDER_WIDTH + 0.5).map((s, i) => <DividerSegment key={i} {...s} outdoor={outdoor} />)}</group>
 }
 
-function DividerSegment({ x, z, angle, length }: { x: number; z: number; angle: number; length: number }) {
+function DividerSegment({ x, z, angle, length, outdoor }: { x: number; z: number; angle: number; length: number; outdoor: boolean }) {
   const visibleLength = Math.max(1, length - DIVIDER_GAP)
   const surround = useMemo(() => {
     const shape = roundedRect(visibleLength, DIVIDER_WIDTH, DIVIDER_WIDTH / 2)
@@ -160,7 +168,8 @@ function DividerSegment({ x, z, angle, length }: { x: number; z: number; angle: 
       <meshStandardMaterial color="#d0d0ca" roughness={0.86} />
     </mesh>
     <mesh geometry={inset} receiveShadow position={[0, 0.035, 0]}>
-      <meshStandardMaterial color="#202124" roughness={0.94} />
+      {/* Outdoors, the planter is turfed. */}
+      <meshStandardMaterial key={outdoor ? 'turf' : 'model'} color={outdoor ? '#4d6f30' : '#202124'} roughness={0.94} />
     </mesh>
   </group>
 }
@@ -168,11 +177,13 @@ function DividerSegment({ x, z, angle, length }: { x: number; z: number; angle: 
 function RoadMesh({
   road,
   state,
+  outdoor,
   onClick,
   onHover,
 }: {
   road: Road
   state: 'idle' | 'hovered' | 'selected'
+  outdoor: boolean
   onClick: (e: ThreeEvent<MouseEvent>) => void
   onHover: (on: boolean) => void
 }) {
@@ -183,6 +194,20 @@ function RoadMesh({
     return g
   }, [road.polygon])
   useEffect(() => () => geometry.dispose(), [geometry])
+  // Outdoors: asphalt, in world space, pushed back in depth under the paint and kerbs on it.
+  const asphalt = useMemo(
+    () => (outdoor ? groundMaterial({ map: outdoorTextures().asphalt, tile: 5, tintA: '#ffffff', tintB: '#e4e2de', polygonOffset: 2, roughness: 0.92 }) : null),
+    [outdoor],
+  )
+  useEffect(() => () => asphalt?.dispose(), [asphalt])
+  useEffect(() => {
+    if (!asphalt) return
+    /* oxlint-disable react/immutability -- a three.js material is meant to be mutated */
+    asphalt.color.set(state === 'selected' ? '#e9d9a8' : state === 'hovered' ? '#d4d4d4' : '#ffffff')
+    asphalt.emissive.set(state === 'selected' ? GOLD : '#000000')
+    asphalt.emissiveIntensity = state === 'selected' ? 0.08 : 0
+    /* oxlint-enable react/immutability */
+  }, [asphalt, state])
 
   return (
     <mesh
@@ -192,12 +217,13 @@ function RoadMesh({
       onPointerOver={(e) => e.pointerType === 'mouse' && onHover(true)}
       onPointerOut={() => onHover(false)}
     >
-      <meshStandardMaterial
+      {asphalt ? <primitive key="asphalt" object={asphalt} attach="material" /> : <meshStandardMaterial
+        key="model"
         color={state === 'selected' ? '#3a3528' : state === 'hovered' ? '#2a2c30' : '#1c1e21'}
         emissive={state === 'selected' ? GOLD : '#000000'}
         emissiveIntensity={state === 'selected' ? 0.12 : 0}
         roughness={0.95}
-      />
+      />}
     </mesh>
   )
 }
@@ -206,7 +232,7 @@ const DASH = 3
 const GAP = 4
 
 /** All centre-line dashes on the site as one instanced mesh. */
-function LaneMarkings({ roads }: { roads: Road[] }) {
+function LaneMarkings({ roads, outdoor }: { roads: Road[]; outdoor: boolean }) {
   const ref = useRef<InstancedMesh>(null)
   const invalidate = useThree((s) => s.invalidate)
 
@@ -244,8 +270,9 @@ function LaneMarkings({ roads }: { roads: Road[] }) {
   if (dashes.length === 0) return null
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, dashes.length]} raycast={() => null}>
-      <planeGeometry args={[DASH, 0.14]} />
-      <meshBasicMaterial color="#e9e2d0" transparent opacity={0.35} />
+      <planeGeometry args={[DASH, outdoor ? 0.12 : 0.14]} />
+      {/* Outdoors, real road paint: lit by the sun like the road it is on. */}
+      {outdoor ? <meshStandardMaterial key="paint" color="#ecebe4" roughness={0.7} /> : <meshBasicMaterial key="model" color="#e9e2d0" transparent opacity={0.35} />}
     </instancedMesh>
   )
 }

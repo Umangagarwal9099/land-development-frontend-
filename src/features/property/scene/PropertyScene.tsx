@@ -10,10 +10,12 @@ import { heroInset, NO_INSET, panelInset } from '../../../lib/layout'
 import { useStageStore } from '../../../store/stage'
 import { useViewerStore } from '../../../store/viewer'
 import { useWalkStore } from '../../../store/walk'
-import { Floor, Plinth, SceneLighting, Trees, useFog } from '../../../stage/environment'
+import { Floor, Plinth, SceneLighting, StudioEnvironment, Trees, useFog } from '../../../stage/environment'
+import { HORIZON_HAZE } from '../../../stage/outdoor/daylight'
 import { FURNISHED_DESIGNS } from './furnished'
 import { LEVEL_Y, type BasementSpec } from './furnished/basement'
 import { ModelRoot } from './ModelRoot'
+import { PropertyOutdoor } from './PropertyOutdoor'
 
 const PLINTH_HEIGHT = 0.8
 
@@ -63,7 +65,6 @@ export default function PropertyScene({ slug }: { slug: string }) {
   const height = property.model.kind === 'furnished' ? (FURNISHED_DESIGNS[property.model.design].height ?? 0) : 0
   const siteBox = useMemo(() => new Box3(new Vector3(site.minX, -1, site.minZ), new Vector3(site.maxX, Math.max(20, height + 2), site.maxZ)), [site, height])
   const radius = Math.hypot(site.maxX - site.minX, site.maxZ - site.minZ) / 2
-  useFog(radius * 3, radius * 9)
 
   // Below ground the plinth gives way to the section of earth the basement level is cut from.
   const basement = property.model.kind === 'furnished' ? FURNISHED_DESIGNS[property.model.design].basement : undefined
@@ -71,6 +72,13 @@ export default function PropertyScene({ slug }: { slug: string }) {
   const levelY = basement && activeLevel !== null && activeLevel < 0 ? LEVEL_Y[activeLevel] : null
   // Walking down into the basements, the light changes with them.
   const walkBelow = useWalkStore((st) => st.active && st.below)
+  // The building in the open on a clear day (as on the master plan), except below ground, which
+  // keeps the car park's own light.
+  const outdoor = useStageStore((st) => st.outdoor)
+  const underground = levelY !== null || walkBelow
+  const open = outdoor && !underground
+  // Outdoors, the land stays crisp far beyond the site before it softens into the sky's haze.
+  useFog(radius * (open ? 4 : 3), radius * (open ? 26 : 9), open ? HORIZON_HAZE : undefined)
   // The plinth and floor stay open over the basement, so the ramps and stair can be seen going down.
   const hole = useMemo(() => (basement ? { minX: basement.box.x0 - 0.3, maxX: basement.box.x1 + 0.3, minZ: basement.box.z0 - 0.3, maxZ: basement.box.z1 + 0.3 } : undefined), [basement])
 
@@ -100,14 +108,22 @@ export default function PropertyScene({ slug }: { slug: string }) {
     // oxlint-disable-next-line react/immutability -- the renderer is configured imperatively
     gl.shadowMap.needsUpdate = true
     invalidate()
-  }, [gl, daylight, invalidate])
+  }, [gl, daylight, open, invalidate])
 
   return (
     <group>
-      <SceneLighting radius={radius} center={[(site.minX + site.maxX) / 2, 0, (site.minZ + site.maxZ) / 2]} underground={levelY !== null || walkBelow} />
-      <Floor y={levelY === null ? -PLINTH_HEIGHT : levelY - PLINTH_HEIGHT - 0.02} size={radius * 30} hole={levelY === null ? hole : undefined} />
-      {levelY === null && <Plinth {...site} height={PLINTH_HEIGHT} color="#1d2320" hole={hole} />}
-      <Trees points={trees} scale={0.8} />
+      {open ? (
+        <PropertyOutdoor site={site} radius={radius} top={siteBox.max.y} hole={hole} hedge={trees} />
+      ) : (
+        <>
+          <SceneLighting radius={radius} center={[(site.minX + site.maxX) / 2, 0, (site.minZ + site.maxZ) / 2]} underground={underground} />
+          <Floor y={levelY === null ? -PLINTH_HEIGHT : levelY - PLINTH_HEIGHT - 0.02} size={radius * 30} hole={levelY === null ? hole : undefined} />
+          {levelY === null && <Plinth {...site} height={PLINTH_HEIGHT} color="#1d2320" hole={hole} />}
+          <Trees points={trees} scale={0.8} />
+          {/* The stage leaves reflections to the outdoor view while it is on; below ground, the studio's. */}
+          {outdoor && <StudioEnvironment />}
+        </>
+      )}
       <ModelRoot property={property} site={siteBox} interactive={mode === 'explore'} onReady={onReady} />
     </group>
   )

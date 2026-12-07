@@ -1,12 +1,13 @@
 import { Edges, useCursor } from '@react-three/drei'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Amenity, FurnishedDesign } from '../../../api/types'
 import { useStageStore } from '../../../store/stage'
 import { FURNISHED_DESIGNS, prewarmFurnished } from '../../property/scene/furnished'
 import { usePlotModel } from './usePlotModel'
 import { bounds, centroid } from '../../../lib/geometry'
 import { GOLD, IVORY } from '../../../lib/palette'
+import { groundMaterial, outdoorTextures } from '../../../stage/outdoor/textures'
 
 const TAP_TOLERANCE_PX = 8
 
@@ -14,11 +15,13 @@ interface Props {
   amenities: Amenity[]
   selectedId: string | null
   interactive: boolean
+  /** Real turf on the parks, for the outdoor view. */
+  outdoor?: boolean
   onSelect: (amenity: Amenity) => void
 }
 
 /** Clubhouse, pools, parks, courts, utilities and the gateway, each a small architectural model. */
-export function Amenities({ amenities, selectedId, interactive, onSelect }: Props) {
+export function Amenities({ amenities, selectedId, interactive, outdoor = false, onSelect }: Props) {
   const [hovered, setHovered] = useState<string | null>(null)
   useCursor(hovered !== null)
 
@@ -44,7 +47,7 @@ export function Amenities({ amenities, selectedId, interactive, onSelect }: Prop
             {a.design && FURNISHED_DESIGNS[a.design].buildOnPlot ? (
               <AmenityDesign design={a.design} corner={a.polygon[0]} at={[x, z]} />
             ) : (
-              <AmenityModel amenity={a} w={w} d={d} />
+              <AmenityModel amenity={a} w={w} d={d} outdoor={outdoor} />
             )}
             {(a.id === selectedId || a.id === hovered) && <Footprint w={w} d={d} strong={a.id === selectedId} />}
           </group>
@@ -74,7 +77,7 @@ function AmenityDesign({ design, corner, at }: { design: FurnishedDesign; corner
   )
 }
 
-function AmenityModel({ amenity, w, d }: { amenity: Amenity; w: number; d: number }) {
+function AmenityModel({ amenity, w, d, outdoor }: { amenity: Amenity; w: number; d: number; outdoor: boolean }) {
   // A building site whose model hasn't been designed yet: a flat, marked pad.
   if (amenity.height === 0 && amenity.kind !== 'park' && amenity.kind !== 'garden') return <SitePad w={w} d={d} />
   switch (amenity.kind) {
@@ -84,7 +87,7 @@ function AmenityModel({ amenity, w, d }: { amenity: Amenity; w: number; d: numbe
       return <Pool w={w} d={d} />
     case 'park':
     case 'garden':
-      return <Lawn w={w} d={d} withLoop={amenity.kind === 'park'} />
+      return <Lawn w={w} d={d} withLoop={amenity.kind === 'park'} outdoor={outdoor} />
     case 'sports':
       return <Courts w={w} d={d} />
     case 'entrance':
@@ -157,12 +160,14 @@ function Pool({ w, d }: { w: number; d: number }) {
   )
 }
 
-function Lawn({ w, d, withLoop }: { w: number; d: number; withLoop: boolean }) {
+function Lawn({ w, d, withLoop, outdoor }: { w: number; d: number; withLoop: boolean; outdoor: boolean }) {
+  const turf = useMemo(() => (outdoor ? groundMaterial({ map: outdoorTextures().lawn, tile: 6, tintA: '#ffffff', tintB: '#e6edd0' }) : null), [outdoor])
+  useEffect(() => () => turf?.dispose(), [turf])
   return (
     <group>
       <mesh position={[0, 0.06, 0]} receiveShadow>
         <boxGeometry args={[w, 0.12, d]} />
-        <meshStandardMaterial color="#2c4630" roughness={1} />
+        {turf ? <primitive key="turf" object={turf} attach="material" /> : <meshStandardMaterial key="model" color="#2c4630" roughness={1} />}
       </mesh>
       {withLoop && (
         // Jogging loop: a flat ellipse ring.

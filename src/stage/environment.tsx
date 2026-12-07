@@ -17,11 +17,12 @@ export function SceneBackground() {
   return <color attach="background" args={[color]} />
 }
 
-/** Atmospheric depth scaled to the scene; far geometry melts into the background. */
-export function useFog(near: number, far: number) {
+/** Atmospheric depth scaled to the scene; far geometry melts into the background (or `haze`). */
+export function useFog(near: number, far: number, haze?: string) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
-  const color = useBackground()
+  const background = useBackground()
+  const color = haze ?? background
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/immutability -- the three.js scene is meant to be mutated
     scene.fog = new Fog(color, near, far)

@@ -37,6 +37,12 @@ interface StageState {
   dimmed: boolean
   /** Daylight view instead of the default evening presentation. */
   daylight: boolean
+  /**
+   * The master plan as a real place on a clear day, in place of the scale model on its plinth:
+   * open land, sky and sun, planting and streetscape round the buildings. Always in daylight;
+   * turning the day to evening leaves it.
+   */
+  outdoor: boolean
   /** What the scene is preparing and how far along it is (0..1), while it isn't ready yet. */
   loading: { label: string; progress: number } | null
   /** A newly mounted scene's shaders are compiling; nothing is drawn until they are ready. */
@@ -52,6 +58,7 @@ interface StageState {
   setCurtain: (curtain: StageState['curtain'], awaitingScene?: boolean) => void
   setDimmed: (dimmed: boolean) => void
   setDaylight: (daylight: boolean) => void
+  setOutdoor: (outdoor: boolean) => void
   setLoading: (loading: StageState['loading']) => void
   setCompiling: (compiling: boolean) => void
 }
@@ -71,6 +78,7 @@ export const useStageStore = create<StageState>((set, get) => ({
   awaitingScene: false,
   dimmed: false,
   daylight: false,
+  outdoor: false,
   loading: null,
   compiling: false,
 
@@ -81,6 +89,8 @@ export const useStageStore = create<StageState>((set, get) => ({
       mode,
       awaitingScene: false,
       autoRotate: mode === 'attract',
+      // The landing showcase is always the scale model; the outdoor view is chosen on the plan.
+      ...(mode === 'attract' ? { outdoor: false } : null),
       ...(changed ? { sceneReady: false, loading: null } : null),
     })
   },
@@ -92,7 +102,8 @@ export const useStageStore = create<StageState>((set, get) => ({
   setDive: (dive) => set({ dive }),
   setCurtain: (curtain, awaitingScene) => set(awaitingScene === undefined ? { curtain } : { curtain, awaitingScene }),
   setDimmed: (dimmed) => set({ dimmed }),
-  setDaylight: (daylight) => set({ daylight }),
+  setDaylight: (daylight) => set(daylight ? { daylight } : { daylight, outdoor: false }),
+  setOutdoor: (outdoor) => set(outdoor ? { outdoor, daylight: true } : { outdoor }),
   setLoading: (loading) => set({ loading }),
   setCompiling: (compiling) => set({ compiling }),
 }))

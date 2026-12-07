@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, Clapperboard, DoorOpen, Footprints, Images, Info } from 'lucide-react'
+import { Camera, Clapperboard, DoorOpen, Footprints, Images, Info, Trees } from 'lucide-react'
 import { useCallback, useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { propertyQuery } from '../../api/queries'
@@ -62,6 +62,8 @@ function PropertyScreen({ property, plotNumber, onBack, backLabel }: { property:
   const stills = property.media.filter((m) => m.kind !== 'video')
   const roomInView = property.rooms.find((r) => r.id === roomViewId) ?? null
   const walking = useWalkStore((s) => s.active)
+  const outdoor = useStageStore((s) => s.outdoor)
+  const setOutdoor = useStageStore((s) => s.setOutdoor)
   const startWalking = useWalkStore((s) => s.start)
   const walkable = property.model.kind === 'furnished' && WALKABLE.has(property.model.design)
   const walk = useCallback(() => {
@@ -144,6 +146,8 @@ function PropertyScreen({ property, plotNumber, onBack, backLabel }: { property:
               )),
             },
             { id: 'walk', icon: Footprints, label: 'Walk', hidden: !walkable, onSelect: walk },
+            // The building in the open on a clear day: sky, sun, land and trees round it.
+            { id: 'outdoor', icon: Trees, label: 'Outdoor', active: outdoor, onSelect: () => setOutdoor(!outdoor) },
             { id: 'about', icon: Info, label: 'About', active: aboutOpen, onSelect: () => setAboutOpen(!aboutOpen) },
             { id: 'gallery', icon: Images, label: 'Gallery', hidden: stills.length === 0, onSelect: () => openMedia(stills) },
             { id: 'film', icon: Clapperboard, label: 'Film', hidden: !film, onSelect: () => film && openMedia([film]) },
