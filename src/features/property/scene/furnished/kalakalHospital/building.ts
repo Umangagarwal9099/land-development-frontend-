@@ -1,6 +1,6 @@
-import { Group, PointLight, type Material, type Object3D } from 'three'
+import { BufferAttribute, ExtrudeGeometry, Group, Mesh, PointLight, Shape, ShapeGeometry, type Material, type Object3D } from 'three'
 import type { Point2 } from '../../../../../api/types'
-import { rectPoly, type Openings } from '../basement'
+import type { Openings } from '../basement'
 import type { Kit } from '../kit'
 import type { Lighting } from '../shared'
 import { rng } from '../textures'
@@ -10,11 +10,9 @@ import { Tris } from '../kalakalMall/skin'
 import { rect, slab } from '../kalakalMall/solids'
 import { signLine, type LetterTone } from '../kalakalHotel/building'
 import { box, fbox, fplane, onFace, type Face } from '../kalakalA01/building'
-import { buildEmergency } from './emergency'
-import type { HospitalMaterials } from './materials'
-import { insideOpd, levelAt } from './opd/plan'
+import { shieldPath, type HospitalMaterials } from './materials'
 import {
-  BACK_Z, BODY, CANOPY, COURT, EMERGENCY, ER, footprint, GL, L1, LINK, MAIN, outline, PARAPET, ROOF, STOREYS, TOWER, UPPER, WING,
+  BACK_Z, BODY, CANOPY, COURT, ER, footprint, GL, L1, LINK, MAIN, outline, PARAPET, ROOF, STOREYS, TOWER, UPPER, WING,
 } from './plan'
 
 export interface HospitalCtx {
@@ -62,8 +60,8 @@ class Parts {
   curtain = new Tris(true)
   spandrel = new Tris()
   frame = new Tris()
-  ward = new Tris(true)
-  lounge = new Tris()
+  room = new Tris(true)
+  deep = new Tris()
   hall = new Tris()
   ceiling = new Tris()
   floor = new Tris()
@@ -72,6 +70,8 @@ class Parts {
   shutter = new Tris()
   louvre = new Tris()
   soffit = new Tris()
+  timber = new Tris()
+  navy = new Tris()
   roof = new Tris()
 
   build({ c }: HospitalCtx, parent: Object3D) {
@@ -84,8 +84,8 @@ class Parts {
       [this.curtain, c.curtainGlass, 'curtain_glass', false],
       [this.spandrel, c.spandrel, 'spandrel_glass', true],
       [this.frame, c.silver, 'mullions', true],
-      [this.ward, c.ward, 'ward_interiors', false],
-      [this.lounge, c.lounge, 'lounge_interiors', false],
+      [this.room, c.room, 'painted_rooms', false],
+      [this.deep, c.deep, 'painted_floors', false],
       [this.hall, c.hall, 'ground_interiors', false],
       [this.ceiling, c.ceiling, 'ground_ceilings', false],
       [this.floor, c.floor, 'ground_floors', false],
@@ -94,6 +94,8 @@ class Parts {
       [this.shutter, c.shutter, 'service_shutters', false],
       [this.louvre, c.louvre, 'louvres', true],
       [this.soffit, c.soffit, 'canopy_soffits', false],
+      [this.timber, c.timber, 'timber_cladding', false],
+      [this.navy, c.navy, 'navy_panels', true],
       [this.roof, c.roofDeck, 'canopy_roofs', true],
     ]
     for (const [t, mat, name, cast] of all) if (!t.empty) t.mesh(mat, parent, name, cast)
@@ -103,33 +105,16 @@ class Parts {
 /* ---------- façade systems ---------- */
 
 /**
- * In the property view the outpatient department is built in full behind the glass (opd/): where
- * it stands, the façades draw no painted room behind their windows. Set while the building is
- * built; null on the master plan, where every window shows its painted room.
+ * In the property view the bare interior stands behind the glass (shell.ts) and the façades draw
+ * no painted room behind their windows. Set while the building is built; false on the master
+ * plan, where every window shows an empty painted room.
  */
-let fittedBehind: ((x: number, z: number, y: number) => boolean) | null = null
-
-/** The runs of s0 … s1 along a face, at depth d, with no real interior behind them on the storey from y. */
-function painted(f: Face, s0: number, s1: number, y: number, d: number): R[] {
-  if (!fittedBehind) return [[s0, s1]]
-  const out: R[] = []
-  const step = 0.1
-  let start: number | null = null
-  for (let s = s0; s <= s1 + 1e-6; s += step) {
-    const [x, z] = onFace(f, Math.min(s, s1), d)
-    const open = !fittedBehind(x, z, y + 1.5)
-    if (open && start === null) start = s
-    if ((!open || s + step > s1 + 1e-6) && start !== null) {
-      const end = open ? s1 : s
-      if (end - start > 0.05) out.push([start, end])
-      start = null
-    }
-  }
-  return out
-}
+let bare = false
 
 /** Depth of the cladding: the windows' reveals. */
 const WALL_D = 0.3
+/** How far the punched windows' box surrounds stand proud of the cladding. */
+const SURROUND = 0.16
 /** How far the white bands stand proud, and how far they run past a corner to meet the next face's. */
 const BAND_OUT = 0.12
 /** A room behind the glass: most lit, some dim, each a little different. */
@@ -143,8 +128,9 @@ const coping = (p: Parts, f: Face, top: number, wrap: number) => fbox(p.coping, 
 
 /**
  * White cladding with windows punched through it in bays, storey by storey, as on the reference's
- * left-hand tower: each window deep in its reveal, framed in silver with a mullion and a fixed
- * upper light, on a slim white sill; a ward bay behind each one. The cladding runs up to `top`.
+ * left-hand tower: each window deep in its reveal, framed in charcoal bronze with a mullion and a
+ * fixed upper light, inside a slim charcoal box surround that stands proud of the cladding; a room
+ * bay behind each one. The cladding runs up to `top`.
  */
 function punched(p: Parts, f: Face, storeys: R[], top: number, seed: number, cols?: number) {
   const r = rng(seed)
@@ -170,10 +156,14 @@ function punched(p: Parts, f: Face, storeys: R[], top: number, seed: number, col
       fr([b - 0.06, b], [sill, head])
       fr([(a + b) / 2 - 0.03, (a + b) / 2 + 0.03], [sill, head])
       fr([a, b], [head - 0.72, head - 0.67])
-      fbox(p.band, f, [a - 0.05, b + 0.05], [sill - 0.06, sill], [-0.2, 0.05])
-      p.ward.tint = lit(r)
+      // The box surround: head, jambs and sill in one charcoal frame, 160 mm proud.
+      fbox(p.frame, f, [a - 0.09, b + 0.09], [head, head + 0.09], [-0.02, SURROUND])
+      fbox(p.frame, f, [a - 0.09, b + 0.09], [sill - 0.09, sill], [-0.2, SURROUND])
+      for (const [s0, s1] of [[a - 0.09, a], [b, b + 0.09]] as R[]) fbox(p.frame, f, [s0, s1], [sill, head], [-0.02, SURROUND])
+      if (bare) continue
+      p.room.tint = lit(r)
       const [b0, b1] = [i * bay, (i + 1) * bay]
-      for (const run of painted(f, b0, b1, y, -0.9)) fplane(p.ward, f, run, [y, next], -0.9, (s, yy) => [(s - b0) / bay, (yy - y) / (next - y)])
+      fplane(p.room, f, [b0, b1], [y, next], -0.9, (s, yy) => [(s - b0) / bay, (yy - y) / (next - y)])
     }
     fbox(p.wall, f, [prev, f.len], [sill, head], [-WALL_D, 0])
   }
@@ -185,10 +175,10 @@ function punched(p: Parts, f: Face, storeys: R[], top: number, seed: number, col
 
 /**
  * White bands at every floor with ribbon glazing between, as on the reference's right-hand wing:
- * the bands proud of the glass and carried round the corners, silver mullions at 1.5 m, ward
+ * the bands proud of the glass and carried round the corners, silver mullions at 1.5 m, room
  * bays behind. The last band rises to `top` as the parapet.
  */
-function ribbon(p: Parts, f: Face, storeys: R[], top: number, seed: number, wrap = BAND_OUT, rooms = true) {
+function ribbon(p: Parts, f: Face, storeys: R[], top: number, seed: number, wrap = BAND_OUT) {
   const r = rng(seed)
   const n = Math.max(1, Math.round(f.len / 1.5))
   const w = f.len / n
@@ -201,11 +191,10 @@ function ribbon(p: Parts, f: Face, storeys: R[], top: number, seed: number, wrap
     fplane(p.glass, f, [0, f.len], [sill, head], -0.12)
     for (let i = 0; i <= n; i++) fbox(p.frame, f, [i * w - 0.03, i * w + 0.03], [sill, head], [-0.16, -0.05])
     fbox(p.frame, f, [0, f.len], [sill, sill + 0.05], [-0.17, -0.04])
-    // Without `rooms` the real interior stands behind the glass (the emergency department).
-    for (let j = 0; j < (rooms ? bays : 0); j++) {
-      p.ward.tint = lit(r)
+    for (let j = 0; j < (bare ? 0 : bays); j++) {
+      p.room.tint = lit(r)
       const [b0, b1] = [j * bw, (j + 1) * bw]
-      for (const run of painted(f, b0, b1, y, -0.8)) fplane(p.ward, f, run, [y, next], -0.8, (s, yy) => [(s - b0) / bw, (yy - y) / (next - y)])
+      fplane(p.room, f, [b0, b1], [y, next], -0.8, (s, yy) => [(s - b0) / bw, (yy - y) / (next - y)])
     }
   }
   // The last band rises to `top` as the parapet; a run of ground floor alone stops under the next band.
@@ -217,7 +206,7 @@ function ribbon(p: Parts, f: Face, storeys: R[], top: number, seed: number, wrap
 
 /**
  * A curtain wall from y0 to y1: blue-grey vision glass pane by pane, opaque spandrel bands at
- * each floor line in `lines`, slim silver fins at 1.25 m and transoms, the floors' lounges behind.
+ * each floor line in `lines`, slim silver fins at 1.25 m and transoms, the floors behind.
  */
 function curtain(p: Parts, f: Face, y0: number, y1: number, lines: number[], seed: number) {
   const r = rng(seed)
@@ -238,10 +227,11 @@ function curtain(p: Parts, f: Face, y0: number, y1: number, lines: number[], see
   }
   for (let j = 0; j <= n; j++) fbox(p.frame, f, [j * w - 0.03, j * w + 0.03], [y0, y1], [-0.02, 0.16])
   for (const c of cuts) fbox(p.frame, f, [0, f.len], [c - 0.025, c + 0.025], [-0.02, 0.06])
+  if (bare) return
   const floors = [y0, ...lines, y1]
   for (let i = 0; i < floors.length - 1; i++) {
     const [a, b] = [floors[i], floors[i + 1]]
-    for (const run of painted(f, 0, f.len, a, -1.6)) fplane(p.lounge, f, run, [a, b], -1.6, (s, y) => [s / 8 + i * 0.29, (y - a) / (b - a)])
+    fplane(p.deep, f, [0, f.len], [a, b], -1.6, (s, y) => [s / 8 + i * 0.29, (y - a) / (b - a)])
   }
 }
 
@@ -250,32 +240,18 @@ function curtain(p: Parts, f: Face, y0: number, y1: number, lines: number[], see
  * floor, silver mullions with a transom, and automatic sliding doors at each of `doors` (centres
  * along the face) with their operator housings and mats.
  */
-function lobbyFront(p: Parts, f: Face, top: number, deep: number, doors: number[], offset: number, walk?: { ctx: HospitalCtx; parent: Object3D; fitted?: boolean; shell?: boolean }) {
-  // A fitted hall (the emergency department) is modelled in full behind the glass: no backdrop,
-  // ceiling or floor of its own. A hall whose walls and ceiling are the interior's (the main
-  // lobby, see opd/plan.ts) keeps only its floor and the backdrop behind the core.
-  if (!walk?.fitted) {
-    fplane(p.hall, f, [0, f.len], [GL, top], -deep, (s, y) => [(s + offset) / 20, (y - GL) / (top - GL)])
-    if (!walk?.shell) {
-      fbox(p.ceiling, f, [0, f.len], [top - 0.02, top], [-deep, -0.15])
-      for (const s of [0, f.len - 0.12]) fbox(p.inner, f, [s, s + 0.12], [GL, top], [-deep, -0.15])
-    }
-  }
+function lobbyFront(p: Parts, f: Face, top: number, deep: number, doors: number[], offset: number, walk?: { ctx: HospitalCtx; parent: Object3D }) {
+  // On the master plan an empty painted hall stands `deep` behind the glass; walkable, the bare
+  // interior is there instead (shell.ts), its ground slab the floor.
   if (!walk) {
+    fplane(p.hall, f, [0, f.len], [GL, top], -deep, (s, y) => [(s + offset) / 20, (y - GL) / (top - GL)])
+    fbox(p.ceiling, f, [0, f.len], [top - 0.02, top], [-deep, -0.15])
+    for (const s of [0, f.len - 0.12]) fbox(p.inner, f, [s, s + 0.12], [GL, top], [-deep, -0.15])
     fbox(p.floor, f, [0, f.len], [GL, GL + 0.012], [-deep, -0.15])
     fplane(p.glass, f, [0, f.len], [GL, top], -0.15)
   } else {
-    // Walkable: the floor left open over the lifts' shafts and the stair well down to the
-    // basements, and the glass open at each door, where the leaves slide aside for a walker.
+    // Walkable: the glass open at each door, where the leaves slide aside for a walker.
     const { ctx, parent } = walk
-    if (!walk.fitted) {
-      const [ax, az] = onFace(f, 0, -deep)
-      const [bx, bz] = onFace(f, f.len, -0.15)
-      const floor = rect(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz))
-      slab(parent, floor, GL, GL + 0.012, ctx.c.floor, ctx.openings!.wells.map(rectPoly), false, 'lobby_floor')
-      // Closed over until the basement (and so the lifts and stair) is built.
-      ctx.openings!.wells.forEach((w, i) => slab(parent, rectPoly(w), GL, GL + 0.012, ctx.c.floor, [], false, `void_lobby_well_${i}`))
-    }
     let at = 0
     for (const d of doors) {
       fplane(p.glass, f, [at, d - 1.22], [GL, top], -0.15)
@@ -339,8 +315,7 @@ function serviceFront(p: Parts, f: Face, shutters: number[], louvres: number[], 
     fbox(p.skirt, f, [c + 1.75, c + 2.0], [0, 1.0], [0, 0.25])
   }
   for (const c of louvres) for (let y = GL + 1.2; y < GL + 3.2; y += 0.12) fbox(p.louvre, f, [c - 1.1, c + 1.1], [y, y + 0.05], [0.01, 0.07])
-  // The staff door: a glazed pair under a small canopy. With the OPD fitted behind it, the door
-  // out of its south corridor (and the fire stair beside it): a pair of automatic leaves.
+  // The staff door: a glazed pair under a small canopy. Walkable, a pair of automatic leaves.
   fbox(p.wall, f, [door - 0.9, door + 0.9], [GL + 2.4, top], [-WALL_D, 0])
   if (walk) {
     for (const side of [-1, 1]) {
@@ -376,8 +351,8 @@ function buildFaces(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   // The tower's front: three bays of windows over the outpatient entrance.
   const tower = eastFace(TOWER.z1, TOWER.x0, TOWER.x1)
   punched(p, tower, STOREYS.slice(1), PARAPET, 13, 3)
-  // In the property view the outpatient hall is built in full behind the glass (opd/).
-  lobbyFront(p, tower, L1 - 0.95, 7, [tower.len / 2], 0, fittedBehind ? { ctx, parent, fitted: true } : undefined)
+  const walk = bare ? { ctx, parent } : undefined
+  lobbyFront(p, tower, L1 - 0.95, 7, [tower.len / 2], 0, walk)
   fbox(p.wall, tower, [0, tower.len], [L1 - 0.95, L1], [-WALL_D, 0])
   // The returns either side of the link: full height in front of it, above its roof behind.
   punched(p, northFace(TOWER.x1, LINK.z1, TOWER.z1), STOREYS, PARAPET, 17, 1)
@@ -389,21 +364,13 @@ function buildFaces(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   // halfway along at the ground; and the back.
   ribbon(p, eastFace(WING.z1, WING.x0, WING.x1), STOREYS, PARAPET, 37)
   ribbon(p, northFace(BODY.x1, BODY.z0, WING.z1), STOREYS.slice(1), PARAPET, 41)
-  // In the property view the emergency department is fitted out behind the ground floor's glass
-  // (emergency.ts), from the stores at the back to the entrance; on the master plan the glass
-  // shows a painted hall 6 m deep.
-  const fitted = !ctx.onPlan
-  if (fitted) {
-    ribbon(p, northFace(BODY.x1, BODY.z0, EMERGENCY.z0), STOREYS.slice(0, 1), L1 - 0.35, 42, 0)
-    ribbon(p, northFace(BODY.x1, EMERGENCY.z0, ER.z0), STOREYS.slice(0, 1), L1 - 0.35, 46, 0, false)
-  } else ribbon(p, northFace(BODY.x1, BODY.z0, ER.z0), STOREYS.slice(0, 1), L1 - 0.35, 42, 0)
+  ribbon(p, northFace(BODY.x1, BODY.z0, ER.z0), STOREYS.slice(0, 1), L1 - 0.35, 42, 0)
   ribbon(p, northFace(BODY.x1, ER.z1, WING.z1), STOREYS.slice(0, 1), L1 - 0.35, 44, 0)
-  lobbyFront(p, northFace(BODY.x1, ER.z0, ER.z1), L1 - 0.35, 6, [ER.z1 - ER.door], 9, fitted ? { ctx, parent, fitted } : undefined)
-  if (fitted) buildEmergency(ctx, parent)
+  lobbyFront(p, northFace(BODY.x1, ER.z0, ER.z1), L1 - 0.35, 6, [ER.z1 - ER.door], 9, walk)
   const back = westFace(BODY.z0, BODY.x0, BODY.x1)
   ribbon(p, back, STOREYS.slice(1), PARAPET, 43)
-  // The staff door at the back of the OPD's south corridor, beside the fire stair's foot.
-  serviceFront(p, back, [3.0, 7.0], [12, 16], 19.9, fittedBehind ? { ctx, parent } : undefined)
+  // The staff door at the back, near the south-west corner.
+  serviceFront(p, back, [3.0, 7.0], [12, 16], 19.9, walk)
   // Behind the link's roof, the body's face between the returns.
   ribbon(p, eastFace(BACK_Z, LINK.x0, LINK.x1), STOREYS.filter(([y]) => y >= LINK.roof - 1e-6), PARAPET, 47, 0)
   // The light court, from its podium garden up.
@@ -447,22 +414,30 @@ function buildMain(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   for (const x of [x0 + pier, x1 - pier]) box(p.spandrel, [x - 0.04, x + 0.04], [L1 + 0.4, band[0]], [glass - 0.01, glass + 0.02])
   fbox(p.skirt, eastFace(z1, x0, x0 + pier), [0, pier], [0, GL + 0.45], [0, 0.02])
   fbox(p.skirt, eastFace(z1, x1 - pier, x1), [0, pier], [0, GL + 0.45], [0, 0.02])
+  // The entrance portal: the piers clad in warm timber up to the first floor's edge, on their
+  // fronts and on the faces either side of the lobby, framing the doors.
+  const portal = L1 + 0.4
+  box(p.timber, [x0 + 0.05, x0 + pier - 0.05], [GL + 0.45, portal], [z1, z1 + 0.03])
+  box(p.timber, [x1 - pier + 0.05, x1 - 0.05], [GL + 0.45, portal], [z1, z1 + 0.03])
+  box(p.timber, [x0 + pier, x0 + pier + 0.03], [GL + 0.45, portal], [lobby + 0.05, z1 - 0.05])
+  box(p.timber, [x1 - pier - 0.03, x1 - pier], [GL + 0.45, portal], [lobby + 0.05, z1 - 0.05])
 
   const cw = eastFace(glass, x0 + pier, x1 - pier)
   curtain(p, cw, L1 + 0.4, band[0], UPPER.slice(1), 73)
   // The first floor's edge, white, over the lobby's glass, and the lobby itself.
   box(p.wall, [x0 + pier, x1 - pier], [L1 - 0.65, L1 + 0.4], [lobby, glass])
   const lb = eastFace(lobby, x0 + pier, x1 - pier)
-  lobbyFront(p, lb, L1 - 0.65, 8, [lb.len / 2], 4, ctx.openings ? { ctx, parent, shell: true } : undefined)
-  buildName(ctx, parent)
+  lobbyFront(p, lb, L1 - 0.65, 8, [lb.len / 2], 4, bare ? { ctx, parent } : undefined)
+  buildName(ctx, p, parent)
 }
 
 /* ---------- canopies and signs ---------- */
 
-export const NAME = 'TERRANOVA HOSPITAL'
-/** Navy letters, lit blue at night; the emergency's red. */
-export const NAVY: LetterTone = { face: '#1c3966', emissive: '#3b78ff', intensity: 0.6, side: '#9aa3ad' }
-const RED: LetterTone = { face: '#c8161d', emissive: '#ff2a22', intensity: 1.3, side: '#b4b8bc' }
+export const NAME = 'TERRANOVA INTERNATIONAL SCHOOL'
+/** The school's navy letters, softly lit warm white at night. */
+export const NAVY: LetterTone = { face: '#1f2b40', emissive: '#fff0d8', intensity: 0.35, side: '#8f8a80' }
+/** Brushed brass letters on the navy panels, lit warm at night. */
+export const BRASS: LetterTone = { face: '#c2a065', emissive: '#ffe2b0', intensity: 0.5, side: '#8f7346' }
 
 /** A line of letters fitted to `width` (no taller than `cap`), centred at (x, y, z), facing +z. */
 function fittedLine(ctx: HospitalCtx, parent: Object3D, text: string, cap: number, width: number, depth: number, tone: LetterTone, x: number, y: number, z: number) {
@@ -474,36 +449,109 @@ function fittedLine(ctx: HospitalCtx, parent: Object3D, text: string, cap: numbe
   return g
 }
 
-/** The blue cross and the name across the main block's top band, as in the reference. */
-function buildName(ctx: HospitalCtx, parent: Object3D) {
+/**
+ * The school's crest, `h` tall, centred at (x, y, z) facing +z (turned by ry): a brass shield
+ * 60 mm deep with the painted crest on its face. Returns its width.
+ */
+export function crest(ctx: HospitalCtx, parent: Object3D, h: number, x: number, y: number, z: number, ry = 0) {
+  const { c } = ctx
+  const w = h * 0.84
+  const shape = new Shape()
+  shieldPath(shape, 0, h / 2, w, -h)
+  const g = new Group()
+  g.position.set(x, y, z)
+  g.rotation.y = ry
+  parent.add(g)
+  const back = new Mesh(new ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1, curveSegments: 12 }), c.brass)
+  back.castShadow = true
+  g.add(back)
+  const face = new ShapeGeometry(shape, 12)
+  const pos = face.getAttribute('position')
+  const uv = new Float32Array(pos.count * 2)
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) + w / 2) / w
+    uv[i * 2 + 1] = (pos.getY(i) + h / 2) / h
+  }
+  face.setAttribute('uv', new BufferAttribute(uv, 2))
+  const front = new Mesh(face, c.crest)
+  front.position.z = 0.072
+  g.add(front)
+  return w
+}
+
+/**
+ * The name across the main block's top band: a navy panel inset in the white band, trimmed in
+ * brass, the crest at its left and the name in brushed brass: TERRANOVA over INTERNATIONAL SCHOOL.
+ */
+function buildName(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   const { k, c } = ctx
   const { x0, x1, z1, band } = MAIN
   const z = z1 + 0.25
-  const y = (band[0] + band[1]) / 2
-  const cross = 1.55
-  const gap = 0.45
-  const name = signLine(ctx, NAME, 1, 0.1, NAVY)
-  const cap = Math.min(0.9, (x1 - x0 - 0.8 - cross - gap) / (name.userData.width as number))
-  const textW = (name.userData.width as number) * cap
-  const left = (x0 + x1) / 2 - (cross + gap + textW) / 2
-  name.scale.setScalar(cap)
-  name.position.set(left + cross + gap + textW / 2, y - cap / 2, z + 0.1)
-  parent.add(name)
-  const cx = left + cross / 2
-  k.box(parent, cross * 0.34, cross, 0.16, c.crossBlue, cx, y, z + 0.08)
-  k.box(parent, cross, cross * 0.34, 0.16, c.crossBlue, cx, y, z + 0.08)
+  const [py0, py1] = [band[0] + 0.45, band[1] - 0.45]
+  const [px0, px1] = [x0 + 0.55, x1 - 0.55]
+  box(p.navy, [px0, px1], [py0, py1], [z, z + 0.06])
+  for (const y of [py0, py1 - 0.03]) k.box(parent, px1 - px0, 0.03, 0.03, c.brass, (px0 + px1) / 2, y + 0.015, z + 0.075, false)
+  const y = (py0 + py1) / 2
+  const ch = (py1 - py0) * 0.82
+  const top = signLine(ctx, 'TERRANOVA', 1, 0.08, BRASS)
+  const sub = signLine(ctx, 'INTERNATIONAL SCHOOL', 1, 0.06, BRASS)
+  const room = px1 - px0 - 0.6 - ch * 0.84 - 0.55
+  const capT = Math.min(0.95, room / (top.userData.width as number))
+  const capS = Math.min(capT * 0.42, (top.userData.width as number) * capT / (sub.userData.width as number))
+  const textW = Math.max(top.userData.width as number * capT, sub.userData.width as number * capS)
+  const left = (px0 + px1) / 2 - (ch * 0.84 + 0.55 + textW) / 2
+  crest(ctx, parent, ch, left + (ch * 0.84) / 2, y, z + 0.06)
+  const tx = left + ch * 0.84 + 0.55 + textW / 2
+  const gap = 0.16
+  const block = capT + gap + capS
+  top.scale.setScalar(capT)
+  top.position.set(tx, y + block / 2 - capT, z + 0.07)
+  sub.scale.setScalar(capS)
+  sub.position.set(tx, y - block / 2, z + 0.07)
+  parent.add(top, sub)
+  k.box(parent, textW, 0.025, 0.02, c.brass, tx, y + block / 2 - capT - gap / 2, z + 0.075, false)
+}
+
+/**
+ * The school's name board over the main entrance: a navy board standing on the porte-cochère's
+ * front edge on the doors' axis, edged in brass, the crest and the name across it.
+ */
+function buildNameBoard(ctx: HospitalCtx, p: Parts, parent: Object3D) {
+  const { k, c, lighting } = ctx
+  const xm = (MAIN.x0 + MAIN.x1) / 2
+  const { y1, z1 } = CANOPY
+  const [w, h] = [7.2, 0.95]
+  const [by0, by1] = [y1 + 0.02, y1 + 0.02 + h]
+  const bz: R = [z1 - 0.32, z1 - 0.1]
+  box(p.navy, [xm - w / 2, xm + w / 2], [by0, by1], bz)
+  for (const yy of [by0, by1 - 0.035]) k.box(parent, w + 0.02, 0.035, 0.24, c.brass, xm, yy + 0.0175, (bz[0] + bz[1]) / 2, false)
+  const ch = h * 0.78
+  const cw = ch * 0.84
+  const line = signLine(ctx, NAME, 1, 0.05, BRASS)
+  const cap = Math.min(0.34, (w - cw - 0.9) / (line.userData.width as number))
+  const textW = (line.userData.width as number) * cap
+  const left = xm - (cw + 0.3 + textW) / 2
+  crest(ctx, parent, ch, left + cw / 2, (by0 + by1) / 2, bz[1])
+  line.scale.setScalar(cap)
+  line.position.set(left + cw + 0.3 + textW / 2, (by0 + by1) / 2 - cap / 2, bz[1] + 0.005)
+  parent.add(line)
+  // Lit from the canopy's edge at night.
+  const l = lighting.light(new PointLight('#ffe6c4', 3, 6, 2), 0)
+  l.position.set(xm, by1 + 0.6, z1 + 1.4)
+  parent.add(l)
 }
 
 /**
  * The porte-cochère: a thin white slab over the drop-off from the lobby out over the lane, on slim
- * round columns at its outer edge, with a linear soffit and downlights; and the emergency
- * entrance's lower canopy beside it over the ambulance bay, with its red name and stripe.
+ * round columns at its outer edge, its soffit in warm timber with downlights, the school's name
+ * board on its front edge; the student drop-off's lower canopy beside it over the bay on the exit
+ * road, with its navy name and stripe; and the junior school's entrance canopy on the tower.
  */
 function buildCanopies(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   const { c, k, shade, lighting } = ctx
   const { x0, x1, z0, z1, y0, y1, columns, colZ } = CANOPY
   canopySlab(p, x0, x1, z0, z1, y0, y1)
-  box(p.soffit, [x0 + 0.25, x1 - 0.25], [y0 - 0.012, y0], [z0 + 0.1, z1 - 0.25])
+  box(p.timber, [x0 + 0.25, x1 - 0.25], [y0 - 0.012, y0], [z0 + 0.1, z1 - 0.25])
   for (let x = x0 + 1.6; x < x1 - 1; x += 2.8)
     for (let z = z0 + 1.8; z < z1 - 0.8; z += 2.6) {
       k.cyl(parent, 0.09, 0.09, 0.02, c.downlight, x, y0 - 0.02, z, 16).castShadow = false
@@ -519,16 +567,17 @@ function buildCanopies(ctx: HospitalCtx, p: Parts, parent: Object3D) {
     l.position.set(x, y0 - 0.6, 20)
     parent.add(l)
   }
+  buildNameBoard(ctx, p, parent)
 
-  // The emergency entrance's canopy, spanning the exit road from the wing to the verge and open at
-  // both ends for ambulances driving through; EMERGENCY on both fascias and on the wing over it.
+  // The student drop-off's canopy, spanning the exit road from the wing to the verge and open at
+  // both ends for cars and buses driving through; its name on both fascias and on the wing over it.
   const er = ER
   canopySlab(p, er.x0, er.x1, er.z0, er.z1, er.y0, er.y1, true)
   box(p.soffit, [er.x0 + 0.15, er.x1 - 0.15], [er.y0 - 0.012, er.y0], [er.z0 + 0.15, er.z1 - 0.15])
   const xm = (er.x0 + er.x1) / 2
   for (const [z, s] of [[er.z1, 1], [er.z0, -1]] as const) {
-    k.box(parent, er.x1 - er.x0, 0.1, 0.03, c.redPanel, xm, er.y0 + 0.05, z + s * 0.015)
-    const g = fittedLine(ctx, parent, 'EMERGENCY', 0.34, er.x1 - er.x0 - 0.8, 0.06, RED, xm, (er.y0 + er.y1) / 2 + 0.05, z + s * 0.03)
+    k.box(parent, er.x1 - er.x0, 0.1, 0.03, c.navy, xm, er.y0 + 0.05, z + s * 0.015)
+    const g = fittedLine(ctx, parent, 'STUDENT DROP-OFF', 0.3, er.x1 - er.x0 - 0.8, 0.05, NAVY, xm, (er.y0 + er.y1) / 2 + 0.05, z + s * 0.03)
     if (s < 0) g.rotation.y = Math.PI
   }
   for (const z of [er.z0 + 0.4, er.z1 - 0.4]) {
@@ -536,26 +585,26 @@ function buildCanopies(ctx: HospitalCtx, p: Parts, parent: Object3D) {
     shade.pool(er.x1 - 0.2, 0.035, z, 0.4, 0.4, 0.5)
   }
   for (let z = er.z0 + 1.5; z < er.z1 - 1; z += 2.5) k.cyl(parent, 0.09, 0.09, 0.02, c.downlight, xm, er.y0 - 0.02, z, 16).castShadow = false
-  const side = fittedLine(ctx, parent, 'EMERGENCY', 0.55, er.z1 - er.z0 - 1, 0.08, RED, BODY.x1 + BAND_OUT + 0.01, L1 + 0.3, er.door)
+  const side = fittedLine(ctx, parent, 'STUDENT DROP-OFF', 0.42, er.z1 - er.z0 - 1, 0.07, NAVY, BODY.x1 + BAND_OUT + 0.01, L1 + 0.3, er.door)
   side.rotation.y = Math.PI / 2
-  // The red cross lightbox on the wing's end, seen from the road.
-  const wx = (WING.x0 + WING.x1) / 2
-  k.box(parent, 1.15, 1.15, 0.14, c.redPanel, wx, UPPER[1] + 0.3, WING.z1 + 0.19)
-  k.box(parent, 1.0, 1.0, 0.02, c.redCross, wx, UPPER[1] + 0.3, WING.z1 + 0.27, false)
+  // The crest on the wing's end, seen from the road.
+  crest(ctx, parent, 1.5, (WING.x0 + WING.x1) / 2, UPPER[1] + 0.3, WING.z1 + BAND_OUT + 0.01)
   const l = lighting.light(new PointLight('#ffe9d0', 5, 9, 2), 0)
   l.position.set(xm, er.y0 - 0.5, er.door)
   parent.add(l)
 
-  // The outpatient entrance: a flat white canopy on tension rods, the name on the fascia above it.
+  // The junior school's entrance: a flat white canopy on tension rods, its soffit in timber, the
+  // name on the fascia above it.
   const tx = (TOWER.x0 + TOWER.x1) / 2
   const ty = L1 - 1.35
   box(p.band, [tx - 2.6, tx + 2.6], [ty, ty + 0.2], [TOWER.z1, TOWER.z1 + 2.4])
+  box(p.timber, [tx - 2.5, tx + 2.5], [ty - 0.01, ty], [TOWER.z1 + 0.02, TOWER.z1 + 2.3])
   // Each rod from the canopy's front edge back up to the wall, 2.2 m out and 1.4 m up.
   for (const dx of [-2.2, 2.2]) {
     const rod = k.cyl(parent, 0.02, 0.02, Math.hypot(2.2, 1.4), c.silver, tx + dx, ty + 0.9, TOWER.z1 + 1.1, 8)
     rod.rotation.x = -Math.atan2(2.2, 1.4)
   }
-  fittedLine(ctx, parent, 'OUTPATIENT', 0.38, TOWER.x1 - TOWER.x0 - 1.4, 0.06, NAVY, tx, L1 - 0.48, TOWER.z1 + 0.02)
+  fittedLine(ctx, parent, 'JUNIOR SCHOOL', 0.36, TOWER.x1 - TOWER.x0 - 1.4, 0.06, NAVY, tx, L1 - 0.48, TOWER.z1 + 0.02)
   const lo = lighting.light(new PointLight('#ffe6c4', 4, 9, 2), 0)
   lo.position.set(tx, ty - 0.5, TOWER.z1 + 1.5)
   parent.add(lo)
@@ -583,9 +632,8 @@ function buildRoof(ctx: HospitalCtx, p: Parts, parent: Object3D) {
   const { c, k, shade } = ctx
   const hole = rect(COURT.x0, COURT.x1, COURT.z0, COURT.z1)
   slab(parent, outline(), ROOF - 0.3, ROOF, [c.roofDeck, c.wall], [hole], true, 'roof')
-  // Stair and lift overruns, rendered like the walls.
-  // Stair and lift overruns: the OPD's core and its fire stair, the north wing's plant room, the
-  // main lobby's core, the main block's lift bank and its stair.
+  // Stair and lift overruns, rendered like the walls: over the south tower and its fire stair, the
+  // north wing's plant room, the main lobby's core, the main block's lift shaft and the back stair.
   for (const [ox0, ox1, oz0, oz1, h] of [
     [-11.6, -1.9, -2.5, 4.0, 3.8],
     [-11.6, -7.1, -25.8, -19.5, 3.4],
@@ -656,14 +704,14 @@ function solid(parent: Object3D, xs: R, ys: R, zs: R, mat: Material) {
 }
 
 export function buildBuilding(ctx: HospitalCtx, parent: Object3D) {
-  fittedBehind = ctx.onPlan ? null : (x, z, y) => insideOpd(levelAt(y), x, z)
+  bare = !ctx.onPlan
   const p = new Parts()
   buildFaces(ctx, p, parent)
   buildCanopies(ctx, p, parent)
   buildRoof(ctx, p, parent)
   buildCourt(ctx, parent)
   p.build(ctx, parent)
-  fittedBehind = null
+  bare = false
   // The lobby's light, and the outpatient hall's.
   for (const [x, z] of [[(MAIN.x0 + MAIN.x1) / 2, MAIN.lobby - 3], [(TOWER.x0 + TOWER.x1) / 2, TOWER.z1 - 3]]) {
     const l = ctx.lighting.light(new PointLight('#ffe2bc', 6, 12, 2), 0.15)

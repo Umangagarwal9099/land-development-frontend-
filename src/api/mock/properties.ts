@@ -1134,309 +1134,23 @@ function kalakalClubhouse(): Property {
 }
 
 /**
- * Terranova Hospital on commercial Plot A-03, Kallakal: the client's reference design, a B2 + G + 3
- * hospital in white cladding and blue-grey glass, modelled in 3D
- * (features/property/scene/furnished/kalakalHospital) as an exterior with its grounds. Areas map
- * to the model's amenity_* hotspots.
+ * Terranova International School on commercial Plot A-03, Kallakal: the B2 + G + 3 building first
+ * modelled as a hospital, given a school's identity outside and stripped to a bare shell inside,
+ * modelled in 3D (features/property/scene/furnished/kalakalHospital) with its grounds. Areas map to
+ * the model's amenity_* hotspots (their ids kept from the hospital).
  */
 function kalakalHospital(): Property {
   const hospitalLevels = basementFloors()
-  // The outpatient department's floors over the ground: each cut away to look into it from the
-  // level rail (2.75 m above its floor, under the ceilings), framed on the building's plan.
+  // The floors over the ground: each cut away to look into it from the level rail (2.75 m above
+  // its floor), framed on the building's plan. Inside, the building is a bare shell for now (see
+  // features/property/scene/furnished/kalakalHospital/shell.ts): no rooms.
   const body: [number, number, number, number] = [-11.8, -26, 13.9, 15]
-  hospitalLevels.G.name = 'Ground Floor · Main Reception, Patient Services & OPD'
   hospitalLevels.G.cutY = 0.15 + 2.75
   hospitalLevels.G.focus = body
-  const opdFloors: Floor[] = [
-    { id: id('floor'), name: 'First Floor · Inpatient Rooms & OPD Consultations', level: 1, groupName: 'floor_1', cutY: 4.95 + 2.75, focus: body },
-    { id: id('floor'), name: 'Second Floor · International Wing, ICU & X-ray', level: 2, groupName: 'floor_2', cutY: 9.15 + 2.75, focus: body },
-    { id: id('floor'), name: 'Third Floor · Operation Theatres & CT', level: 3, groupName: 'floor_3', cutY: 13.35 + 2.75, focus: body },
-  ]
-
-  // The hospital's interior, room by room (see features/property/scene/furnished/kalakalHospital/opd/plan.ts):
-  // the OPD's hotspots are `room_opd_<floor>_<id>`, the main block's `room_main_<floor>_<id>`, each
-  // room's size taken from its plan rectangle in metres.
-  const [F1, F2, F3] = opdFloors
-  type Rect = [number, number, number, number]
-  const opd = (floor: Floor, mesh: string, name: string, [x0, x1, z0, z1]: Rect, description: string, specs: string[], amenities: string[]): Room => {
-    const a = x1 - x0
-    const b = z1 - z0
-    const r1 = (v: number) => Math.round(v * 10) / 10
-    return {
-      id: id('room'), name, kind: 'room', meshName: mesh, floorId: floor.id,
-      dimensions: { length: r1(Math.max(a, b)), width: r1(Math.min(a, b)), unit: 'm' }, areaSqft: Math.round(a * b * 10.764), description, specs, amenities, media: [],
-    }
-  }
-  // Plan lines (metres, +x north, +z east) the rooms stand on.
-  const XS = -11.5, XA = -7.26, XB = -4.74, XL = -2.0, XM = 3.7, XN0 = 7.86, XN1 = 10.06, XN = 13.6, XG = 5.48
-  const ZB = -25.7, Z2A = -20.56, Z2B = -18.24, Z1A = -5.76, Z1B = -3.44, ZF = 4.0, ZT = 11.7
-  const BAY = [-25.7, -22.83, -19.67, -16.5, -13.33, -10.17, -7.0, -3.83]
-  const HALL: Rect = [XS, -2.7, ZF, ZT]
-  /** The toilets every floor has, one over another: ladies, gents, and the accessible WC behind the lifts. */
-  const toilets = (floor: Floor, p: string, label: string): Room[] => [
-    opd(floor, `room_opd_${p}_ladies`, `${label} Toilets · Ladies`, [XS, XA, BAY[3], BAY[4]],
-      'Public toilets for women off the south corridor: three WC cubicles in full-height compact-laminate partitions, a vanity of wall-hung basins with sensor taps and a mirror, a sanitary-bin and a baby-changing shelf. Floor and walls are tiled for wet cleaning, with a frosted window to the south façade.',
-      ['Anti-skid ceramic floor tiles, glazed wall tiles to 2.1 m', 'Moisture-resistant ceiling with downlights', 'Mechanical exhaust, 10 air changes an hour', 'Floor trap and wash-down point'],
-      ['Three WC cubicles', 'Basins with sensor taps', 'Soap and hand-dryer', 'Sanitary disposal']),
-    opd(floor, `room_opd_${p}_gents`, `${label} Toilets · Gents`, [XS, XA, BAY[2], BAY[3]],
-      'Public toilets for men beside the ladies\', on the same riser: two WC cubicles, a row of urinals with modesty screens, wall-hung basins with sensor taps and a mirror. Tiled floor and walls, frosted window.',
-      ['Anti-skid ceramic floor tiles, glazed wall tiles to 2.1 m', 'Moisture-resistant ceiling with downlights', 'Mechanical exhaust, 10 air changes an hour'],
-      ['Two WC cubicles', 'Urinals with screens', 'Basins with sensor taps', 'Hand-dryer']),
-    opd(floor, `room_opd_${p}_wc`, `${label} Accessible WC`, [XB, XL, Z1B, -0.06],
-      'A unisex accessible toilet behind the lifts, its door opening outwards onto the front corridor: a WC with grab rails, a fold-down rail and an emergency pull cord, a basin at wheelchair height and a 1.5 m turning circle.',
-      ['1.5 m wheelchair turning space', 'Outward-opening 1.0 m door', 'Anti-skid tiles; tiled walls to 2.1 m'],
-      ['Grab and fold-down rails', 'Emergency pull cord', 'Low basin and mirror']),
-  ]
-
-  // The main block's rooms: `room_main_<floor>_<id>`, measured over the whole room (an inpatient
-  // room or suite with its entry and washroom).
-  const main = (floor: Floor, id: string, name: string, rect: Rect, description: string, specs: string[], amenities: string[]): Room =>
-    opd(floor, `room_main_${floor === hospitalLevels.G ? 'g' : floor.level}_${id}`, name, rect, description, specs, amenities)
-  const ensuite = ['Attached accessible washroom: WC with grab rail, basin, glass-screened shower with fold-down seat, nurse-call pull cord']
-  const wardSpecs = (ac: boolean) => [
-    'Sheet vinyl floor, washable walls, 600 mm tile ceiling with LED panels',
-    'Bed-head unit at 1.45 m: oxygen and vacuum outlets, raw and UPS sockets, reading light, nurse call',
-    ac ? 'Split air-conditioner, 1.5 TR, with its own remote' : 'Ceiling fans on step regulators; opening windows for natural ventilation',
-    'Nurse-call lamp over the door, repeated at the nurses\' station',
-    ...ensuite,
-  ]
-
-  const ground: Room[] = [
-    opd(hospitalLevels.G, 'room_opd_g_hall', 'Outpatient Hall & OPD Reception', HALL,
-      'The outpatient entrance hall in the foot of the south tower, entered through automatic sliding doors under the OUTPATIENT canopy. The security and information desk stands inside the doors; the OPD reception and enquiry counter runs along the south wall with its registration workstations; the appointment and lift-assistance counter stands at the mouth of the corridor to the OPD lifts. Patients wait on beam seating facing the token display; the glazed link leads through to the main block.',
-      ['Large-format vitrified tiles, plasterboard ceiling with downlights', 'Glazed front with automatic doors, 2.4 m clear', '8.8 × 7.7 m, open to the glazed link', 'CCTV and public address'],
-      ['OPD reception and enquiry counter', 'Appointment & lift assistance counter', 'Security & information desk', 'Token display and seating', 'Self-registration kiosk']),
-    opd(hospitalLevels.G, 'room_opd_g_security', 'Security & CCTV Control', [XS, XA, BAY[6], BAY[7]],
-      'The hospital\'s security control room: CCTV monitors for every camera in both blocks and the car park, the fire alarm repeater panel and the public address console, with a desk for the duty officer and a key cabinet.',
-      ['CCTV video wall', 'Fire alarm repeater panel', 'PA system console'],
-      ['Monitoring desk', 'Key cabinet', 'Lockers']),
-    opd(hospitalLevels.G, 'room_opd_g_insurance', 'OPD Insurance & TPA Desk', [XS, XA, BAY[5], BAY[6]],
-      'Insurance and TPA (third-party administrator) verification for outpatients and government health-scheme cards: two desks with workstations and scanners, document trays and visitor chairs.',
-      ['Sheet vinyl floor, tile ceiling', 'South window'],
-      ['Two desks with workstations', 'Document scanner', 'Visitor seating']),
-    opd(hospitalLevels.G, 'room_opd_g_vaccination', 'Vaccination Room', [XS, XA, BAY[4], BAY[5]],
-      'Immunisation for children and adults: an ice-lined refrigerator keeping vaccines at 2–8 °C, a preparation counter with a sink, an examination couch, the vaccinator\'s desk and an observation chair for the half hour after a dose.',
-      ['Ice-lined refrigerator with temperature log', 'Clinical hand-wash basin', 'Sheet vinyl floor'],
-      ['Vaccine refrigerator', 'Preparation counter', 'Examination couch', 'Sharps and BMW bins']),
-    ...toilets(hospitalLevels.G, 'g', 'Ground Floor'),
-    main(hospitalLevels.G, 'mainLobby', 'Main Lobby & Reception · G10', [2.0, 10.2, 8.95, 12.85],
-      'The main entrance lobby behind the curtain wall, under the porte-cochère: automatic sliding doors from the drop-off, the main reception and enquiry counter facing them against the core with the hospital\'s backlit name over it, the patient relations and security desk inside the doors, the digital token display and information boards. The bed lift and stair down to the basement car park open behind the reception; the wheelchair bay and the help desk are to the left, admissions through the glass door to the right.',
-      ['4.1 m high plasterboard ceiling with downlights', 'Large-format vitrified tiles', 'Automatic sliding doors, 2.6 m clear', 'CCTV and public address'],
-      ['Main reception with multiple workstations', 'Enquiry and patient relations desk', 'Digital token display', 'Branding wall and information boards', 'Wheelchairs at the door']),
-    main(hospitalLevels.G, 'helpDesk', 'Patient Help Desk & Waiting · G11', [XL, XG, 2.1, ZF],
-      'Behind the main lifts, between the main lobby\'s wheelchair bay and the glazed link to the OPD: a patient help desk for directions, visitor passes and complaints, a row of waiting seats, a drinking water station and a mobile charging point.',
-      ['Vitrified tiles, plasterboard ceiling', 'Open to the glazed link and the lift passage'],
-      ['Help desk', 'Waiting seating', 'Drinking water', 'Charging point', 'Wheelchair parking']),
-    main(hospitalLevels.G, 'admission', 'Admission Desk · G12', [10.2, XN, 4.97, 10.7],
-      'Inpatient admissions in the north wing, through a glass door off the main lobby: admission counters where the patient\'s file and UHID are created, the room category chosen and the deposit taken, with chairs for patients and relatives, filing cabinets for admission forms and consent documents, and a clear turning space for a wheelchair or stretcher.',
-      ['Sheet vinyl floor, tile ceiling', 'Glass door from the main lobby', 'Windows to the north'],
-      ['Admission counters and workstations', 'Registration computers and printers', 'Filing cabinets and form storage', 'Seating for relatives']),
-    main(hospitalLevels.G, 'services', 'Patient Services Hall · G13', [-2.2, 2.9, -14.4, Z1A],
-      'The main block\'s patient waiting hall, south of the front corridor, with every counter a patient or relative needs round it: insurance and cashless approvals and billing down its west side, the cash counter behind its security glass on the east, and the pharmacy\'s dispensing window across its far end. Varied seating faces the counters under the token displays; queues are kept by stanchions with retractable belts.',
-      ['Vitrified tiles, plasterboard ceiling with downlights', '5.1 × 8.6 m, open to the front corridor', 'Token displays over each counter'],
-      ['Linked seating and sofas', 'Token and information displays', 'Drinking water', 'Charging points', 'Wheelchair parking', 'Queue stanchions']),
-    main(hospitalLevels.G, 'ipdInsurance', 'Insurance & Cashless Desk · G14', [XB, -2.2, -10.0, Z1A],
-      'Health insurance and cashless treatment for admitted patients: staff at the counter window verify policies, raise pre-authorisations with insurers and TPAs and track approvals, with document scanners, workstations and filing cabinets behind them.',
-      ['Transaction window onto the services hall', 'Sheet vinyl floor, tile ceiling', 'Connecting door to billing'],
-      ['Insurance counters and workstations', 'Document scanners', 'Filing cabinets', 'Cashless assistance signage']),
-    main(hospitalLevels.G, 'ipdBilling', 'Billing Desk · G15', [XB, -2.2, -14.4, -10.0],
-      'Inpatient billing: interim and final bills are prepared and settled at two counters onto the services hall, with billing workstations, invoice printers and card and UPI payment terminals.',
-      ['Transaction window onto the services hall', 'Sheet vinyl floor, tile ceiling'],
-      ['Two billing counters', 'Billing workstations', 'Invoice printers', 'Card and UPI terminals']),
-    main(hospitalLevels.G, 'cash', 'Cash Counter · G16', [2.9, XG, -10.0, Z1A],
-      'The secure cash counter: deposits and payments are taken behind laminated security glass with a speech grille and a deal tray, at a workstation with its cash drawer, payment terminal, receipt printer and note-counting machine, a safe under the counter.',
-      ['Full-height security glass with speech grille and deal tray', 'Lockable staff door', 'CCTV covered'],
-      ['Cash workstation', 'Cash drawer and safe', 'Note counter', 'Payment terminal and receipt printer']),
-    main(hospitalLevels.G, 'pharmacy', 'Pharmacy · G18', [-2.2, XG, Z2B, -14.4],
-      'The hospital pharmacy, its dispensing window onto the services hall. Behind the counter, pharmacists dispense from floor-to-ceiling medicine racks and drawer cabinets arranged by category, billing at workstations with barcode scanners and label printers; cold-chain medicines are kept in pharmaceutical refrigerators and controlled drugs in a double-locked cabinet.',
-      ['The hospital\'s only pharmacy, open 24 hours', 'Dispensing window with glass screen', 'Sheet vinyl floor, 22–25 °C controlled', 'Pharmacy refrigerators at 2–8 °C', 'Double-locked narcotics cabinet'],
-      ['Medicine racks and drawer cabinets', 'Reserve stock racking', 'Dispensing counter', 'Billing workstations and barcode scanners', 'Pharmacy refrigerators']),
-    main(hospitalLevels.G, 'consultG', 'Admission Consultation Room · G17', [2.9, XG, -14.4, -10.0],
-      'The admitting doctor\'s room off the services hall, beside the cash counter: a desk with the HIS workstation facing chairs for the patient and an attendant, an examination couch behind its curtain under a mobile LED examination light, the wall BP set with otoscope and ophthalmoscope, an X-ray viewer, scales and a clinical hand-wash basin. Patients are assessed, consented and admitted here before going up to the ward.',
-      ['Sheet vinyl floor, tile ceiling with LED panels', 'Door from the services hall', 'Clinical hand-wash basin'],
-      ['Doctor\'s desk and workstation', 'Examination couch with curtain', 'Examination light', 'Wall diagnostic set', 'X-ray viewer', 'Weighing scale']),
-    main(hospitalLevels.G, 'records', 'Medical Records · G19', [XB, -2.2, Z2B, -14.4],
-      'The medical records department: mobile compactor shelving of patient files by UHID, and a scanning and indexing workstation where paper records are digitised into the hospital information system.',
-      ['Restricted access', 'Fire detection'],
-      ['Mobile compactor shelving', 'Scanning workstation']),
-    main(hospitalLevels.G, 'adminOffice', 'Hospital Administration · G20', [1.8, XG, ZB, Z2A],
-      'The hospital administrator\'s office at the back of the main block: the administrator\'s desk, staff desks, a meeting table and cabinets, windows onto the rear.',
-      ['Sheet vinyl floor, tile ceiling', 'Windows to the rear'],
-      ['Administrator\'s desk', 'Meeting table', 'Cabinets']),
-  ]
-
-  const consult = (floor: Floor, id: string, name: string, rect: Rect, description: string, amenities: string[]) =>
-    opd(floor, `room_opd_1_${id}`, name, rect, description,
-      ['Sheet vinyl floor, washable walls, tile ceiling', 'Clinical hand-wash basin', 'Ceiling curtain track round the couch', 'Room number and specialty plate at the door'],
-      amenities)
-  const first: Room[] = [
-    opd(F1, 'room_opd_1_hall', 'OPD Consultation Reception & Waiting', HALL,
-      'The OPD\'s first floor reception at its lift lobby: the consultation desk where patients are checked in for their doctor and given a token, the token display, and seating with windows on three sides.',
-      ['Vitrified tiles, plasterboard ceiling', 'OPD lifts and stair across the corridor'],
-      ['Reception and appointment workstations', 'Token display', 'Waiting seating']),
-    consult(F1, 'medicine', 'General Medicine · 101', [XS, XA, BAY[6], BAY[7]],
-      'The general physician\'s consultation room: the doctor\'s desk with computer and phone facing the patient\'s chairs, an examination couch behind a curtain, the wall diagnostic set with BP gauge, otoscope and ophthalmoscope, and on the desk a stethoscope, digital thermometer and pulse oximeter.',
-      ['Doctor\'s desk and workstation', 'Examination couch', 'Wall BP and diagnostic set', 'Stethoscope, thermometer, oximeter', 'Glucometer']),
-    consult(F1, 'cardiology', 'Cardiology · 102', [XS, XA, BAY[5], BAY[6]],
-      'The cardiologist\'s room: desk and workstation for reviewing ECGs and echo reports, an examination couch, a 12-lead ECG machine on its trolley beside it, and the BP and diagnostic set on the wall.',
-      ['12-lead ECG machine', 'Examination couch', 'Desk with ECG review workstation', 'BP monitor and stethoscope']),
-    consult(F1, 'neurology', 'Neurology · 103', [XS, XA, BAY[4], BAY[5]],
-      'The neurologist\'s room: desk and workstation with an MRI/CT image viewer, an examination couch, and the neurological examination kit — reflex hammer, tuning forks, pin and monofilament — with an ophthalmoscope on the wall set.',
-      ['Reflex hammer and tuning forks', 'Ophthalmoscope', 'Imaging review screen', 'Examination couch']),
-    ...toilets(F1, '1', 'First Floor'),
-    main(F1, 'r101', 'Double Room (AC) · 101', [1.8, 7.7, ZB, Z2A],
-      'A two-bed air-conditioned room across the back of the ward: two electric ward beds side by side, each with its own bed-head unit, locker, overbed table, reading light, nurse call and monitoring, a privacy curtain between them, chairs for both patients and their attendants, a wardrobe, a TV, and the washroom by the door.',
-      wardSpecs(true), ['Two 5-function electric beds', 'Privacy curtain on a ceiling track', 'Individual bed-head units and nurse call', 'Split AC and TV', 'Attached washroom']),
-    main(F1, 'r102', 'Double Room (Non-AC) · 102', [7.7, XN, ZB, Z2A],
-      'A two-bed room ventilated by ceiling fans and opening windows: two ward beds side by side with individual lockers, bed-head units with oxygen and vacuum, nurse call, a privacy curtain between them, patient and attendant seating, and the attached washroom.',
-      wardSpecs(false), ['Two electric ward beds', 'Ceiling fans with regulators', 'Privacy curtain', 'Individual nurse call and oxygen', 'Attached washroom']),
-    main(F1, 'r103', 'Single Room (Non-AC) · 103', [XN1, XN, Z2B, -12.0],
-      'A single room on the north side, cooled by a ceiling fan with windows that open: an electric ward bed against the bed-head unit, locker, overbed table, patient and attendant chairs, storage, monitoring at hand, and its own washroom.',
-      wardSpecs(false), ['Electric ward bed', 'Ceiling fan', 'Bedside locker and overbed table', 'Attached washroom']),
-    main(F1, 'r104', 'Single Room (AC) · 104', [XN1, XN, -12.0, Z1A],
-      'An air-conditioned single room on the north side: an electric ward bed, its bed-head unit with gases and nurse call, locker and overbed table, an attendant\'s sofa-cum-bed, wardrobe, TV, monitoring, and its own washroom.',
-      wardSpecs(true), ['Electric ward bed', 'Split AC', 'Attendant sofa-cum-bed', 'Wardrobe and TV', 'Attached washroom']),
-    main(F1, 'r105', 'Double Room (AC) · 105', [XN1, XN, Z1B, ZF],
-      'A two-bed air-conditioned room at the front of the north side: two beds against the bed-head wall with a privacy curtain between, individual lockers, call and monitoring, patient and attendant seating, wardrobe, TV, and the washroom by the door.',
-      wardSpecs(true), ['Two electric ward beds', 'Privacy curtain', 'Split AC and TV', 'Attached washroom']),
-    main(F1, 'r106', 'Single Room (AC) · Deluxe 106', [0.9, 6.1, 8.2, 13.0],
-      'The larger deluxe single room behind the main block\'s curtain wall, running out to its windows on the west façade: an electric bed with laminate ends against its bed-head unit (oxygen with flowmeter and humidifier, suction, nurse call), a vital-signs monitor and IV stand, the attendant\'s sofa-cum-bed by the window, wardrobe, TV, air-conditioning, and a spacious accessible washroom with a walk-in shower.',
-      wardSpecs(true), ['Deluxe electric bed', 'Full-height glazing', 'Attendant sofa-cum-bed', 'Split AC and TV', 'Attached washroom']),
-    main(F1, 'r107', 'Single Room (AC) · Deluxe 107', [6.1, 10.2, 8.2, 13.0],
-      'The second deluxe single room behind the curtain wall, a mirror of 106: an electric bed, bed-head unit, attendant\'s seating, wardrobe, TV, air-conditioning and its own washroom.',
-      wardSpecs(true), ['Deluxe electric bed', 'Full-height glazing', 'Split AC and TV', 'Attached washroom']),
-    main(F1, 'nurses', 'Nurses\' Station · 120', [XG, XN1, Z1B, 1.0],
-      'The ward\'s nurses\' station, open to the lift lobby and the front corridor so every arrival is seen: a counter with a raised transaction ledge, workstations on the hospital information system, the nurse-call annunciator showing which room is calling, the medication trolley, chart rack, phones and printer.',
-      ['Open counter onto the lobby and corridor', 'Sheet vinyl floor'],
-      ['Nursing workstations', 'Nurse-call annunciator', 'Medication trolley', 'Chart rack']),
-    main(F1, 'consult1', 'Doctor\'s Consultation Room · 121', [XG, XN1, 1.0, ZF],
-      'The ward\'s consultation room behind the nurses\' station, its door off the relatives\' lounge: consultants review inpatients and their imaging, examine a patient in private on the couch behind its curtain, and explain diagnoses, operations and discharge plans to families. A doctor\'s desk with the HIS and PACS, chairs for patient and relatives, an examination light, the wall BP and diagnostic set, an X-ray viewer, scales and a clinical hand-wash basin.',
-      ['Sheet vinyl floor, tile ceiling with LED panels', 'Clinical hand-wash basin'],
-      ['Doctor\'s desk and workstation', 'Examination couch with curtain', 'Wall diagnostic set', 'X-ray viewer']),
-    main(F1, 'visitorWc', 'Visitors\' Accessible Toilet · 122', [XL, 0.85, 2.1, ZF],
-      'A unisex accessible toilet off the relatives\' lounge: WC with grab rails and a fold-down rail, a low basin, an emergency pull cord.',
-      ['Outward-opening door', 'Anti-skid tiles, tiled walls'], ['Grab rails', 'Emergency pull cord']),
-    main(F1, 'visitorToilet', 'Visitors\' Toilet · 123', [0.85, XM, 2.1, ZF],
-      'A second toilet for visitors and attendants, beside the accessible one off the relatives\' lounge: a WC with a health faucet, a wash basin under its mirror with soap and towel dispensers.',
-      ['Outward-opening door', 'Anti-skid tiles, tiled walls'], ['WC with health faucet', 'Wash basin and mirror']),
-    main(F1, 'lounge', 'Relatives\' Waiting Lounge · 124', [0.9, 11.3, ZF, 8.2],
-      'The ward\'s waiting lounge for relatives and visitors behind the curtain wall, reached from the main lifts by the passage beside them or through the glazed link from the OPD: sofas and chairs, a drinking water station, an information screen and a charging point.',
-      ['Vitrified tiles, plasterboard ceiling with downlights', 'Natural light from the curtain wall'],
-      ['Sofas and chairs', 'Drinking water', 'Information screen']),
-    main(F1, 'housekeeping', 'Housekeeping · 126', [10.2, 11.3, 8.2, 13.0],
-      'The housekeeping store: cleaning trolley, consumables on shelves.', ['Epoxy floor'], ['Housekeeping trolley']),
-    main(F1, 'exam', 'Examination & Procedure Room · 127', [XB, -0.6, -12.0, Z1A],
-      'Where inpatients are examined and minor procedures done away from the ward: an examination couch under an examination light, dressing trolley, vitals monitor, the doctor\'s desk and a clinical hand-wash basin.',
-      ['Sheet vinyl floor, tile ceiling', 'Clinical hand-wash basin'], ['Examination couch and light', 'Dressing trolley', 'Vitals monitor']),
-    main(F1, 'hdu', 'High Dependency Unit (HDU) · 3 Beds · 128', [-0.6, XN0, -12.0, Z1A],
-      'Three step-down critical-care beds across the corridor from the nurses\' station, for patients after major surgery, on non-invasive ventilation or on infusions that need close titration, a nurse to every two beds. Each 2.6 m bed space has an ICU bed, a headwall with oxygen, air and vacuum, flowmeter and suction, a monitor on its arm networked to the central monitor at the observation desk, infusion and syringe pumps, a locker and a curtain to the next bed; the middle bed has a non-invasive ventilator. A crash cart, medication trolley and clinical hand-wash basin by the double doors.',
-      ['Sheet vinyl floor, tile ceiling with LED panels', 'Medical gases: oxygen, air, vacuum at every bed', 'UPS power at every bed', 'Nurse call to the nurses\' station annunciator'],
-      ['Three ICU beds', 'Headwalls with monitors', 'Central monitoring desk', 'Non-invasive ventilator', 'Infusion and syringe pumps', 'Crash cart']),
-    main(F1, 'staffWc', 'Staff Washroom & Change · 130', [XB, -0.6, Z2B, -12.0],
-      'Lockers and a bench for nursing staff, a WC cubicle and basins.', ['Anti-skid tiles, tiled walls'], ['Staff lockers', 'WC and basins']),
-    main(F1, 'dirty', 'Dirty Utility & Sluice · 131', [-0.6, 3.6, Z2B, -12.0],
-      'Soiled work for the ward: a flushing-rim clinical sluice, a bedpan washer-disinfector, colour-coded biomedical waste bins and the soiled-linen trolley.',
-      ['Epoxy floor, tiled walls', 'Mechanical exhaust'], ['Clinical sluice', 'Bedpan washer', 'BMW bins']),
-    main(F1, 'doctors', 'Duty Doctors\' Room · 132', [3.6, XN0, Z2B, -12.0],
-      'The resident doctors\' room on the ward: a bed for night duty, a desk with workstation, lockers.', ['Sheet vinyl floor, tile ceiling'], ['Duty bed', 'Workstation', 'Lockers']),
-  ]
-
-  const icuSpecs = ['Sheet vinyl floor, tile ceiling', 'Medical gases: oxygen, air, vacuum at the bed', 'UPS and IT-isolated power at the bed', 'Restricted access past the ICU doors']
-  const second: Room[] = [
-    opd(F2, 'room_opd_2_hall', 'X-ray Registration & Waiting', HALL,
-      'The OPD\'s second floor reception: X-ray examinations are booked and billed here, and patients wait under the token display for the X-ray room.',
-      ['Vitrified tiles, plasterboard ceiling'], ['Registration workstations', 'Token display', 'Waiting seating']),
-    opd(F2, 'room_opd_2_xrayControl', 'X-ray Control & Image Review · 208', [XS, XA, BAY[6], BAY[7]],
-      'The radiographer\'s control room beside the X-ray room: the generator console behind a lead-glass observation window, the image acquisition and review workstation, lead aprons, thyroid shields and gloves on their rack, and a lead door through to the room.',
-      ['Lead-glass observation window', '2 mm Pb lining in the shared wall', 'Lead door to the X-ray room'],
-      ['Generator console', 'Image review workstation', 'Lead apron rack']),
-    opd(F2, 'room_opd_2_xray', 'Digital X-ray Room · 209', [XS, XA, BAY[4], BAY[6]],
-      'General radiography: a ceiling-suspended digital X-ray tube over a floating-top patient table with a detector tray, and an upright bucky stand for chest films. The walls, door and window are lead-lined, with radiation warning signs and an X-RAY IN USE lamp at the door.',
-      ['2 mm Pb lead lining to walls and door', 'Static-dissipative vinyl floor', 'Warning lamp interlocked with the generator'],
-      ['Ceiling-mounted X-ray tube', 'Patient table with detector', 'Upright chest stand', 'Lead protection']),
-    ...toilets(F2, '2', 'Second Floor'),
-    main(F2, 'vent1', 'ICU Bed 1 · Ventilator Room', [1.8, 5.93, ZB, Z2A],
-      'A single-bed ICU room for ventilated patients, glazed onto the ICU corridor: an ICU bed with an alternating-pressure mattress, a ceiling service pendant with gases, power and the multiparameter monitor (ECG, SpO₂, invasive and non-invasive pressure), a mechanical ventilator with its humidifier and breathing circuit, infusion and syringe pumps, suction, and space all round for the team.',
-      icuSpecs, ['ICU bed', 'Mechanical ventilator and humidifier', 'Multiparameter monitor', 'Infusion and syringe pumps', 'Suction']),
-    main(F2, 'vent2', 'ICU Bed 2 · Ventilator Room', [5.93, XN1, ZB, Z2A],
-      'The second ventilator room, a mirror of the first: ICU bed, ceiling pendant, multiparameter monitor, ventilator with humidifier and circuit, infusion and syringe pumps, suction.',
-      icuSpecs, ['ICU bed', 'Mechanical ventilator', 'Multiparameter monitor', 'Infusion and syringe pumps']),
-    main(F2, 'icuStation', 'ICU Central Nursing Station', [XN1, XN, ZB, Z2A],
-      'The ICU\'s central station at the corner of its corridors, looking down both: the central monitoring screens showing every bed\'s waveforms and alarms, the ICU doctors\' workstations, phones, records and the crash cart with its defibrillator.',
-      icuSpecs, ['Central monitoring station', 'Doctors\' workstations', 'Crash cart and defibrillator']),
-    main(F2, 'isolation', 'ICU Isolation Room', [XN1, XN, Z2B, -13.8],
-      'A single-bed isolation room for infectious patients, entered only through its anteroom: a fully equipped ICU bed space kept at negative pressure, with its own hand-wash and waste.',
-      [...icuSpecs, 'Negative pressure with room-pressure monitor', 'Anteroom for gowning'], ['ICU bed and monitor', 'Ventilator', 'Infusion pumps']),
-    main(F2, 'ante', 'Isolation Anteroom', [XN1, XN, -13.8, -12.0],
-      'The isolation room\'s anteroom: a clinical hand-wash basin, PPE dispensers for gowns, gloves, masks and respirators, a doffing bin, and the room-pressure monitor.',
-      ['Interlocked doors', 'Clinical hand-wash basin'], ['PPE dispensers', 'Pressure monitor']),
-    main(F2, 'icu4', 'ICU Bed 4', [XN1, XN, -12.0, -7.6],
-      'An ICU cubicle on the north side, glazed onto the ICU corridor: ICU bed, monitor, pumps and gases.', icuSpecs, ['ICU bed', 'Multiparameter monitor', 'Infusion pumps']),
-    main(F2, 'icuStore', 'ICU Equipment Store', [XN1, XN, -7.6, Z1A],
-      'Spare ventilators, monitors, pumps and suction units for the ICU, charged and ready.', ['Equipment charging points'], ['Spare ventilator and monitors']),
-    main(F2, 'icuWaiting', 'ICU Relatives\' Waiting · 221', [XG, XN1, Z1B, 0.5],
-      'Outside the ICU\'s doors, by the main lifts: seating for relatives, a drinking water station and an information screen.', ['Vitrified tiles, plasterboard ceiling'], ['Seating', 'Drinking water']),
-    main(F2, 'counselling', 'Family Counselling Room · 222', [XG, XN1, 0.5, ZF],
-      'A quiet, softly lit room where the ICU team meets families: a sofa and armchairs round a low table, a doctor\'s chair, tissues and artwork.', ['Wood-look floor, dimmable light'], ['Sofa and armchairs']),
-    main(F2, 'intlWc', 'Accessible Toilet · 224', [XL, 0.85, 2.1, ZF],
-      'A unisex accessible toilet off the glazed link, for patients\' families and visitors: WC with grab rails and a fold-down rail, a low basin, an emergency pull cord.',
-      ['Outward-opening door', 'Anti-skid tiles, tiled walls'], ['Grab rails', 'Emergency pull cord']),
-    main(F2, 'intlToilet', 'Lounge Toilet · 225', [0.85, XM, 2.1, ZF],
-      'A toilet off the international patient lounge: a WC with a health faucet, a wash basin under its mirror with soap and towel dispensers.',
-      ['Outward-opening door', 'Anti-skid tiles, tiled walls'], ['WC with health faucet', 'Wash basin and mirror']),
-    main(F2, 'intlLounge', 'International Patient Lounge & Concierge · 210', [0.9, 11.3, ZF, 8.6],
-      'The international patient wing\'s lounge behind the curtain wall: the international patient desk, where coordinators arrange interpreters, visas, foreign exchange, insurance and airport transfers, premium lounge seating for families and a refreshment counter.',
-      ['Wood-look floor, plasterboard ceiling with downlights', 'Full-height curtain wall'], ['International patient desk', 'Lounge seating', 'Refreshments']),
-    main(F2, 'suite211', 'International Suite 211', [0.9, 6.1, 8.6, 14.2],
-      'A premium patient suite behind the curtain wall: an electric bed with oak ends and premium linen against a walnut bed-head wall with oxygen, air and vacuum and nurse call, a patient\'s recliner, a sofa for visitors, TV, minibar, walnut wardrobe, air-conditioning and a stone-and-glass washroom.',
-      ['Wood-look floor, plasterboard ceiling with warm downlights', 'Full-height curtain wall', 'Split AC', ...ensuite], ['Premium electric bed', 'Sofa and recliner', 'TV and minibar', 'Walnut wardrobe', 'Premium washroom']),
-    main(F2, 'suite212', 'International Suite 212', [6.1, 11.3, 8.6, 14.2],
-      'The second premium suite on the curtain wall, a mirror of 211: their bed heads back to back on the wall between them, the recliner and sofa-bed in the window bay, a spacious washroom with a walk-in shower.', ['Wood-look floor', 'Full-height curtain wall', 'Split AC', ...ensuite], ['Premium electric bed', 'Sofa', 'TV and minibar', 'Premium washroom']),
-    main(F2, 'suite213', 'Presidential Suite 213', [XN1, XN, Z1B, 10.7],
-      'The presidential suite in the north wing: the patient\'s room with its premium bed, monitoring and gases at the walnut bed-head wall, and through an inner door the family room with a sofa-cum-bed, dining table, TV and kitchenette, entered from the international lounge.',
-      ['Wood-look floor, warm lighting', 'Windows to the north and east', 'Split AC', ...ensuite], ['Premium electric bed', 'Separate family room', 'TV', 'Kitchenette', 'Premium washroom']),
-  ]
-
-  const otSpecs = ['Static-dissipative conductive vinyl, coved to the walls', 'Seamless antibacterial wall panelling, recessed stainless storage', 'Sealed ceiling with HEPA laminar-flow plenum over the table, positive pressure, 25 air changes an hour, low-level return grilles', 'Medical gases on anaesthesia and surgical ceiling pendants and a wall panel: O₂, N₂O, air, vacuum, AGSS, CO₂', 'Hermetic automatic sliding door', 'IT-isolated power with UPS']
-  const third: Room[] = [
-    opd(F3, 'room_opd_3_hall', 'CT Scan Reception & Waiting', HALL,
-      'The OPD\'s third floor reception: CT scans are booked here, safety and contrast consent forms completed, and patients wait under the token display.',
-      ['Vitrified tiles, plasterboard ceiling'], ['Registration workstations', 'Token display', 'Waiting seating']),
-    opd(F3, 'room_opd_3_ctControl', 'CT Control Room · 307', [XS, XA, BAY[6], BAY[7]],
-      'The CT operator\'s room: the scanner console with its operator workstation and image reconstruction monitors, the contrast injector control, behind a lead-glass window onto the scanner.',
-      ['Lead-glass observation window', '2 mm Pb lining', 'Lead door to the scan room'], ['Operator workstation', 'Diagnostic monitors', 'Injector control']),
-    opd(F3, 'room_opd_3_ct', 'CT Scan Room · 308', [XS, XA, BAY[4], BAY[6]],
-      'A multislice CT scanner: the gantry with its circular bore and the motorised patient table, a pressure contrast injector on its stand, positioning aids, and lead protection. Lead-lined walls and door with warning signs and lamp.',
-      ['2 mm Pb lead lining', 'Static-dissipative floor', 'Dedicated air-conditioning for the gantry'], ['CT scanner and table', 'Contrast injector', 'Positioning aids', 'Oxygen and suction']),
-    ...toilets(F3, '3', 'Third Floor'),
-    main(F3, 'ot1', 'Operation Theatre 1 · General & Laparoscopic', [XG, 11.2, Z1B, 2.5],
-      'A modular theatre for general and laparoscopic surgery: a mobile-column operating table with a carbon-fibre top under twin LED surgical lights with a 27″ display on their axis; the anaesthesia pendant (gases, AGSS, patient monitor) and the anaesthesia workstation piped to it at the head; the surgical pendant with the electrosurgical generator and smoke evacuator; the laparoscopy tower, back table, Mayo stand, bowl stand, kick buckets and suction; recessed stainless storage, a wall gas panel, the swab rack, the surgeon\'s control panel and a PACS display.',
-      otSpecs, ['Mobile-column operating table', 'Twin LED surgical lights with display arm', 'Anaesthesia and surgical pendants', 'Anaesthesia workstation with ventilator', 'Laparoscopy tower', 'Electrosurgical unit', 'Patient monitor']),
-    main(F3, 'ot2', 'Operation Theatre 2 · Orthopaedic', [0.9, 6.1, 4.5, 13.0],
-      'The orthopaedic theatre: an operating table with its traction extension (boots, spars and perineal post), a mobile C-arm image intensifier and its monitor cart, the lead-apron rack, the power-tool and implant trolley, twin LED surgical lights, the anaesthesia workstation and both ceiling pendants, recessed stainless storage and a PACS display.',
-      otSpecs, ['Orthopaedic operating table with traction', 'Mobile C-arm', 'Lead aprons', 'Power-tool trolley', 'Anaesthesia workstation', 'Ceiling pendants']),
-    main(F3, 'ot3', 'Operation Theatre 3 · Major & Specialty', [6.1, 11.3, 4.5, 13.0],
-      'The major and specialty theatre, the largest: the operating table under three LED lightheads with the navigation display on their axis, the anaesthesia workstation and pendants, a back table and a second instrument table, a critical-care ventilator for patients going to the ICU ventilated, a warming cabinet, a pass box from the sterile store, recessed storage and a PACS display.',
-      otSpecs, ['Operating table', 'Triple LED surgical lights with display arm', 'Anaesthesia workstation', 'Critical-care ventilator', 'Pass box', 'Warming cabinet']),
-    main(F3, 'transfer', 'Patient Transfer Bay', [XM, XG, -1.05, 2.5],
-      'The red line of the theatre complex: patients arriving by the bed lifts pass from the ward\'s trolley to the theatre\'s here, and nothing from outside goes further.', ['Restricted beyond this point'], ['Transfer trolley']),
-    main(F3, 'anaesthesia', 'Anaesthesia Work Room · 314', [0.9, XM, 2.1, 4.5],
-      'Anaesthetic drugs and airway equipment are prepared here: the drug cabinet and fridge, a worktop and the difficult-airway trolley.', ['Conductive vinyl'], ['Drug cabinet', 'Airway trolley']),
-    main(F3, 'otEquipment', 'OT Equipment Store · 315', [XL, 0.9, 2.1, 3.7], 'Spare and mobile theatre equipment.', ['Conductive vinyl'], ['Equipment racks']),
-    main(F3, 'preop', 'Pre-operative Holding & OT Reception · 311', [11.2, XN, Z1B, 2.5],
-      'Where patients are received, checked and prepared before surgery: the holding bay with its trolley against a headwall (oxygen, air, vacuum, flowmeter, suction and the monitor on its arm) behind a privacy curtain, the OT reception and nurse desk where the surgical safety checklist begins, a cupboard of patient gowns and caps.', ['Conductive vinyl', 'Medical gases at the bay'], ['Pre-op trolley', 'Headwall with monitor', 'Nurse desk', 'Gown cupboard']),
-    main(F3, 'sterile', 'OT Sterile Instrument Store · 312', [11.3, XN, 4.5, 10.7],
-      'Sterile instrument sets from the CSSD, drapes and gowns for the theatres, off the clean corridor, with a pass box into OT 3.', ['Conductive vinyl', 'Positive pressure'], ['Sterile racking', 'Pass box']),
-    main(F3, 'changeM', 'Surgeons\' & Staff Changing · Male · 316', [1.8, 4.95, ZB, Z2A],
-      'Changing for male surgeons, anaesthetists and staff: lockers, a bench, the scrub-suit rack and theatre clogs, a WC and a shower.', ['Tiled wet area'], ['Lockers', 'Scrub suits', 'Shower and WC']),
-    main(F3, 'changeF', 'Surgeons\' & Staff Changing · Female · 317', [4.95, 8.1, ZB, Z2A],
-      'Changing for female surgeons, anaesthetists and staff: lockers, a bench, the scrub-suit rack and theatre clogs, a WC and a shower.', ['Tiled wet area'], ['Lockers', 'Scrub suits', 'Shower and WC']),
-    main(F3, 'cssd', 'CSSD · Sterile Instrument Processing · 318', [8.1, XN, ZB, Z2A],
-      'Instruments from the theatres are processed one way through here: received and cleaned at the sinks and ultrasonic cleaner, washed in the washer-disinfector, inspected and packed under the magnifier lamp, sterilised in the steam sterilizer and stored sterile.', ['Lab vinyl, tiled walls', 'One-way dirty-to-clean flow'], ['Washer-disinfector', 'Steam sterilizer', 'Packing table', 'Sterile storage']),
-    main(F3, 'dirtyOt', 'OT Dirty Utility & Disposal · 319', [XN1, XN, Z2B, -15.2],
-      'Soiled linen, used instruments and biomedical waste leave the theatres here: a sluice sink, colour-coded bins and the soiled-linen trolley.', ['Epoxy floor, tiled walls'], ['Sluice', 'BMW bins']),
-    main(F3, 'pacu', 'Post-anaesthesia Care Unit (Recovery) · 313', [XN1, XN, -15.2, Z1A],
-      'Patients wake from anaesthesia here under constant watch: three ICU-type recovery beds against headwalls with oxygen, air and suction and a monitor on its arm, infusion pumps, curtains between the bays; the first bay fitted for resuscitation with a ventilator beside it; the PACU nurse\'s desk with the central monitor, a crash cart, a blanket and fluid warmer and a clinical hand-wash basin.', ['Conductive vinyl', 'Oxygen, air and suction at every bed'], ['Recovery beds', 'Patient monitors', 'Ventilator', 'Infusion pumps', 'Nurse station', 'Crash cart']),
+  const upperFloors: Floor[] = [
+    { id: id('floor'), name: 'First Floor', level: 1, groupName: 'floor_1', cutY: 4.95 + 2.75, focus: body },
+    { id: id('floor'), name: 'Second Floor', level: 2, groupName: 'floor_2', cutY: 9.15 + 2.75, focus: body },
+    { id: id('floor'), name: 'Third Floor', level: 3, groupName: 'floor_3', cutY: 13.35 + 2.75, focus: body },
   ]
 
   const area = (name: string, meshName: string, [lengthFt, widthFt]: [number, number], description: string, specs: string[], amenities: string[] = []): Room => ({
@@ -1445,61 +1159,47 @@ function kalakalHospital(): Property {
   })
   const rooms: Room[] = [
     area('Main Entrance & Drop-off', 'amenity_entrance', [46, 43],
-      'The main entrance at the foot of the curtain wall, under a thin white porte-cochère that reaches out over the drop-off lane on slim round columns: automatic sliding doors into the reception hall, wheelchairs waiting by the doors, downlights in the canopy\'s soffit, and a zebra with tactile paving straight across the lane to the entrance walk.',
+      'The main entrance at the foot of the curtain wall, under a thin white porte-cochère that reaches out over the drop-off lane on slim round columns: automatic sliding doors into the ground floor, the school\'s name board in navy and brass on the canopy\'s front edge, a warm timber soffit with downlights, timber-clad piers framing the doors, and a zebra with tactile paving straight across the lane to the entrance walk.',
       ['Porte-cochère 12.6 × 13 m, 4.25 m clear', 'Automatic sliding doors, 2.6 m clear', 'Flush kerbs and tactile paving at the crossing', 'One-way drop-off lane, 6.5 m'],
-      ['Reception and pharmacy', 'Wheelchairs at the door']),
-    area('Emergency & Ambulance Bay', 'amenity_emergency', [16, 33],
-      'The emergency entrance in the north wing\'s side, on the exit road: a drive-through ambulance bay under a canopy that spans the road from the building to the boundary, so ambulances pull in nose to the road and leave without reversing. The hospital\'s Type-B ambulance stands in the bay: its rear doors and side door open onto a fitted patient compartment with the cot, attendant\'s seat, cabinets, oxygen and monitor. EMERGENCY in red channel letters on both of the canopy\'s fascias and on the wing above it, a flush kerb with tactile paving at the automatic doors straight into triage, and a red-cross lightbox on the wing\'s end facing the road.',
-      ['Drive-through bay, 4.1 × 10 m, 4.1 m clear', 'Separate from the main drop-off', 'Illuminated red signage'], ['24 × 7 emergency', 'Ambulance access']),
-    {
-      id: id('room'), name: 'Emergency Department', kind: 'room', meshName: 'room_emergency', floorId: hospitalLevels.G.id,
-      dimensions: { length: 87, width: 26, unit: 'ft' }, areaSqft: 2262,
-      description:
-        'The emergency department on the ground floor, the length of the north wing behind the ambulance entrance, between the main lobby and the stores at the back. Inside the automatic doors, reception: the registration counter facing the doors with a low section for wheelchair users, waiting seats along the lobby wall under the queue display, wheelchairs and a stretcher ready by the entrance, and a glazed triage room. Through a second pair of automatic doors, the treatment area: five curtained bays along a solid headwall, bay 1 equipped for resuscitation, each with its numbered plate hung at the curtain line, bed-head trunking with oxygen, air and vacuum, a wall-arm patient monitor and an ED stretcher-bed; across a dark vinyl corridor, the white nurses\' station faces the bays from the window wall, with mobile equipment parked either side and clean supply and a hand-wash station at the back.',
-      specs: ['26.7 × 8.0 m inside, 3.0 m to the ceiling, 2.7 m under the bulkheads', 'Five treatment bays, 3.0 × 3.0 m, cubicle curtains on ceiling tracks', 'ED stretcher-beds with adjustable backrests and lowering side rails (tap to operate)', 'Medical gas pipeline: zone valve box, labelled O₂, air and vacuum outlets at every bed, area alarm', 'Oxygen cylinder rack with restraints; flowmeters, humidifiers, masks and wall suction', 'Drawers and cupboards that open: counters, lockers, crash cart, clean supply', 'Sheet vinyl floors, washable white walls, 600 mm mineral-fibre tile ceiling', 'Flat LED panels and continuous linear lights, 4000 K'],
-      amenities: ['Registration counter with a wheelchair-height section', 'Triage room with oxygen and suction', 'Resuscitation bay: ceiling service pendant, crash cart, defibrillator, ventilator', 'Nurses\' station with four workstations', 'Patient monitors, ECG, ultrasound, IV pumps, examination lights', 'Waiting area for ten with queue display', 'Clinical hand-wash stations'],
-      media: [],
-    },
-    ...ground,
-    ...first,
-    ...second,
-    ...third,
-    area('Outpatient Entrance', 'amenity_outpatient', [31, 20],
-      'The outpatient entrance at the foot of the south tower, under a flat white canopy on tension rods with OUTPATIENT on the fascia above: a glazed front with automatic doors into the outpatient hall, and a paved terrace before it with benches for those waiting to be collected.',
-      ['Glazed front, automatic doors', 'Canopy on stainless tension rods', 'Terrace with benches and planters'], ['Outpatient registration', 'Waiting area']),
+      ['Covered drop-off', 'School name board']),
+    area('Student Drop-off', 'amenity_emergency', [16, 33],
+      'The student drop-off in the north wing\'s side, on the exit road: a drive-through bay under a canopy that spans the road from the building to the boundary, so cars and school vans pull in nose to the road, set children down at the side doors and leave without reversing. STUDENT DROP-OFF in navy letters on both of the canopy\'s fascias and on the wing above it, a flush kerb with tactile paving at the automatic doors, and the school\'s crest on the wing\'s end facing the road.',
+      ['Drive-through bay, 4.1 × 10 m, 4.1 m clear', 'Separate from the main drop-off', 'Lit navy signage'], ['Morning drop-off and home-time pick-up', 'School van bay']),
+    area('Junior School Entrance', 'amenity_outpatient', [31, 20],
+      'The junior school\'s own entrance at the foot of the south tower, under a flat white canopy with a timber soffit on tension rods and JUNIOR SCHOOL on the fascia above: a glazed front with automatic doors, and a paved terrace before it with benches where parents wait at home time.',
+      ['Glazed front, automatic doors', 'Canopy on stainless tension rods, timber soffit', 'Terrace with benches and planters'], ['Junior school entrance', 'Parents\' waiting terrace']),
     area('Garden & Entrance Walk', 'amenity_garden', [84, 59],
-      'The garden between the drop-off lane and the road: lawns edged in granite with neem, rain and mast Ashoka trees, a seating court round a raised bed, low hedges along the entrance walk from the road to the main doors, bollard lights, and the wayfinding monolith at the way in.',
-      ['Granite-edged lawns and shade trees', 'Seating court with teak benches', 'Bollard lighting along the walk', 'Wayfinding monolith at the gate'], ['Healing garden', 'Seating']),
+      'The garden between the drop-off lane and the road: lawns edged in granite with neem, rain and mast Ashoka trees, a seating court round a raised bed, low hedges along the entrance walk from the road to the main doors, bollard lights, the wayfinding monolith with the school\'s crest at the way in, and the national flag on its pole on the north lawn.',
+      ['Granite-edged lawns and shade trees', 'Seating court with teak benches', 'Bollard lighting along the walk', 'Wayfinding monolith at the gate', 'National flag pole'], ['Garden', 'Seating', 'Flag pole']),
     area('Parking & Basement Ramp', 'amenity_parking', [64, 55],
       'Behind the building: the covered ramp down to the two basement parking levels, its mouth on the entry drive under a lit sign and a height bar, its roof planted; a row of bays along the back wall; and the aisle that carries the traffic round from the entry drive to the exit road. The back is walled off from the cross road, with no gate.',
       ['Covered ramp to two basement levels, 2.2 m headroom', 'Seven surface bays with wheel stops', 'One-way loop: entry drive, aisle, exit road', 'Continuous boundary wall at the back'], ['Basement parking', 'Staff parking']),
     area('Utility Yard', 'amenity_service', [41, 30],
-      'The fenced utility yard at the back, between the parking bays and the exit road: the liquid oxygen tank on its legs with its banks of vaporisers for the medical gas supply, the transformer, and the standby generator in its acoustic enclosure, near the service court and the stores\' roller shutters in the back wall.',
-      ['Liquid oxygen tank and vaporisers', 'Transformer and standby generator', 'Service court with loading shutters'], ['Medical oxygen', 'Standby power']),
+      'The fenced utility yard at the back, between the parking bays and the exit road: the transformer and the standby generator in its acoustic enclosure, near the service court and the stores\' roller shutters in the back wall.',
+      ['Transformer and standby generator', 'Service court with loading shutters'], ['Standby power']),
     basementArea(hospitalLevels.B1, -1, [122, 215], 52,
       'The upper basement, under the ward block, the rear yard and the drop-off lane. The covered ramp from the drive falls east at 1:6, two-way, and lands in the east cross aisle; from there the ramp to B2 starts under the drop-off lane. Bays run in bands across the plot between the west and east cross aisles, with parallel bays along the east wall, all on power-trowelled concrete with painted bays, numbers and arrows, rubber wheel stops, and the level\'s blue band on walls and columns; LED battens hang on drop rods under deep beams, with jet fans, an exhaust duct, a cable tray and the red sprinkler grid. A bed lift and a stair rise from the front aisle to the back of the main entrance lobby, two accessible bays beside them; a fire stair at the back.',
-      ['Two-way ramp from the drive, 5.5 m, 1:6, under cover for 18 m', 'Two-way ramp to B2, 5.5 m', 'Bed lift and stair to the main lobby; fire stair at the back', 'Main block lifts — two bed lifts and a staff lift — to the third floor, off the middle cross aisle', 'LT electrical room']),
+      ['Two-way ramp from the drive, 5.5 m, 1:6, under cover for 18 m', 'Two-way ramp to B2, 5.5 m', 'Bed lift and stair to the main lobby; fire stair at the back', 'Main block lift shaft off the middle cross aisle (closed, to be fitted)', 'LT electrical room']),
     basementArea(hospitalLevels.B2, -2, [122, 215], 59,
       'The lower basement, reached by the ramp from the front of B1 and laid out like the level above with its own green band; where the entry ramp stands on B1 there is another row of bays. The fire pump room is at the back by the stair.',
-      ['Two-way ramp up to B1', 'Fire pump room', 'Bed lift and stair to the main lobby', 'Main block lifts to the third floor']),
+      ['Two-way ramp up to B1', 'Fire pump room', 'Bed lift and stair to the main lobby', 'Main block lift shaft (closed, to be fitted)']),
   ]
   return {
-    id: 'p_kalakal_hospital', slug: 'kalakal-hospital', name: 'Terranova Hospital', type: 'commercial', location: 'Kallakal, NH-44',
-    tagline: 'A four-storey multispecialty hospital on the HMDA road: an outpatient block and a main block of wards, ICU, international suites and operation theatres',
-    thumbnailUrl: placeholderImage('Terranova Hospital', 205, 800, 500),
+    id: 'p_kalakal_hospital', slug: 'kalakal-hospital', name: 'Terranova International School', type: 'commercial', location: 'Kallakal, NH-44',
+    tagline: 'A four-storey modern school in ivory, charcoal and glass on the HMDA road, its interior a bare shell ready to be planned',
+    thumbnailUrl: placeholderImage('Terranova International School', 205, 800, 500),
     stats: [{ label: 'Plot', value: '4,090 sq yd' }, { label: 'Floors', value: 'B2 + G + 3' }, { label: 'Facing', value: 'East' }],
     description:
-      'A hospital on Plot A-03 in Kallakal, the corner plot facing east onto the 250 ft HMDA master plan road with the 60 ft main avenue along its north side. From the road: a white tower with a grid of punched windows over the outpatient entrance; a lower glazed link; the main block, a blue-grey curtain wall held in a deep white frame whose top band carries the blue cross and the name, with a porte-cochère over the drop-off in front of the main entrance; and the end of the north wing in white bands and ribbon glazing. Behind the fronts the building is one deep block round a light court with a podium garden, in two departments. The outpatient block takes the south tower and the band behind it on every floor: the outpatient hall with its reception, security, OPD insurance and vaccination on the ground floor, consultations on the first, digital X-ray on the second and CT on the third, served by its own two stretcher lifts and stair. The main block takes the rest. On the ground floor, beside the emergency department: the main lobby and reception behind the main entrance, admissions, a patient services hall with the insurance and cashless desk, billing and the cash counter round it and the pharmacy across its end, the pharmacy store, medical records and administration. On the first floor the inpatient rooms — single and double rooms, air-conditioned and non-AC, each with its own washroom — round the nurses\' station, with a relatives\' lounge behind the curtain wall. On the second the international patient wing (a concierge lounge, two suites on the curtain wall and a presidential suite with its family room) and the ICU (two ventilator rooms, an isolation room with its anteroom, a cubicle and the central nursing station round the court). On the third the operation theatre complex: three theatres off a clean corridor with scrub stations, the transfer bay, pre-operative holding, recovery (PACU), CSSD, sterile supply and the surgeons\' changing rooms. Three main lifts — two bed lifts and a staff lift — run from B2 to the theatres, beside the main stair at the back. Traffic runs one way round: in by the entry drive along the south boundary, either along the drop-off lane in front or on to the covered basement ramp, parking and utility yard behind, and out by the exit road down the north side, past the emergency entrance\'s drive-through ambulance bay. The back is walled off from the cross road.',
+      'Terranova International School on Plot A-03 in Kallakal, the corner plot facing east onto the 250 ft HMDA master plan road with the 60 ft main avenue along its north side. From the road: an ivory tower with a grid of punched windows in charcoal box surrounds over the junior school\'s entrance; a lower glazed link; the main block, a curtain wall of neutral grey glass held in a deep ivory frame whose top band carries the school\'s crest and name in brushed brass on navy; and the end of the north wing in ivory bands and ribbon glazing. The main entrance is framed by timber-clad piers under the porte-cochère, its timber soffit lit, the school\'s name board on its front edge. Behind the fronts the building is one deep block round a light court with a podium garden, open from the second floor. Inside, every floor is an empty shell — slabs only, no rooms or fittings — ready for its interior to be planned; the lift and stair from the basements open into the main lobby. Traffic runs one way round: in by the entry drive along the south boundary, either along the drop-off lane in front or on to the covered basement ramp, parking and utility yard behind, and out by the exit road down the north side, past the student drop-off\'s drive-through bay. The back is walled off from the cross road.',
     highlights: {
       Plot: 'A-03 · 125′ × 294′6″ (4,090 sq yd)', Facing: 'East, onto the 250 ft HMDA road; 60 ft avenue to the north', Structure: '2 basements + ground + 3 floors',
-      Height: 'Parapet 18.75 m; name band 20.25 m', Plan: 'Body 25.7 × 41 m round a 12 × 12 m light court', 'Façade': 'White GRC cladding, blue-grey curtain wall, white composite bands',
+      Height: 'Parapet 18.75 m; name band 20.25 m', Identity: 'Crest and name in brushed brass on navy: the top band, the entrance name board, the gate monolith', Plan: 'Body 25.7 × 41 m round a 12 × 12 m light court', 'Façade': 'Ivory GRC cladding and composite bands, charcoal-bronze frames and window surrounds, neutral grey curtain wall, timber at the entrances',
       Setbacks: 'South 7.25 m (entry drive) · north 5.15 m (exit road) · rear 18.9 m · front 30 m', Access: 'One way: in on the south side, out on the north; no access at the back',
       Parking: '111 bays on B1 and B2 + 7 surface bays',
-      'Main block': 'G reception, admissions, patient services, pharmacy · 1 inpatient rooms · 2 international wing & ICU · 3 three operation theatres',
-      Outpatients: 'G OPD hall · 1 consultations · 2 digital X-ray · 3 CT',
-      Circulation: 'Main block: two bed lifts and a staff lift (B2–3), the main stair · OPD: two stretcher lifts (G–3), the OPD stair · a fire stair; ring corridors round the court',
+      Interior: 'Bare shell on every floor, ready to be planned',
+      Circulation: 'Bed lift and stair from B2 to the main lobby; a fire stair from the basements',
     },
-    model: { kind: 'furnished', design: 'kalakal-hospital' }, floors: [...opdFloors, ...hospitalLevels.floors], rooms,
+    model: { kind: 'furnished', design: 'kalakal-hospital' }, floors: [...upperFloors, ...hospitalLevels.floors], rooms,
     // Camera positions in scene metres: +z east (the HMDA road), +x north. The main doors are at (6.1, 13).
     // The controls keep the camera from looking upwards (polar angle ≤ 86°), so every view looks level or down.
     presets: [
@@ -1514,14 +1214,14 @@ function kalakalHospital(): Property {
       { id: 'rear', name: 'Rear, ramp and yard', position: [-4, 20, -82], target: [3, 8, -28] },
       { id: 'aerial', name: 'Aerial', position: [58, 78, 72], target: [2, 8, -6] },
       { id: 'entrance', name: 'Main entrance, eye level', position: [6.1, 1.7, 34], target: [6.1, 0.2, 14], fov: 58 },
-      { id: 'emergency', name: 'Emergency entrance', position: [16.3, 1.7, 20], target: [16, 0.6, 1], fov: 55 },
-      { id: 'outpatient', name: 'Outpatient entrance', position: [-5, 1.7, 24], target: [-7.1, 0.7, 12], fov: 58 },
+      { id: 'emergency', name: 'Student drop-off', position: [16.3, 1.7, 20], target: [16, 0.6, 1], fov: 55 },
+      { id: 'outpatient', name: 'Junior school entrance', position: [-5, 1.7, 24], target: [-7.1, 0.7, 12], fov: 58 },
       { id: 'court', name: 'Light court from above', position: [1.5, 36, 2], target: [1.5, 9, -12], fov: 50 },
       { id: 'top', name: 'Plan view', position: [0, 200, -0.01], target: [0, 0, 0] },
       { id: 'b1', name: 'B1 · overview', position: [36, 26, 24], target: [0, -3.3, -12], level: -1 },
       { id: 'b1-ramp', name: 'B1 · down the entry ramp', position: [-12.4, 1.7, -31], target: [6, -3.0, -31], fov: 60, level: -1 },
       { id: 'b1-aisle', name: 'B1 · driving aisle, eye level', position: [-11.5, -1.75, -20.05], target: [8, -2.2, -20.05], fov: 60, level: -1 },
-      { id: 'b1-lifts', name: 'B1 · main block lifts', position: [5, -1.75, -5.2], target: [-1.5, -2.1, -1.05], fov: 58, level: -1 },
+      { id: 'b1-lifts', name: 'B1 · main block lift shaft', position: [5, -1.75, -5.2], target: [-1.5, -2.1, -1.05], fov: 58, level: -1 },
       { id: 'b2', name: 'B2 · overview', position: [36, 23, 24], target: [0, -6.6, -12], level: -2 },
       { id: 'b2-aisle', name: 'B2 · driving aisle, eye level', position: [8, -5.05, -4.05], target: [-12, -5.5, -4.05], fov: 60, level: -2 },
       { id: 'b2-ramp', name: 'B2 · up the ramp to B1', position: [-16.2, -4.9, 6.9], target: [2, -5.2, 6.9], fov: 60, level: -2 },

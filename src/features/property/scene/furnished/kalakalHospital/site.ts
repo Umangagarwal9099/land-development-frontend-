@@ -1,13 +1,12 @@
-import { PointLight, type Material, type Object3D } from 'three'
+import { DoubleSide, MeshStandardMaterial, PlaneGeometry, PointLight, type Material, type Object3D } from 'three'
 import type { Point2 } from '../../../../../api/types'
 import { PI } from '../kit'
 import { parkedCar } from '../car'
 import { hedge, lawn, shrub, SPECIES, tree } from '../kalakalMall/foliage'
 import { metricBox, rect, slab } from '../kalakalMall/solids'
 import { signLine } from '../kalakalHotel/building'
-import { ambulance } from './ambulance'
 import { rectPoly } from '../basement'
-import { NAME, NAVY, type HospitalCtx } from './building'
+import { crest, NAME, NAVY, type HospitalCtx } from './building'
 import { BACK_Z, BODY, clipHalf, DRIVE, ER, EXIT, FRONTAGE, FRONTAGE_Z, FT, GARDEN, GL, LANE, MAIN, PARK, PLOT, RAMP, TOWER, WALK, WALL_T, YARD } from './plan'
 
 /*
@@ -15,12 +14,12 @@ import { BACK_Z, BODY, clipHalf, DRIVE, ER, EXIT, FRONTAGE, FRONTAGE_Z, FT, GARD
  * boundary: some turn north along the drop-off lane in front of the building, under the
  * porte-cochère, to the exit road; the rest carry on down the drive to the basement ramp, the
  * parking and the service court behind, and round by the aisle to the exit road, which runs back
- * up the north side past the emergency entrance's drive-through bay and out to the road. The back
+ * up the north side past the student drop-off's drive-through bay and out to the road. The back
  * is walled off from the cross road with no gate. Between the lane and the road is
- * the garden: lawns with neem and rain trees, a seating court, and the entrance walk straight to
- * the main doors across a zebra. Behind the building, the covered ramp down to the basements,
- * a row of bays on an aisle off the drive, the service court and the fenced utility yard with
- * the liquid oxygen tank, the transformer and the generator.
+ * the garden: lawns with neem and rain trees, a seating court, the flag pole, and the entrance
+ * walk straight to the main doors across a zebra. Behind the building, the covered ramp down to
+ * the basements, a row of bays on an aisle off the drive, the service court and the fenced
+ * utility yard with the transformer and the generator.
  */
 
 type R = [number, number]
@@ -117,6 +116,7 @@ export function buildSite(ctx: HospitalCtx, p: Object3D) {
   buildPlanting(ctx)
   buildLighting(ctx, p)
   buildDirectory(ctx, p)
+  buildFlags(ctx, p)
 }
 
 /* ---------- kerbs and markings ---------- */
@@ -128,7 +128,7 @@ function buildEdges(ctx: HospitalCtx, p: Object3D) {
   kerbX(ctx, p, LANE.z0, [WALK.x1, EXIT.x0])
   kerbX(ctx, p, LANE.z1, [GARDEN.x0, WALK.x0])
   kerbX(ctx, p, LANE.z1, [WALK.x1, GARDEN.x1])
-  // Along the drive, the exit road (flush at the emergency doors) and the service court.
+  // Along the drive, the exit road (flush at the drop-off's doors) and the service court.
   kerbZ(ctx, p, DRIVE.x1, [LANE.z1, PLOT.z1])
   kerbZ(ctx, p, DRIVE.x1, [RAMP.z1, LANE.z0])
   kerbZ(ctx, p, EXIT.x0, [LANE.z1, PLOT.z1])
@@ -177,7 +177,7 @@ function buildEdges(ctx: HospitalCtx, p: Object3D) {
   const ex = (EXIT.x0 + EXIT.x1) / 2
   for (const z of [-30, -14, 12, 30]) if (within(ctx, ex, z + 1)) arrow(ex, z, 'z')
   bxIn(ctx, p, [EXIT.x0 + 0.2, EXIT.x1 - 0.2], [0.02, 0.025], [PLOT.z1 - 3.0, PLOT.z1 - 2.7], c.lane, false)
-  // The ambulance bay under the emergency canopy: a yellow box on the exit road.
+  // The drop-off bay under its canopy: a yellow box on the exit road.
   for (const [xs, zs] of [
     [[EXIT.x0 + 0.2, EXIT.x0 + 0.32], [ER.z0, ER.z1]],
     [[EXIT.x1 - 0.32, EXIT.x1 - 0.2], [ER.z0, ER.z1]],
@@ -202,8 +202,10 @@ function buildEdges(ctx: HospitalCtx, p: Object3D) {
 
 function buildVehicles(ctx: HospitalCtx, p: Object3D) {
   const { shade } = ctx
-  // The ambulance at the emergency doors, nose to the road; a car setting down at the main doors; one coming in.
-  ambulance(ctx, p, (EXIT.x0 + EXIT.x1) / 2, 0.02, ER.door + 0.6, 0)
+  // A car setting down at the drop-off's doors, nose to the road; one at the main doors; one coming in.
+  const bayX = (EXIT.x0 + EXIT.x1) / 2
+  parkedCar(p, 'crossover', '#e4e5e3', bayX, ER.door + 0.6, 0, 0.02)
+  shade.rect(bayX, 0.03, ER.door + 0.6, 1.9, 4.5, 0, 0.75)
   const dropX = 3.2
   const dropZ = LANE.z0 + 1.25
   parkedCar(p, 'sedan', '#e9eaea', dropX, dropZ, PI / 2, 0.02)
@@ -263,8 +265,8 @@ function buildRamp(ctx: HospitalCtx, p: Object3D) {
 /* ---------- the utility yard ---------- */
 
 /**
- * Liquid oxygen, the transformer and the generator, behind a chain-link fence between the parking
- * bays and the exit road, its gate onto the aisle.
+ * The transformer and the generator, behind a chain-link fence between the parking bays and the
+ * exit road, its gate onto the aisle.
  */
 function buildYard(ctx: HospitalCtx, p: Object3D) {
   const { c, k, shade } = ctx
@@ -277,22 +279,6 @@ function buildYard(ctx: HospitalCtx, p: Object3D) {
   fence([x0, gate[0]], [z1 - 0.02, z1])
   fence([gate[1], x1], [z1 - 0.02, z1])
   for (const [x, z] of [[x0, z1], [x1, z1], [gate[0], z1], [gate[1], z1], [x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]] as const) bx(ctx, p, [x - 0.04, x + 0.04], [GL, 2.45], [z - 0.04, z + 0.04], c.mullion)
-
-  // The liquid oxygen tank on its legs, with the vaporiser banks beside it.
-  const [ox, oz] = [x0 + 1.4, (z0 + z1) / 2 - 0.3]
-  for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) bx(ctx, p, [ox + dx - 0.08, ox + dx + 0.08], [GL, 1.0], [oz + dz - 0.08, oz + dz + 0.08], c.galvanised)
-  k.cyl(p, 1.15, 1.15, 6.2, c.tank, ox, 1.0 + 3.1, oz, 40)
-  k.blob(p, 1.15, c.tank, ox, 7.2, oz, 0.35)
-  k.blob(p, 1.15, c.tank, ox, 1.0, oz, 0.35)
-  for (let i = 0; i < 6; i++) {
-    const vx = ox + 1.75 + (i % 3) * 0.5
-    const vz = oz - 0.9 + Math.floor(i / 3) * 1.4
-    k.box(p, 0.4, 3.4, 0.06, c.galvanised, vx, GL + 1.85, vz)
-    k.box(p, 0.06, 3.4, 0.4, c.galvanised, vx, GL + 1.85, vz)
-  }
-  bx(ctx, p, [ox + 0.3, ox + 3.0], [3.9, 4.0], [oz - 0.05, oz + 0.05], c.galvanised)
-  shade.pool(ox, GL + 0.005, oz, 1.8, 1.8, 0.6)
-  shade.rect(ox + 2.25, GL + 0.005, oz, 1.6, 2.6, 0, 0.5)
 
   // The transformer on its plinth, and the generator in its acoustic enclosure with the stack.
   const tx = x0 + 5.5
@@ -350,7 +336,7 @@ function buildWalls(ctx: HospitalCtx, p: Object3D) {
 
 /* ---------- furniture ---------- */
 
-/** Benches in the seating court and before the outpatient doors, planters on the terrace, cycle stands. */
+/** Benches in the seating court and before the junior school's doors, planters on the terrace and at the main doors, cycle stands. */
 function buildFurniture(ctx: HospitalCtx, p: Object3D) {
   const { c, k, shade, plant } = ctx
   const seat = c.surface('teak', 1, 1)
@@ -372,12 +358,12 @@ function buildFurniture(ctx: HospitalCtx, p: Object3D) {
   bench(cx, COURT.z0 + 0.6, 0)
   bench(cx, COURT.z1 - 0.6, PI)
   bench(COURT.x0 + 0.6, cz, PI / 2)
-  // Before the outpatient doors, where people wait for their cars, and at the lane's edge.
+  // Before the junior school's doors, where parents wait at home time.
   for (const x of [TOWER.x0 + 1.8, TOWER.x1 - 1.8]) bench(x, TOWER.z1 + 4.6, PI)
-  // Round planters along the terrace's edge, either side of the walk.
+  // Round planters along the terrace's edge, either side of the walk, and a pair framing the main doors.
   let seed = 3400
-  for (const x of [-11.6, -1.6, 1.6, 10.6]) {
-    const z = LANE.z0 - 0.9
+  const doors = (MAIN.x0 + MAIN.x1) / 2
+  for (const [x, z] of [[-11.6, LANE.z0 - 0.9], [-1.6, LANE.z0 - 0.9], [1.6, LANE.z0 - 0.9], [10.6, LANE.z0 - 0.9], [doors - 2.6, MAIN.lobby + 1.1], [doors + 2.6, MAIN.lobby + 1.1]] as const) {
     k.cyl(p, 0.55, 0.47, 0.6, c.charcoal, x, GL + 0.3, z, 32)
     k.cyl(p, 0.5, 0.5, 0.02, c.mulch, x, GL + 0.59, z, 24).castShadow = false
     shrub(plant, x, GL + 0.6, z, 0.45, 0.75, seed++, seed % 2 ? 'shrub' : 'hedge')
@@ -390,25 +376,6 @@ function buildFurniture(ctx: HospitalCtx, p: Object3D) {
     for (const dx of [-0.28, 0.28]) k.box(p, 0.05, 0.75, 0.05, c.galvanised, x + dx, GL + 0.375, z)
     k.box(p, 0.61, 0.05, 0.05, c.galvanised, x, GL + 0.75, z)
   }
-  // Wheelchairs parked by the main doors, under the canopy.
-  for (let i = 0; i < 3; i++) wheelchair(ctx, MAIN.x0 + 1.9 + i * 0.75, MAIN.lobby + 1.0, 0)
-}
-
-/** A folding wheelchair: two big wheels, the seat and back in navy, steel frame, footplates. */
-function wheelchair(ctx: HospitalCtx, x: number, z: number, ry: number) {
-  const { c, k } = ctx
-  const g = k.at(x, z, ry, GL)
-  for (const s of [-1, 1]) {
-    const w = k.cyl(g, 0.3, 0.3, 0.03, c.plantDark, s * 0.3, 0.3, -0.05, 24)
-    w.rotation.z = PI / 2
-    const caster = k.cyl(g, 0.07, 0.07, 0.03, c.plantDark, s * 0.22, 0.07, 0.32, 12)
-    caster.rotation.z = PI / 2
-    k.box(g, 0.025, 0.55, 0.025, c.chromeRail, s * 0.23, 0.72, -0.2)
-    k.box(g, 0.025, 0.025, 0.5, c.chromeRail, s * 0.23, 0.48, 0.05)
-  }
-  k.box(g, 0.44, 0.04, 0.42, c.crossBlue, 0, 0.5, 0.05)
-  k.box(g, 0.44, 0.38, 0.03, c.crossBlue, 0, 0.75, -0.2)
-  k.box(g, 0.36, 0.02, 0.12, c.chromeRail, 0, 0.12, 0.38)
 }
 
 /* ---------- planting ---------- */
@@ -479,7 +446,7 @@ function buildLighting(ctx: HospitalCtx, p: Object3D) {
 
 /* ---------- wayfinding ---------- */
 
-/** The monolith at the way in, as in the reference: the name and cross on top, the directions below. */
+/** The monolith at the way in: the crest and the school's name on its head, the directions below. */
 function buildDirectory(ctx: HospitalCtx, p: Object3D) {
   const { c, k, shade } = ctx
   const x = GARDEN.x0 + 2.0
@@ -489,17 +456,67 @@ function buildDirectory(ctx: HospitalCtx, p: Object3D) {
   bx(ctx, p, [x - 1.05, x + 1.05], [GL + 0.2, 4.6], [z - 0.3, z + 0.3], c.charcoal)
   bx(ctx, p, [x - 1.05, x + 1.05], [3.75, 4.6], [z - 0.32, z + 0.32], c.wall)
   k.box(p, 1.7, 2.55, 0.02, c.directory, x, GL + 0.35 + 1.3, z + 0.31, false)
-  // The cross and the name on the white head.
-  k.box(p, 0.12, 0.38, 0.05, c.crossBlue, x - 0.78, 4.18, z + 0.34)
-  k.box(p, 0.38, 0.12, 0.05, c.crossBlue, x - 0.78, 4.18, z + 0.34)
-  const words = NAME.split(' ')
-  words.forEach((line, i) => {
-    const g = signLine(ctx, line, 0.17, 0.02, NAVY)
-    g.scale.setScalar(Math.min(1, 1.45 / (g.userData.width as number)))
-    g.position.set(x + 0.2, 4.27 - i * 0.26, z + 0.33)
+  // The crest and the name on the ivory head.
+  crest(ctx, p, 0.62, x - 0.7, 4.17, z + 0.32)
+  NAME.split(' ').forEach((line, i) => {
+    const g = signLine(ctx, line, 0.15, 0.02, NAVY)
+    g.scale.setScalar(Math.min(1, 1.3 / (g.userData.width as number)))
+    g.position.set(x + 0.25, 4.36 - i * 0.22, z + 0.33)
     p.add(g)
   })
   shade.rect(x, GL + 0.004, z, 2.7, 1.2, 0, 0.55)
+}
+
+/* ---------- flags ---------- */
+
+/** The national flag on its pole on the lawn north of the entrance walk, on a granite plinth, in a gentle ripple. */
+function buildFlags(ctx: HospitalCtx, p: Object3D) {
+  const { c, k, shade } = ctx
+  const [x, z] = [10.9, 38.4]
+  if (!within(ctx, x + 1.9, z + 1)) return
+  bx(ctx, p, [x - 0.7, x + 0.7], [GL - 0.05, GL + 0.25], [z - 0.7, z + 0.7], c.granite)
+  shade.rect(x, GL - 0.04, z, 1.6, 1.6, 0, 0.45)
+  const h = 9
+  k.cyl(p, 0.045, 0.065, h, c.chromeRail, x, GL + 0.25 + h / 2, z, 12)
+  k.cyl(p, 0.08, 0.08, 0.08, c.chromeRail, x, GL + 0.25 + h + 0.04, z, 12)
+  const national = new MeshStandardMaterial({ map: k.tex.painted(384, 256, tricolour), roughness: 0.85, side: DoubleSide })
+  k.mesh(rippled(1.8, 1.2), national, p, x + 0.95, GL + 0.25 + h - 0.7, z).castShadow = true
+}
+
+/** A flag w × h hanging from its hoist at x = −w/2, rippling along its fly. */
+function rippled(w: number, h: number) {
+  const g = new PlaneGeometry(w, h, 24, 6)
+  const pos = g.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const t = (x + w / 2) / w
+    pos.setZ(i, Math.sin(t * 7 + pos.getY(i) * 0.6) * 0.07 * t)
+    pos.setY(i, pos.getY(i) - t * t * 0.08)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** The national flag: saffron, white and green, the navy chakra of 24 spokes in the middle. */
+function tricolour(g: CanvasRenderingContext2D, w: number, h: number) {
+  for (const [i, col] of ['#e8792b', '#f7f6f2', '#13883b'].entries()) {
+    g.fillStyle = col
+    g.fillRect(0, (i * h) / 3, w, h / 3 + 1)
+  }
+  const r = h * 0.14
+  g.strokeStyle = '#1b2f80'
+  g.lineWidth = Math.max(1.5, r * 0.1)
+  g.beginPath()
+  g.arc(w / 2, h / 2, r, 0, Math.PI * 2)
+  g.stroke()
+  g.lineWidth = 1
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    g.beginPath()
+    g.moveTo(w / 2, h / 2)
+    g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r)
+    g.stroke()
+  }
 }
 
 /* ---------- surroundings ---------- */
