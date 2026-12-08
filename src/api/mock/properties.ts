@@ -1,5 +1,6 @@
 import type { Floor, MediaItem, Property, Room } from '../types'
 import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/kalakalHotel/program'
+import { LEVELS as SCHOOL_LEVELS } from '../../features/property/scene/furnished/kalakalHospital/program'
 import { DELUXE_BAYS, DELUXE_LEVEL, DELUXE_MESH_NAMES } from '../../features/property/scene/furnished/kalakalHotel/rooms/plan'
 import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/premiumPlan'
 import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
@@ -1142,16 +1143,15 @@ function kalakalClubhouse(): Property {
 function kalakalHospital(): Property {
   const hospitalLevels = basementFloors()
   // The floors over the ground: each cut away to look into it from the level rail (2.75 m above
-  // its floor), framed on the building's plan. Inside, the building is a bare shell for now (see
-  // features/property/scene/furnished/kalakalHospital/shell.ts): no rooms.
+  // its floor), framed on the building's plan. Inside, the building is a bare shell with the school's space
+  // plan drawn on each floor (features/property/scene/furnished/kalakalHospital/program.ts): no interiors yet.
   const body: [number, number, number, number] = [-11.8, -26, 13.9, 15]
-  hospitalLevels.G.cutY = 0.15 + 2.75
+  hospitalLevels.G.name = SCHOOL_LEVELS[0].title
+  hospitalLevels.G.cutY = SCHOOL_LEVELS[0].cutY
   hospitalLevels.G.focus = body
-  const upperFloors: Floor[] = [
-    { id: id('floor'), name: 'First Floor', level: 1, groupName: 'floor_1', cutY: 4.95 + 2.75, focus: body },
-    { id: id('floor'), name: 'Second Floor', level: 2, groupName: 'floor_2', cutY: 9.15 + 2.75, focus: body },
-    { id: id('floor'), name: 'Third Floor', level: 3, groupName: 'floor_3', cutY: 13.35 + 2.75, focus: body },
-  ]
+  const upperFloors: Floor[] = SCHOOL_LEVELS.slice(1).map((lv) => ({
+    id: id('floor'), name: lv.title, level: lv.level, groupName: `floor_${lv.label}`, cutY: lv.cutY, focus: body,
+  }))
 
   const area = (name: string, meshName: string, [lengthFt, widthFt]: [number, number], description: string, specs: string[], amenities: string[] = []): Room => ({
     id: id('room'), name, kind: 'outdoor', meshName, floorId: null,
@@ -1190,13 +1190,13 @@ function kalakalHospital(): Property {
     thumbnailUrl: placeholderImage('Terranova International School', 205, 800, 500),
     stats: [{ label: 'Plot', value: '4,090 sq yd' }, { label: 'Floors', value: 'B2 + G + 3' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova International School on Plot A-03 in Kallakal, the corner plot facing east onto the 250 ft HMDA master plan road with the 60 ft main avenue along its north side. From the road: an ivory tower with a grid of punched windows in charcoal box surrounds over the junior school\'s entrance; a lower glazed link; the main block, a curtain wall of neutral grey glass held in a deep ivory frame whose top band carries the school\'s crest and name in brushed brass on navy; and the end of the north wing in ivory bands and ribbon glazing. The main entrance is framed by timber-clad piers under the porte-cochère, its timber soffit lit, the school\'s name board on its front edge. Behind the fronts the building is one deep block round a light court with a podium garden, open from the second floor. Inside, every floor is an empty shell — slabs only, no rooms or fittings — ready for its interior to be planned; the lift and stair from the basements open into the main lobby. Traffic runs one way round: in by the entry drive along the south boundary, either along the drop-off lane in front or on to the covered basement ramp, parking and utility yard behind, and out by the exit road down the north side, past the student drop-off\'s drive-through bay. The back is walled off from the cross road.',
+      'Terranova International School on Plot A-03 in Kallakal, the corner plot facing east onto the 250 ft HMDA master plan road with the 60 ft main avenue along its north side. From the road: an ivory tower with a grid of punched windows in charcoal box surrounds over the junior school\'s entrance; a lower glazed link; the main block, a curtain wall of neutral grey glass held in a deep ivory frame whose top band carries the school\'s crest and name in brushed brass on navy; and the end of the north wing in ivory bands and ribbon glazing. The main entrance is framed by timber-clad piers under the porte-cochère, its timber soffit lit, the school\'s name board on its front edge. Behind the fronts the building is one deep block round a light court with a podium garden, open from the second floor. Inside, each floor carries the school\'s space plan — rooms, corridors, stairs and washrooms blocked out in low partitions and lettered with their sizes and areas, no interiors yet: the entrance, administration, pre-primary, multipurpose hall and canteen on the ground floor; grades 1 to 5, the computer lab and the indoor games room on the first; grades 6 to 10 on the second; grades 11 and 12, the science lab and the library on the third. The lift and stair from the basements open into the main lobby. Traffic runs one way round: in by the entry drive along the south boundary, either along the drop-off lane in front or on to the covered basement ramp, parking and utility yard behind, and out by the exit road down the north side, past the student drop-off\'s drive-through bay. The back is walled off from the cross road.',
     highlights: {
       Plot: 'A-03 · 125′ × 294′6″ (4,090 sq yd)', Facing: 'East, onto the 250 ft HMDA road; 60 ft avenue to the north', Structure: '2 basements + ground + 3 floors',
       Height: 'Parapet 18.75 m; name band 20.25 m', Identity: 'Crest and name in brushed brass on navy: the top band, the entrance name board, the gate monolith', Plan: 'Body 25.7 × 41 m round a 12 × 12 m light court', 'Façade': 'Ivory GRC cladding and composite bands, charcoal-bronze frames and window surrounds, neutral grey curtain wall, timber at the entrances',
       Setbacks: 'South 7.25 m (entry drive) · north 5.15 m (exit road) · rear 18.9 m · front 30 m', Access: 'One way: in on the south side, out on the north; no access at the back',
       Parking: '111 bays on B1 and B2 + 7 surface bays',
-      Interior: 'Bare shell on every floor, ready to be planned',
+      Interior: 'Space plan on every floor (stage 1): rooms, sizes and areas; no interiors yet',
       Circulation: 'Bed lift and stair from B2 to the main lobby; a fire stair from the basements',
     },
     model: { kind: 'furnished', design: 'kalakal-hospital' }, floors: [...upperFloors, ...hospitalLevels.floors], rooms,

@@ -10,6 +10,7 @@ import { buildBuilding } from './building'
 import { hospitalMaterials } from './materials'
 import { CANOPY, DRIVE, ER, GARDEN, GL, LANE, MAIN, PARK, PLAN_CENTRE_Z, PLOT, RAMP, TOWER, WALK, YARD } from './plan'
 import { buildShell } from './shell'
+import { buildBlocking } from './blocking'
 import { buildContext, buildSite, SITE } from './site'
 
 export { SITE }
@@ -27,7 +28,8 @@ export { SITE }
  * reference was fitted (its names are the hospital's still).
  *
  * Inside, in the property view, the building is a bare shell (shell.ts): its floor slabs storey
- * by storey and nothing else, ready for an interior to be fitted.
+ * by storey, and on each, while its floor is chosen on the rail, the school's space plan
+ * (program.ts, blocking.ts): low partitions and a lettered plan of rooms, sizes and areas.
  */
 
 type Zone = [x0: number, x1: number, z0: number, z1: number]
@@ -64,6 +66,8 @@ export function buildKalakalHospital(context = true): FurnishedModel {
   buildBuilding(ctx, building)
   // The bare interior behind the façades (property view only).
   const shell = context ? buildShell(ctx, building) : undefined
+  // Stage 1 of the interior: the space plan, each floor's shown only while it is chosen.
+  const blocking = shell ? buildBlocking(k, shell.floors) : undefined
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -125,5 +129,6 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     setZone: (z) => pool.setZone(zone(z)),
     syncLights: () => pool.sync(),
     basement,
+    setView: blocking?.setView,
   }
 }
