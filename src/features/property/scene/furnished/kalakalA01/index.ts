@@ -8,6 +8,7 @@ import { Planting } from '../kalakalMall/foliage'
 import { A01_BASEMENT } from './basement'
 import { buildBuilding } from './building'
 import { a01Materials } from './materials'
+import { buildA01Planning } from './planning'
 import { BLOCK, COURT_REAR, DRIVE, DRUM, EXIT, GL, LAWNS, LIFT, MEET_X, PLAN_CENTRE_Z, PLOT, PORTALS, RETURN } from './plan'
 import { buildContext, buildSite, SITE } from './site'
 
@@ -15,13 +16,9 @@ export { SITE }
 
 /*
  * Terranova Square on commercial Plot A-01: an exterior model of the client's reference design, a
- * multi-storey car park over ground-floor shops. A G+3 block along the road, its decks screened
- * in staggered timber slat panels, with a glazed drum holding the helical ramp standing proud of
- * the front under a deep black crown, the main entrance at its foot; a cream stair tower and a
- * dark lift core close the north end. It sits on the 166′1″ × 165′5″ east-facing plot with the
- * landscaped forecourt in front. Traffic runs one way round it: in by the drive and the vehicle
- * portals to the south, across the connector behind, out by the exit road to the north; the
- * back wall is unbroken. See plan.ts for how the reference was fitted to the plot.
+ * proposed G+4 commercial plan on Plot A-01. The existing exterior, glazed helical-ramp drum,
+ * stair tower, lift core, plot and vehicle circulation are retained. One additional upper level
+ * and interior planning zones are conceptual pending structural, access and life-safety review.
  */
 
 type Zone = [x0: number, x1: number, z0: number, z1: number]
@@ -62,6 +59,7 @@ export function buildKalakalA01(context = true): FurnishedModel {
   const ctx = { k, c, lighting, onPlan: !context, plant: new Planting(c.plants), shade: new Contact(), openings: context ? openingsOf(A01_BASEMENT) : undefined }
 
   buildBuilding(ctx, building)
+  buildA01Planning(building)
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z

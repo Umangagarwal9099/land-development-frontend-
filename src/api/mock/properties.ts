@@ -11,6 +11,7 @@ import { LUXURY_ROOMS, LUXURY_SPACES, luxuryMeshName } from '../../features/prop
 import { SUITE_ROOMS, SUITE_SPACES, suiteMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/suitePlan'
 import { STANDARD_ROOMS, STANDARD_SPACES, standardMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/standardPlan'
 import { SUITES as SUITES_1 } from '../../features/property/scene/furnished/kalakalHotel/first/plan'
+import { a01FloorRecords, a01PlannedRooms } from '../../features/property/scene/furnished/kalakalA01/planning'
 import { areaOf, FLOORS as MALL_FLOORS, isLettable, LEVELS as MALL_LEVELS } from '../../features/property/scene/furnished/kalakalMall/interior/units'
 import { placeholderImage } from './placeholders'
 
@@ -1006,31 +1007,32 @@ function kalakalHotel(): Property {
 }
 
 /**
- * Terranova Square on commercial Plot A-01, Kallakal: the client's reference design, a multi-storey
- * car park over ground-floor shops with a glazed ramp drum, modelled in 3D
- * (features/property/scene/furnished/kalakalA01) as an exterior with its grounds. Areas map to
- * the model's amenity_* hotspots.
+ * Terranova Square on commercial Plot A-01, Kallakal: the existing exterior and site plan with a
+ * conceptual G+4 commercial floor programme. Existing site amenities map to amenity_* hotspots;
+ * planned interior zones are mapped by floor and remain fit-out free.
  */
 function kalakalA01(): Property {
   const a01Levels = basementFloors()
+  const plannedFloors = a01FloorRecords(id)
+  const floors = [...plannedFloors, a01Levels.B1, a01Levels.B2]
   const area = (name: string, meshName: string, [lengthFt, widthFt]: [number, number], description: string, specs: string[], amenities: string[] = []): Room => ({
     id: id('room'), name, kind: 'outdoor', meshName, floorId: null,
     dimensions: { length: lengthFt, width: widthFt, unit: 'ft' }, areaSqft: Math.round(lengthFt * widthFt), description, specs, amenities, media: [],
   })
   const rooms: Room[] = [
-    area('Main Entrance & Ramp Drum', 'amenity_entrance', [20, 12],
-      'The pedestrian entrance at the foot of the glazed drum, on the walk from the road: automatic sliding doors in a black frame open into a round lobby with a terrazzo floor, two lifts and the level directory. Above it the helical ramp turns up through the three decks to the roof behind clear glass, its LED strips lighting the turns at night; the drum\'s deep black crown carries the name.',
-      ['Drum 14.8 m across, glazed full height', 'Automatic sliding doors, 3.6 m frame', 'Two passenger lifts', 'Helical ramp, three turns, one deck to a turn'],
-      ['Lobby benches', 'Cycle stands outside']),
-    area('Shopfronts', 'amenity_shops', [45, 13],
-      'Four shops under the decks along the front, and a fifth south of the drum: full-height clear glass in black frames between charcoal piers, a glazed door in each, and planters along the paving in front. The café south of the drum has its lit name box on the charcoal fascia; the four others are unbranded.',
-      ['Shopfronts 3.15 m high, 5 m deep shops', 'Charcoal aluminium composite fascia and piers', 'Backlit café sign'], ['Retail', 'Café']),
+    area('Existing Entrance & Ramp Drum', 'amenity_entrance', [20, 12],
+      'Existing pedestrian entrance and glazed helical-ramp drum retained from the Terranova Square reference design. The entrance connects to the proposed ground-floor lobby; the vehicle ramp remains an existing constraint and is excluded from tenant area where it passes through upper levels.',
+      ['Existing glazed drum, 14.8 m across', 'Existing helical ramp through the current decks', 'Ground-floor lobby allocation is conceptual'],
+      ['Public entrance', 'Vertical circulation subject to access review']),
+    area('Existing Ground-Level Frontage', 'amenity_shops', [45, 13],
+      'The existing ground-level glazed frontage is retained in the exterior model. Its internal use is subject to the revised ground-floor lobby and facilities plan; no new shop interior or fit-out is included.',
+      ['Existing façade retained', 'Internal planning shown separately by floor']),
     area('Forecourt & Lawns', 'amenity_forecourt', [136, 39],
       'The landscaped forecourt between the building and the road: flamed granite paving with an entrance walk straight to the drum\'s doors, between two lawns edged in granite and planted with neem and a rain tree, low hedges along the walk, benches and bollard lights.',
       ['Flamed granite paving', 'Granite-edged lawns with neem and rain trees', 'Bollard lighting along the walk', 'Stainless bollards on the road edge'], ['Seating', 'Shade trees']),
     area('Vehicle Entry & Exit', 'amenity_parking', [20, 32],
       'One way round the block: in off the HMDA road down a 5.7 m entry drive along the south boundary to the entry and exit portals in the block\'s south end, each under a striped height bar either side of a kerbed island with the parking sign; then across the connector behind the block and out up the 4.2 m exit road along the north boundary to a give-way line at the road.',
-      ['Two portals, 3.6 m wide, 2.75 m clear', 'Height bars at 2.4 m', 'One-way 5.7 m entry drive and 4.2 m exit road', 'Speed tables at the way in and the way out', 'No access from the cross road'], ['Multi-level parking', 'Drop-off on the entry drive']),
+      ['Two portals, 3.6 m wide, 2.75 m clear', 'Height bars at 2.4 m', 'One-way 5.7 m entry drive and 4.2 m exit road', 'Speed tables at the way in and the way out', 'No access from the cross road'], ['Existing basement parking; capacity subject to revalidation', 'Drop-off on the entry drive']),
     area('Service Court & Utility Yard', 'amenity_service', [143, 37],
       'Behind the block: a 6.5 m connector from the entry drive to the exit road, past the roller-shuttered service rooms in the rear wall; beyond it a lawn with rain trees and the fenced substation and generator yard in the north-west corner, all closed off from the cross road by an unbroken boundary wall.',
       ['Service connector, one way, drive to exit road', 'Transformer and DG set in a fenced yard', 'Roller-shuttered stores at the rear', 'Unbroken rear boundary wall'], ['Substation', 'Service access']),
@@ -1040,20 +1042,22 @@ function kalakalA01(): Property {
     basementArea(a01Levels.B2, -2, [159, 119], 31,
       'The lower basement, reached by the ramp along the back wall and laid out like B1, with its green level band; where the ramps from the ground stand on B1, B2 has a lane and a row of parallel bays. The fire pump room is in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'Two lifts and a stair to the drum lobby']),
+    ...a01PlannedRooms(plannedFloors),
   ]
   return {
     id: 'p_kalakal_a01', slug: 'kalakal-a01', name: 'Terranova Square', type: 'commercial', location: 'Kallakal, NH-44',
-    tagline: 'Shops and a multi-storey car park behind a timber screen, with a glazed ramp drum, on the HMDA road frontage',
+    tagline: 'A proposed G+4 commercial office and food-court plan on Plot A-01',
     thumbnailUrl: placeholderImage('Terranova Square', 160, 800, 500),
-    stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 3' }, { label: 'Facing', value: 'East' }],
+    stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 4 (proposed)' }, { label: 'Facing', value: 'East' }],
     description:
-      'A commercial building on Plot A-01 in Kallakal, facing east onto the 250 ft HMDA master plan road: shops on the ground floor and three parking decks above. The long block runs parallel to the road, its decks screened in vertical thermowood slats hung in staggered panels, some flush, some forward, with mid-grey infill panels and open bays among them between exposed concrete slab edges. A fully glazed drum holding the helical ramp stands proud of the front under a deep black crown with black returns either side, the main entrance at its foot. A cream stair tower with a tall glazed slit and a dark grey lift core close the north end. Traffic runs one way round the block: cars come in off the HMDA road down a drive along the south boundary to the portals in the block\'s south end, cross behind the block on a connector and leave by an exit road along the north boundary. The back of the plot is walled the full width, with no gate onto the cross road.',
+      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. This model shows functional room allocation and circulation only; it does not include interiors, furniture, finishes, decoration or food-service equipment.',
     highlights: {
-      Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: '2 basements + ground (shops) + 3 parking decks',
-      Height: 'Parapet 15.15 m; drum crown 16.75 m', Plan: 'Block 38.8 × 17.2 m; ramp drum 14.8 m across', 'Façade': 'Thermowood slat screen, charcoal and grey composite, clear glass',
-      Setbacks: 'South 6.7 m (entry drive) · north 5.1 m (exit road) · rear 12.8 m · front 20.4 m', Parking: 'About 80 cars on three decks, 59 on B1 and B2',
+      Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: 'Existing 2 basements + G+3; one upper floor proposed',
+      'Proposed programme': 'Ground lobby · multi-tenant offices on 1–2 · Company A on 3 · food court on 4',
+      Height: 'Proposed parapet 18.35 m; drum crown 19.95 m', Plan: 'Block 38.8 × 17.2 m; existing ramp drum 14.8 m across', 'Façade': 'Existing timber-screen, composite panels and glazing retained',
+      Setbacks: 'South 6.7 m (entry drive) · north 5.1 m (exit road) · rear 12.8 m · front 20.4 m', Parking: 'Existing basement parking provisionally retained; capacity to be revalidated after reprogramming',
     },
-    model: { kind: 'furnished', design: 'kalakal-a01' }, floors: a01Levels.floors, rooms,
+    model: { kind: 'furnished', design: 'kalakal-a01' }, floors, rooms,
     // Camera positions in scene metres: +z east (the HMDA road), +x north. The drum is centred at (-5.6, 6.6).
     presets: [
       { id: 'reference', name: 'As in the reference', position: [-13, 1.7, 40], target: [2, 7, 3], fov: 52 },
@@ -1070,6 +1074,11 @@ function kalakalA01(): Property {
       { id: 'drum', name: 'Ramp drum, close-up', position: [3, 2, 22], target: [-5.6, 8.5, 6], fov: 45 },
       { id: 'screen', name: 'Timber screen, close-up', position: [14, 3, 14], target: [10, 8.5, 5], fov: 45 },
       { id: 'top', name: 'Plan view', position: [0, 130, -0.01], target: [0, 0, 0] },
+      { id: 'g-space-plan', name: 'Ground floor · space plan', position: [2, 42, 18], target: [0, 0.15, -3.8], fov: 42, level: 0 },
+      { id: '1-space-plan', name: 'First floor · multi-tenant plan', position: [2, 44, 18], target: [0, 4.35, -3.8], fov: 42, level: 1 },
+      { id: '2-space-plan', name: 'Second floor · multi-tenant plan', position: [2, 46, 18], target: [0, 7.55, -3.8], fov: 42, level: 2 },
+      { id: '3-space-plan', name: 'Third floor · Company A plan', position: [2, 48, 18], target: [0, 10.75, -3.8], fov: 42, level: 3 },
+      { id: '4-space-plan', name: 'Fourth floor · food court plan', position: [2, 50, 18], target: [0, 13.95, -3.8], fov: 42, level: 4 },
       { id: 'b1', name: 'B1 · overview', position: [38, 22, 26], target: [0, -3.3, -6], level: -1 },
       { id: 'b1-ramp', name: 'B1 · down the IN ramp', position: [-14.4, 1.7, -7.7], target: [5, -3.0, -7.7], fov: 60, level: -1 },
       { id: 'b1-aisle', name: 'B1 · north aisle, eye level', position: [-14, -1.75, 6.3], target: [12, -2.2, 6.3], fov: 60, level: -1 },

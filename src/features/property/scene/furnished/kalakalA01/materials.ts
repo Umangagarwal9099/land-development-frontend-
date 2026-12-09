@@ -45,50 +45,13 @@ const thermowood: Paint = (g, w, h) => {
   }
 }
 
-/**
- * One 7.5 m bay of a parking deck seen through the screen, one storey high: the soffit with its
- * battens of light, a column at each end, the floor's painted bay lines, all falling into shadow
- * towards the back.
- */
+/** A neutral, unlit shell behind the screen; no parking markings or interior fit-out are shown. */
 const deck: Paint = (g, w, h) => {
   const bg = g.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#5d5e5f')
-  bg.addColorStop(0.18, '#3a3b3c')
-  bg.addColorStop(0.75, '#2a2b2c')
-  bg.addColorStop(1, '#4a4a49')
+  bg.addColorStop(0, '#565857')
+  bg.addColorStop(1, '#3f4140')
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
-  const m = w / 7.5
-  // Battens of light along the soffit, the beams' shadows between them.
-  for (let x = 0; x < w; x += m * 2.5) {
-    g.fillStyle = 'rgba(20,20,22,.5)'
-    g.fillRect(x, 0, m * 0.35, h * 0.14)
-  }
-  for (let x = m * 0.6; x < w; x += m * 1.25) {
-    g.fillStyle = '#f3f6f4'
-    g.fillRect(x, h * 0.07, m * 0.55, h * 0.025)
-    const gl = g.createRadialGradient(x + m * 0.27, h * 0.09, 2, x + m * 0.27, h * 0.09, h * 0.3)
-    gl.addColorStop(0, 'rgba(230,240,236,.35)')
-    gl.addColorStop(1, 'rgba(230,240,236,0)')
-    g.fillStyle = gl
-    g.fillRect(x - h * 0.3, 0, m * 0.55 + h * 0.6, h * 0.45)
-  }
-  // Columns at 7.5 m, three bays apart, lit on one side.
-  for (let x = m * 0.0; x < w; x += m * 7.5) {
-    const cg = g.createLinearGradient(x, 0, x + m * 0.45, 0)
-    cg.addColorStop(0, '#8d8d8a')
-    cg.addColorStop(0.6, '#6c6c69')
-    cg.addColorStop(1, '#3f3f3e')
-    g.fillStyle = cg
-    g.fillRect(x, h * 0.12, m * 0.45, h * 0.88)
-    g.fillStyle = '#d6b23a'
-    g.fillRect(x, h * 0.84, m * 0.45, h * 0.04)
-  }
-  // The floor: worn concrete, white bay lines receding.
-  g.fillStyle = 'rgba(120,120,116,.6)'
-  g.fillRect(0, h * 0.84, w, h * 0.16)
-  g.fillStyle = 'rgba(235,235,230,.55)'
-  for (let x = m * 0.2; x < w; x += m * 2.5) g.fillRect(x, h * 0.86, 3, h * 0.14)
 }
 
 /** Shop fascia lightboxes: white names on charcoal, one shop per part of the canvas. */
@@ -111,9 +74,9 @@ const directory: Paint = (g, w, h) => {
   g.fillStyle = '#ffffff'
   g.textAlign = 'left'
   g.textBaseline = 'middle'
-  const rows = [['R', 'ROOF'], ['P3', 'PARKING'], ['P2', 'PARKING'], ['P1', 'PARKING'], ['G', 'SHOPS · LOBBY']]
+  const rows = [['4', 'FOOD COURT'], ['3', 'COMPANY A'], ['2', 'OFFICES'], ['1', 'OFFICES'], ['G', 'LOBBY']]
   rows.forEach(([lv, what], i) => {
-    const y = h * (0.14 + i * 0.18)
+    const y = h * (0.1 + i * 0.18)
     g.font = `800 ${Math.round(h * 0.11)}px Helvetica, Arial, sans-serif`
     g.fillStyle = '#e1b12c'
     g.fillText(lv, w * 0.1, y)
@@ -126,9 +89,8 @@ const directory: Paint = (g, w, h) => {
 /* ---------- materials ---------- */
 
 /**
- * Plot A-01's finishes: the hotel's palette (itself the mall's: glass, aluminium, paving,
- * asphalt, planting, lamps, signage), plus the timber screen, the panels, the black of the drum
- * and the parking decks seen behind the slats.
+ * Plot A-01's existing exterior palette, plus the timber screen, the panels, the black of the drum
+ * and a neutral empty shell behind the slats.
  */
 export function a01Materials(k: Kit, lighting: Lighting) {
   const base = hotelMaterials(k, lighting)
@@ -156,8 +118,8 @@ export function a01Materials(k: Kit, lighting: Lighting) {
     slabEdge: std({ color: '#a9a7a2', roughness: 0.88 }),
     /** Cream render on the stair tower. */
     render,
-    /** The parking decks behind the screen; their lights glow at night. */
-    deck: lighting.glow(std({ map: deckMap, emissive: '#ffffff', emissiveMap: deckMap, emissiveIntensity: 0.55, roughness: 0.95 }), 0.15),
+    /** Neutral unlit building shell behind the screen; the floor plan carries the proposed uses. */
+    deck: std({ map: deckMap, roughness: 0.95 }),
     /** The ramp's LED strip and the lobby's backlit boards. */
     fascia: lighting.glow(std({ map: tex(2048, 128, fascia), emissive: '#ffffff', emissiveMap: tex(2048, 128, fascia), emissiveIntensity: 0.9, roughness: 0.4 }), 0.15),
     directory: lighting.glow(std({ map: tex(256, 512, directory), emissive: '#ffffff', emissiveMap: tex(256, 512, directory), emissiveIntensity: 0.8, roughness: 0.4 }), 0.3),

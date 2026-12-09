@@ -11,7 +11,7 @@ import { slab } from '../kalakalMall/solids'
 import { channelLetter } from '../kalakalHotel/building'
 import { SHOP_NAMES, type A01Materials } from './materials'
 import {
-  BLOCK, circle, clipHalf, DOOR_T, DRUM, footprint, GL, GLASS_T, L1, L2, L3, LIFT, MEET_T, MEET_X, PARAPET, perDeg, polar, PORTAL_H, PORTALS, radial, RETURN, ROOF, SLAB, STAIR,
+  BLOCK, circle, clipHalf, DOOR_T, DRUM, footprint, GL, GLASS_T, L1, L2, L3, L4, LIFT, MEET_T, MEET_X, PARAPET, perDeg, polar, PORTAL_H, PORTALS, radial, RETURN, ROOF, SLAB, STAIR,
 } from './plan'
 
 export interface A01Ctx {
@@ -192,11 +192,12 @@ const FIN_OUT = 0.45
 /** The decks' interiors are seen this far behind the screen. */
 const DECK_D = -2.2
 
-/** The storeys the screen covers: each deck, the top one carried on up to hide the roof. */
+/** The existing levels and one proposed upper floor, all kept behind the timber screen. */
 const TIERS: R[] = [
   [L1 + 0.05, L2 - SLAB],
   [L2 + 0.05, L3 - SLAB],
-  [L3 + 0.05, PARAPET],
+  [L3 + 0.05, L4 - SLAB],
+  [L4 + 0.05, PARAPET],
 ]
 type Panel = 'flat' | 'deep' | 'grey' | 'open'
 
@@ -209,8 +210,8 @@ type Panel = 'flat' | 'deep' | 'grey' | 'open'
 function screen(parts: Parts, f: Face, s0: number, s1: number, seed: number) {
   const r = rng(seed)
   // The first deck's edge goes with the ground floor below it (see buildFaces).
-  for (const lv of [L2, L3, ROOF]) fbox(parts.slab, f, [s0, s1], [lv - SLAB, lv + 0.05], [DECK_D, 0.02])
-  for (const [y0, y1] of [[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, ROOF - SLAB]] as R[]) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
+  for (const lv of [L2, L3, L4, ROOF]) fbox(parts.slab, f, [s0, s1], [lv - SLAB, lv + 0.05], [DECK_D, 0.02])
+  for (const [y0, y1] of [[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
   // The parapet behind the top tier, and its black coping over the panels.
   fbox(parts.charcoal, f, [s0, s1], [ROOF + 0.05, PARAPET], [-0.35, -0.1])
   fbox(parts.black, f, [s0, s1], [PARAPET, PARAPET + 0.08], [-0.4, PROUD.deep + SLAT.d + 0.08])
@@ -420,7 +421,7 @@ function buildDrum(ctx: A01Ctx, parent: Object3D) {
     drumBox(k, parent, t, r + 0.04, 0.07, PARAPET - low, 0.2, (PARAPET + low) / 2, c.aluminium)
   }
   // Transoms at the deck levels and a sill, as black bands round the glass.
-  for (const y of [GL, L1, L2, L3, ROOF]) {
+  for (const y of [GL, L1, L2, L3, L4, ROOF]) {
     arcBand(transom, r + 0.13, -GLASS_T, GLASS_T, y, y + (y === GL ? 0.15 : 0.1), false)
     annulus(transom, r - 0.02, r + 0.13, -GLASS_T, GLASS_T, y + (y === GL ? 0.15 : 0.1), true)
   }
@@ -567,9 +568,9 @@ function buildLobby(ctx: A01Ctx, parent: Object3D) {
 }
 
 /**
- * The helical ramp: three turns from the first deck to the roof, one deck to a turn, round a
- * concrete core; a concrete upstand at its outer edge with an LED strip under it, so the turns
- * read through the glass as rising bands, lit at night.
+ * The existing helical ramp: three turns from the first deck to level 4, round a concrete core.
+ * It is excluded from tenant area; its continued use with the proposed office and food-court
+ * programme requires structural, access and fire-life-safety review.
  */
 function buildHelix(ctx: A01Ctx, parent: Object3D) {
   const { c, k } = ctx
@@ -601,7 +602,7 @@ function buildHelix(ctx: A01Ctx, parent: Object3D) {
   deck.mesh(c.rampDeck, parent, 'helix_deck')
   conc.mesh(c.slabEdge, parent, 'helix_concrete')
   led.mesh(c.led, parent, 'helix_led', false)
-  k.cyl(parent, rIn, rIn, PARAPET - 0.3 - L1, c.slabEdge, DRUM.x, (PARAPET - 0.3 + L1) / 2, DRUM.z, 48)
+  k.cyl(parent, rIn, rIn, L4 - 0.3 - L1, c.slabEdge, DRUM.x, (L4 - 0.3 + L1) / 2, DRUM.z, 48)
 }
 
 export const NAME = 'TERRANOVA SQUARE'
@@ -658,18 +659,18 @@ function buildStair(ctx: A01Ctx, parent: Object3D) {
   const north = { o: [x1 - 0.12, z1 - 0.4], u: [0, -1], n: [1, 0], len: z1 - z0 - 0.8 } satisfies Face
   fplane(glass, north, [0, north.len], [GL, top - 0.7], 0)
   for (let s = 0; s <= north.len + 1e-6; s += north.len / 3) fbox(frame, north, [s - 0.035, s + 0.035], [GL, top - 0.7], [-0.05, 0.12])
-  for (const y of [GL, L1, L2, L3, ROOF, top - 0.75]) fbox(frame, north, [0, north.len], [y, y + 0.06], [-0.05, 0.12])
+  for (const y of [GL, L1, L2, L3, L4, ROOF, top - 0.75]) fbox(frame, north, [0, north.len], [y, y + 0.06], [-0.05, 0.12])
   fbox(frame, north, [0.4, 1.4], [GL, GL + 2.3], [0.02, 0.08])
   // The slit: glass in a black frame, a glazed door at its foot.
   const east = { o: [slit[0], z1 - 0.1], u: [1, 0], n: [0, 1], len: slit[1] - slit[0] } satisfies Face
   fplane(glass, east, [0, east.len], [GL, top - 0.9], 0)
   for (const s of [0, east.len]) fbox(frame, east, [s - 0.04, s + 0.04], [GL, top - 0.9], [-0.05, 0.08])
-  for (const y of [GL, GL + 2.3, L2, ROOF]) fbox(frame, east, [0, east.len], [y, y + 0.06], [-0.05, 0.08])
+  for (const y of [GL, GL + 2.3, L2, L4, ROOF]) fbox(frame, east, [0, east.len], [y, y + 0.06], [-0.05, 0.08])
   glass.mesh(c.shopGlass, parent, 'stair_glass', false)
   frame.mesh(c.aluminium, parent, 'stair_frames')
 
   // Inside: dog-leg flights between landings at each level and half level, seen through the glass.
-  const levels = [GL, L1, L2, L3, ROOF]
+  const levels = [GL, L1, L2, L3, L4]
   const flight = (x: number, ya: number, yb: number, za: number, zb: number) => {
     const len = Math.hypot(yb - ya, zb - za)
     const m = k.box(parent, 1.2, 0.2, len, c.slabEdge, x, (ya + yb) / 2 - 0.1, (za + zb) / 2)
@@ -698,7 +699,7 @@ function buildLiftCore(ctx: A01Ctx, parent: Object3D) {
   box(core, [x0, x1], [GL, top], [z0, z1])
   core.mesh(c.greyPanel, parent, 'lift_core')
   const joints = new Tris()
-  for (const y of [L1, L2, L3, ROOF, (GL + L1) / 2]) box(joints, [x0 - 0.01, x1 + 0.01], [y - 0.012, y + 0.012], [z0 - 0.01, z1 + 0.01])
+  for (const y of [L1, L2, L3, L4, ROOF, (GL + L1) / 2]) box(joints, [x0 - 0.01, x1 + 0.01], [y - 0.012, y + 0.012], [z0 - 0.01, z1 + 0.01])
   joints.mesh(c.black, parent, 'lift_joints', false)
   ctx.k.box(parent, x1 - x0 + 0.1, 0.08, z1 - z0 + 0.1, c.black, (x0 + x1) / 2, top + 0.04, (z0 + z1) / 2)
 }

@@ -9,10 +9,10 @@ import type { Point2 } from '../../../../../api/types'
  * plot centre. The reference design, a multi-storey car park with shops below, is fitted to the
  * plot like this:
  *
- *   a long G+3 block parallel to the road, its three parking decks screened in vertical timber
- *   slats hung in staggered panels between grey slab edges, with dark storefronts below. A fully
- *   glazed drum holding the helical ramp stands proud of the front, under a deep black crown with
- *   black returns either side; the main entrance is at its foot. A cream stair tower and a dark
+ *   the existing G+3 block is extended by one proposed upper level, keeping the timber-screened
+ *   elevation and slab rhythm. The ground storefronts and three existing decks are reprogrammed.
+ *   A fully glazed drum holding the helical ramp stands proud of the front, under a deep black
+ *   crown with black returns either side; the main entrance is at its foot. A cream stair tower and a dark
  *   lift core close the north end of the front, the stair's end wall glazed.
  *
  *   block:    38.8 m along the road × 17.2 m deep; south setback 6.7 m (the entry drive), north
@@ -23,8 +23,8 @@ import type { Point2 } from '../../../../../api/types'
  *             road on the north side. The back is walled the full width of the plot: nothing
  *             opens onto the cross road.
  *   drum:     7.4 m radius, centred 1.8 m in front of the block's face, so it stands 9.2 m proud
- *   levels:   ground +0.15 (shops), decks +4.35, +7.55, +10.75, roof +13.95, parapet +15.15;
- *             the drum's crown to +16.75
+ *   levels:   ground +0.15, existing decks +4.35, +7.55, +10.75, proposed fourth floor +13.95,
+ *             roof +17.15, parapet +18.35; the drum's crown to +19.95
  */
 
 export const FT = 0.3048
@@ -43,18 +43,19 @@ export const PLAN_CENTRE_Z = (2 * PLOT.z0 + FRONTAGE_Z(PLOT.x0) + FRONTAGE_Z(PLO
 /** The block's footprint, to the face of its slab edges. */
 export const BLOCK = { x0: -18.6, x1: 20.2, z0: -12.4, z1: 4.8 }
 
-/** Floor levels: ground, the three parking decks, the roof, and the top of the parapet. */
+/** Ground, three existing decks, one proposed level, then the new roof and parapet. */
 export const GL = 0.15
 export const L1 = 4.35
 export const L2 = 7.55
 export const L3 = 10.75
-export const ROOF = 13.95
-export const PARAPET = 15.15
+export const L4 = 13.95
+export const ROOF = 17.15
+export const PARAPET = 18.35
 /** Slab edges: this deep below each level, and a little proud above it. */
 export const SLAB = 0.3
 
 /** The glazed ramp drum: centre, glass radius, and its crown. */
-export const DRUM = { x: -5.6, z: 6.6, r: 7.4, crown0: PARAPET, crown1: 16.75 }
+export const DRUM = { x: -5.6, z: 6.6, r: 7.4, crown0: PARAPET, crown1: PARAPET + 1.6 }
 /**
  * Angles round the drum in degrees: 0 is east (the road), +90 north, −90 south. The glass runs
  * between ±GLASS_T; black returns run on from there to where the drum meets the block's face.
@@ -67,8 +68,8 @@ export const DOOR_T = 14
 export const RETURN = 1.2
 
 /** The stair tower (cream render, its north end glazed) and the dark lift core beside it. */
-export const STAIR = { x0: BLOCK.x1 - 3.2, x1: BLOCK.x1, z0: -1.6, z1: BLOCK.z1 + 0.5, top: 16.2 }
-export const LIFT = { x0: 16.6, x1: STAIR.x0, z0: 1.4, z1: BLOCK.z1 + 0.3, top: 15.9 }
+export const STAIR = { x0: BLOCK.x1 - 3.2, x1: BLOCK.x1, z0: -1.6, z1: BLOCK.z1 + 0.5, top: PARAPET + 1.05 }
+export const LIFT = { x0: 16.6, x1: STAIR.x0, z0: 1.4, z1: BLOCK.z1 + 0.3, top: PARAPET + 0.75 }
 
 /** The entry drive along the south boundary, one way in, and the vehicle portals in the block's south end. */
 export const DRIVE = { x0: PLOT.x0 + 0.23, x1: -19.3 }
