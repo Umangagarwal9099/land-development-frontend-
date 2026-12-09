@@ -332,16 +332,20 @@ export function shellChair(a: SA, p: Object3D, x: number, z: number, ry: number,
   p.add(c)
   const sy = 0.45 * k
   for (const [lx, lz] of [[-0.19, 0.17], [0.19, 0.17], [-0.19, -0.17], [0.19, -0.17]]) {
-    const leg = new Mesh(new CylinderGeometry(0.011 * k + 0.003, 0.011 * k + 0.003, sy - 0.02, 8), legs)
-    leg.position.set(lx * k, (sy - 0.02) / 2, lz * k)
-    leg.rotation.set(lz > 0 ? 0.06 : -0.06, 0, lx > 0 ? -0.06 : 0.06)
+    const height = sy - 0.02
+    const leg = new Mesh(new CylinderGeometry(0.012 * k, 0.014 * k, height, 12), legs)
+    leg.position.set(lx * k, height / 2 + 0.01, lz * k)
+    leg.rotation.set(lz > 0 ? 0.1 : -0.1, 0, lx > 0 ? -0.08 : 0.08)
     c.add(leg)
   }
-  // The seat, dished, and the back rising from it in one shell.
+  for (const side of [-1, 1]) {
+    h.box(c, 0.3 * k, 0.014 * k, 0.014 * k, legs, 0, sy - 0.05 * k, side * 0.17 * k)
+    h.box(c, 0.014 * k, 0.014 * k, 0.28 * k, legs, side * 0.19 * k, sy - 0.05 * k, 0)
+  }
   h.soft(c, 0.44 * k, 0.03, 0.42 * k, 0.012, shell, 0, sy, 0.01)
   const back = h.soft(c, 0.42 * k, 0.36 * k, 0.03, 0.012, shell, 0, sy + 0.2 * k, -0.2 * k)
   back.rotation.x = -0.14
-  h.soft(c, 0.36 * k, 0.04, 0.03, 0.01, shell, 0, sy + 0.04, -0.2 * k)
+  h.soft(c, 0.34 * k, 0.025 * k, 0.026, 0.01, shell, 0, sy + 0.045 * k, -0.2 * k)
   return c
 }
 

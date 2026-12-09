@@ -1,4 +1,4 @@
-import { Group, type Material } from 'three'
+import { Group, LatheGeometry, Mesh, RingGeometry, Vector2, type Material } from 'three'
 import { CEIL, JUNIOR_WC, LKG, NURSERY, UKG, WT, XA, XB, type R } from './plan'
 import {
   PI, box3, card, clock, desk, doorway, floorOf, light, onWall, partition, shellChair, switchBy, table, tallCupboard, taskChair, tileCeiling, toggle, whiteboard, type SA,
@@ -287,11 +287,19 @@ export function buildJuniorWC(a: SA) {
     dl.userData.label = 'Cubicle door'
     dl.userData.openAngle = -1.5
     h.box(dl, cw - 0.14, 0.95, 0.02, s.laminateSky, (cw - 0.14) / 2, 0.475, 0).userData.front = true
-    // The pan: child-height, 300 mm to the rim, a low cistern behind it.
-    h.soft(g, 0.32, 0.27, 0.46, 0.1, x.porcelain, cx, a.fl + 0.135, z0 + 0.32)
-    h.soft(g, 0.33, 0.02, 0.4, 0.08, x.porcelain, cx, a.fl + 0.28, z0 + 0.34)
-    h.box(g, 0.38, 0.4, 0.16, x.porcelain, cx, a.fl + 0.45, z0 + 0.08)
-    h.box(g, 0.06, 0.02, 0.04, x.chrome, cx, a.fl + 0.66, z0 + 0.1)
+    // A compact child-height pan, open seat rim and concealed flush tank.
+    h.soft(g, 0.32, 0.24, 0.46, 0.1, x.porcelain, cx, a.fl + 0.12, z0 + 0.32)
+    const seat = new Mesh(new RingGeometry(0.1, 0.15, 32), x.porcelain)
+    seat.position.set(cx, a.fl + 0.25, z0 + 0.35)
+    seat.rotation.x = -PI / 2
+    seat.scale.y = 1.16
+    seat.castShadow = true
+    seat.receiveShadow = true
+    g.add(seat)
+    h.soft(g, 0.34, 0.36, 0.15, 0.035, x.porcelain, cx, a.fl + 0.47, z0 + 0.08)
+    h.soft(g, 0.12, 0.065, 0.012, 0.012, x.chrome, cx, a.fl + 0.55, z0 + 0.16)
+    h.cyl(g, 0.025, 0.025, 0.012, x.chrome, cx - 0.025, a.fl + 0.55, z0 + 0.16, 16)
+    h.cyl(g, 0.025, 0.025, 0.012, x.chrome, cx + 0.025, a.fl + 0.55, z0 + 0.16, 16)
     h.cyl(g, 0.05, 0.05, 0.1, x.paper, c0 + 0.1, a.fl + 0.45, z0 + 0.5, 14).rotation.z = PI / 2
   }
   // The trough basin along the inner wall, three sensor taps, mirrors over it at a child's height.
@@ -300,8 +308,18 @@ export function buildJuniorWC(a: SA) {
   h.span(g, s.solid, x1 - 0.48, x1, a.fl + 0.5, a.fl + 0.56, tz0, tz1)
   h.span(g, s.solid, x1 - 0.48, x1 - 0.46, a.fl + 0.35, a.fl + 0.56, tz0, tz1)
   h.span(g, x.porcelain, x1 - 0.42, x1 - 0.06, a.fl + 0.53, a.fl + 0.561, tz0 + 0.1, tz1 - 0.1)
+  const bowl = new LatheGeometry(
+    [new Vector2(0, 0.005), new Vector2(0.08, 0.008), new Vector2(0.13, 0.025), new Vector2(0.15, 0.06), new Vector2(0.16, 0.065), new Vector2(0.15, 0.045), new Vector2(0.1, 0.015), new Vector2(0, 0.01)],
+    28,
+  )
   for (let i = 0; i < 3; i++) {
     const tz = tz0 + 0.45 + i * 0.8
+    const sink = new Mesh(bowl, x.porcelain)
+    sink.position.set(x1 - 0.24, a.fl + 0.53, tz)
+    sink.scale.z = 1.15
+    sink.castShadow = true
+    sink.receiveShadow = true
+    g.add(sink)
     const tap = toggle(g, `junior_tap_${i}`, 'Tap', false, () => {})
     tap.position.set(x1 - 0.05, a.fl + 0.72, tz)
     h.box(tap, 0.14, 0.03, 0.03, x.chrome, -0.07, 0, 0).userData.front = true

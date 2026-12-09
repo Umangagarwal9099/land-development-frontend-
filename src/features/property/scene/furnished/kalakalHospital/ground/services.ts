@@ -1,5 +1,4 @@
-import { CylinderGeometry, Group, Mesh, type Material } from 'three'
-import { wc } from '../../kalakalHotel/ground/washrooms'
+import { CylinderGeometry, Group, LatheGeometry, Mesh, RingGeometry, Vector2, type Material } from 'three'
 import { L1 } from '../plan'
 import { BOYS_WC, CEIL, ELECTRICAL, GIRLS_WC, STAFF_WC, WATER, WT, XA, XB, ZP, ZR, riserOf, type R, type Stair } from './plan'
 import { PI, box3, cabinetDoor, card, door, doorway, floorOf, light, onWall, switchBy, tileCeiling, toggle, type SA } from './parts'
@@ -29,6 +28,32 @@ interface WashroomSpec {
   /** The vanity on the x0 (west) or x1 (east) wall, between z's; its basins. */
   vanity: { side: 'x0' | 'x1'; z0: number; z1: number; basins: number }
   urinals?: { x: number; z: number[] }
+}
+
+function schoolWC(a: SA, name: string) {
+  const { h, g, x: m } = a
+  const at = new Group()
+  at.position.set(0, a.fl + 0.4, 0)
+  at.rotation.y = PI / 2
+  g.add(at)
+  h.soft(at, 0.36, 0.3, 0.54, 0.12, m.porcelain, 0, -0.05, 0.27)
+  h.soft(at, 0.37, 0.025, 0.46, 0.1, m.porcelain, 0, 0.11, 0.3)
+  const seat = new Mesh(new RingGeometry(0.14, 0.19, 40), m.porcelain)
+  seat.position.set(0, 0.13, 0.3)
+  seat.rotation.x = -PI / 2
+  seat.scale.y = 1.14
+  seat.castShadow = true
+  seat.receiveShadow = true
+  at.add(seat)
+  const lid = new Group()
+  lid.name = `door_hotel_${name}_lid`
+  lid.userData.label = 'Toilet lid'
+  lid.userData.verbs = ['Lift', 'Lower']
+  lid.userData.axis = 'x'
+  lid.userData.openAngle = -1.55
+  lid.position.set(0, 0.14, 0.07)
+  at.add(lid)
+  h.soft(lid, 0.37, 0.025, 0.46, 0.1, m.porcelain, 0, 0, 0.23).userData.front = true
 }
 
 function washroom(a: SA, w: WashroomSpec) {
@@ -76,11 +101,11 @@ function washroom(a: SA, w: WashroomSpec) {
     sub.position.set(cx, 0, z0 + 0.2)
     sub.rotation.y = -PI / 2
     g.add(sub)
-    wc({ ...a, g: sub }, `school_${w.key}_${i}`, 0, 0, 1)
+    schoolWC({ ...a, g: sub }, `school_${w.key}_${i}`)
     h.cyl(g, 0.055, 0.055, 0.1, x.paper, c0 + 0.12, a.fl + 0.7, z0 + 0.6, 16).rotation.z = PI / 2
   }
 
-  // The vanity: a solid-surface counter, undermount basins, sensor taps, a mirror, soap and towels.
+  // The vanity: a solid-surface counter, sculpted ceramic basins, sensor taps, a mirror and accessories.
   const v = w.vanity
   const wall = v.side === 'x0' ? x0 : x1
   const n = v.side === 'x0' ? 1 : -1
@@ -88,10 +113,30 @@ function washroom(a: SA, w: WashroomSpec) {
   const front = wall + n * 0.55
   h.span(g, s.solid, Math.min(wall, front), Math.max(wall, front), top - 0.15, top, v.z0, v.z1)
   h.span(g, a.f.mirror, Math.min(wall, wall + n * 0.01), Math.max(wall, wall + n * 0.01), top + 0.3, top + 1.2, v.z0 + 0.05, v.z1 - 0.05)
+  const basin = new LatheGeometry(
+    [
+      new Vector2(0, 0.006),
+      new Vector2(0.07, 0.009),
+      new Vector2(0.13, 0.025),
+      new Vector2(0.17, 0.057),
+      new Vector2(0.19, 0.09),
+      new Vector2(0.205, 0.095),
+      new Vector2(0.195, 0.073),
+      new Vector2(0.16, 0.038),
+      new Vector2(0.1, 0.016),
+      new Vector2(0, 0.012),
+    ],
+    32,
+  )
   for (let i = 0; i < v.basins; i++) {
     const bz = v.z0 + ((i + 0.5) * (v.z1 - v.z0)) / v.basins
-    h.cyl(g, 0.19, 0.16, 0.02, x.porcelain, wall + n * 0.3, top + 0.001, bz, 28)
-    h.cyl(g, 0.03, 0.03, 0.005, x.iron, wall + n * 0.3, top + 0.006, bz, 14)
+    const bowl = new Mesh(basin, x.porcelain)
+    bowl.position.set(wall + n * 0.3, top - 0.035, bz)
+    bowl.scale.z = 1.08
+    bowl.castShadow = true
+    bowl.receiveShadow = true
+    g.add(bowl)
+    h.cyl(g, 0.025, 0.025, 0.006, x.chrome, wall + n * 0.3, top + 0.006, bz, 20)
     const t = toggle(g, `${w.key}_tap_${i}`, 'Sensor tap', false, () => {})
     t.position.set(wall + n * 0.06, top + 0.02, bz)
     t.rotation.y = n > 0 ? PI / 2 : -PI / 2
@@ -100,10 +145,10 @@ function washroom(a: SA, w: WashroomSpec) {
     const stream = h.cyl(t, 0.005, 0.007, 0.18, x.water, 0, 0.12, 0.12, 10)
     stream.visible = false
     t.userData.toggle = (on: boolean) => (stream.visible = on)
-    h.box(g, 0.1, 0.18, 0.08, s.white, wall + n * 0.05, top + 0.25, bz + 0.25)
+    h.soft(g, 0.1, 0.18, 0.08, 0.018, s.white, wall + n * 0.05, top + 0.25, bz + 0.25)
   }
   h.box(g, 0.12, 0.4, 0.3, s.white, wall + n * 0.06, a.fl + 1.25, v.z1 + 0.25)
-  card(a, box3(Math.min(wall, front), top - 0.2, v.z0, Math.max(wall, front), top + 1.2, v.z1), 'Vanity', w.sign[1], 'A solid-surface counter with undermount basins and touch-free sensor taps, liquid soap and a paper-towel dispenser, a full-width mirror over it.', [`${v.basins} basins`, 'Sensor taps'], `${w.key}_vanity`)
+  card(a, box3(Math.min(wall, front), top - 0.2, v.z0, Math.max(wall, front), top + 1.2, v.z1), 'Vanity', w.sign[1], 'A solid-surface counter with sculpted white ceramic basins, touch-free sensor taps, liquid soap and a paper-towel dispenser, a full-width mirror over it.', [`${v.basins} ceramic basins`, 'Sensor taps'], `${w.key}_vanity`)
 
   // Urinals: wall-hung porcelain on the east wall, privacy screens between them.
   if (w.urinals)
