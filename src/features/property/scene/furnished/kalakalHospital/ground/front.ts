@@ -22,7 +22,7 @@ import {
 /* ---------- corridors ---------- */
 
 /** A run of oak crash rail on a corridor wall, `n` the wall's face into the corridor; `skip` the doorways. */
-function rail(a: SA, axis: 'x' | 'z', at: number, from: number, to: number, n: 1 | -1, skip: [number, number][] = []) {
+export function rail(a: SA, axis: 'x' | 'z', at: number, from: number, to: number, n: 1 | -1, skip: [number, number][] = []) {
   const o = at + n * (WT / 2)
   let u = from
   for (const [s0, s1] of [...skip].sort((p, q) => p[0] - q[0])) {
@@ -44,20 +44,20 @@ function rail(a: SA, axis: 'x' | 'z', at: number, from: number, to: number, n: 1
 }
 
 /** A felt display board in an oak frame on a corridor wall: notices, or children's work pinned to it. */
-function board(a: SA, axis: 'x' | 'z', at: number, u: number, w: number, n: 1 | -1, face: Material, y = 1.65, hgt = 0.95) {
+export function board(a: SA, axis: 'x' | 'z', at: number, u: number, w: number, n: 1 | -1, face: Material, y = 1.65, hgt = 0.95) {
   onWall(a, a.s.oak, axis, at, u, y, w + 0.06, hgt + 0.06, n, 0.02)
   onWall(a, face, axis, at, u, y, w, hgt, n, 0.026)
 }
 
 /** Children's paintings pinned along a board. */
-function gallery(a: SA, axis: 'x' | 'z', at: number, u0: number, u1: number, n: 1 | -1, y = 1.35) {
+export function gallery(a: SA, axis: 'x' | 'z', at: number, u0: number, u1: number, n: 1 | -1, y = 1.35) {
   board(a, axis, at, (u0 + u1) / 2, u1 - u0, n, a.s.feltNavy, y, 0.8)
   const k = Math.floor((u1 - u0) / 0.5)
   for (let i = 0; i < k; i++) onWall(a, a.s.art[i % a.s.art.length], axis, at, u0 + 0.27 + i * ((u1 - u0 - 0.04) / k), y + (i % 2 ? 0.08 : -0.06), 0.36, 0.27, n, 0.03)
 }
 
 /** A bench against a wall: an oak seat on steel frames. */
-function bench(a: SA, x: number, z: number, ry: number, w: number) {
+export function bench(a: SA, x: number, z: number, ry: number, w: number) {
   const g = a.h.at(x, z, ry, a.fl)
   a.h.box(g, w, 0.04, 0.4, a.s.oak, 0, 0.44, 0)
   for (const s of [-1, 1]) {
@@ -69,7 +69,7 @@ function bench(a: SA, x: number, z: number, ry: number, w: number) {
 }
 
 /** A recessed fire extinguisher cabinet with its red cylinder behind glass. */
-function extinguisher(a: SA, axis: 'x' | 'z', at: number, u: number, n: 1 | -1) {
+export function extinguisher(a: SA, axis: 'x' | 'z', at: number, u: number, n: 1 | -1) {
   onWall(a, a.s.white, axis, at, u, 0.95, 0.32, 0.8, n, 0.02)
   const o = at + n * (WT / 2 + 0.1)
   const [x, z] = axis === 'x' ? [o, u] : [u, o]

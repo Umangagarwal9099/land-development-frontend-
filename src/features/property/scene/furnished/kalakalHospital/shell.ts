@@ -14,7 +14,8 @@ import { STAIRS, stairWell } from './ground/plan'
  * slab over a storey is its ceiling. The light court is open from the second floor up; the
  * ground slab stays open over the basement stair and lift in the main lobby. Below ground, the
  * main block's lift shaft (kept clear in the car park's layout, see basement.ts) stands closed.
- * The first floor's slab is open over the ground floor's two stairs.
+ * The first floor's slab is open over the two fire stairs and the main stair, which rise from the
+ * ground floor.
  */
 
 /** How far the slabs stop inside the façades' outer faces, behind cladding, bands and glass. */
@@ -65,7 +66,7 @@ export function buildShell(ctx: HospitalCtx, parent: Object3D): Shell {
     root.add(g)
     const ground = level === 0
     const poly = plan(ground ? MAIN.lobby : MAIN.glass, y < LINK.roof - 1e-6 ? LINK.z1 : BACK_Z)
-    // The first floor stays open over the ground floor's two stairs (ground/), which climb to it.
+    // The first floor stays open over the three ground-floor stairs (ground/), which climb to it.
     const stairs = level === 1 ? STAIRS.map((st) => rectPoly(stairWell(st))) : []
     const holes = ground ? wells : [...(y >= COURT.floor - 1e-6 ? [court] : []), ...stairs]
     // The ground slab sits on the basement's roof; the others carry the storey below's ceiling.

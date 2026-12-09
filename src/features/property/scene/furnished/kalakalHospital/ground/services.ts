@@ -259,7 +259,12 @@ export function buildElectrical(a: SA) {
  * concrete flight, a half landing at the far end, steel balusters and an oak handrail round the
  * well, an oak wall rail, and a guard at the first floor round the opening.
  */
-export function buildStair(a: SA, st: Stair, door: { at: number; from: number; to: number; into: 1 | -1 }, num: string) {
+export function buildStair(
+  a: SA,
+  st: Stair,
+  door: { axis?: 'x' | 'z'; at: number; from: number; to: number; into: 1 | -1 },
+  num: string,
+) {
   const { h, g, s } = a
   const r = riserOf(st)
   const n0 = 14
@@ -284,7 +289,9 @@ export function buildStair(a: SA, st: Stair, door: { at: number; from: number; t
   const dir = st.dir
   const go = st.going
   const uLand = st.start + dir * (n0 - 1) * go
-  const uEnd = dir > 0 ? st.r.x1 - 0.08 : st.r.z0 + 0.08
+  const uEnd = st.axis === 'x'
+    ? (dir > 0 ? st.r.x1 - 0.08 : st.r.x0 + 0.08)
+    : (dir > 0 ? st.r.z1 - 0.08 : st.r.z0 + 0.08)
   const vmin = Math.min(...st.lanes.flat())
   const vmax = Math.max(...st.lanes.flat())
   // Flight 1, rising away from the door.

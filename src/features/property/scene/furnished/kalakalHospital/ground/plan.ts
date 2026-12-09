@@ -16,8 +16,8 @@ import { XA, XB, XC, XD, XL, XN, XS, ZB, ZF, ZK, ZP, ZR } from '../program'
  *   the electrical room opens off the hall's back rather than Stair 2, whose wall there carries
  *   the half landing.
  *
- *   the two stairs (Stair 1, Stair 2) are built as real dog-leg flights to the first floor, and the
- *   first floor's slab is open over their flights (../shell.ts).
+ *   the two fire stairs (Stair 1, Stair 2) and the main stair are built as real dog-leg flights to
+ *   the first floor, and the first floor's slab is open over their flights (../shell.ts).
  */
 
 export type R = { x0: number; x1: number; z0: number; z1: number }
@@ -158,12 +158,15 @@ const RISE = L1 - FL
 export const STAIRS: Stair[] = [
   { key: 'stair1', name: 'Stair 1', r: STAIR1, axis: 'z', dir: -1, start: -20.25, going: 0.27, lanes: [[-8.65, -6.85], [-11.45, -9.65]], risers: 28 },
   { key: 'stair2', name: 'Stair 2', r: STAIR2, axis: 'x', dir: 1, start: -2.95, going: 0.255, lanes: [[-22.35, -20.55], [-25.6, -23.8]], risers: 28 },
+  { key: 'main_stair', name: 'Main Stair', r: { x0: 4.6, x1: 9.5, z0: 5.2, z1: 8.75 }, axis: 'x', dir: -1, start: 9.15, going: 0.27, lanes: [[7.0, 8.5], [5.4, 6.9]], risers: 28 },
 ]
 export const riserOf = (s: Stair) => RISE / s.risers
 
 /** The plan rectangle a stair's flights and half landing take, which the first floor's slab leaves open. */
 export function stairWell(s: Stair): R {
-  const end = s.dir > 0 ? s.r.x1 - 0.08 : s.r.z0 + 0.08
+  const end = s.axis === 'x'
+    ? (s.dir > 0 ? s.r.x1 - 0.08 : s.r.x0 + 0.08)
+    : (s.dir > 0 ? s.r.z1 - 0.08 : s.r.z0 + 0.08)
   const lo = Math.min(s.start, end)
   const hi = Math.max(s.start, end)
   const across = [Math.min(...s.lanes.flat()), Math.max(...s.lanes.flat())]

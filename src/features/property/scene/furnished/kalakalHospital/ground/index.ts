@@ -16,7 +16,7 @@ import { buildAccounts, buildMedical, buildPrincipal, buildVP } from './offices'
 import { buildPartitions, onCircuit, type SA } from './parts'
 import {
   ACCOUNTS, ADMISSIONS, BOYS_WC, CANTEEN, DROPOFF, ELECTRICAL, FEE, FL, FRONT_CORR, GIRLS_WC, HALL, JUNIOR_CORR, JUNIOR_ENTRY, JUNIOR_WC, KITCHEN, LIFT_LOBBY, LINK, LKG,
-  LOBBY, MEDICAL, NURSERY, PRINCIPAL, SOUTH_CORR, STAFF_ENTRY, STAFF_WC, STAIR1, STAIR2, STAIRS, UKG, VP, WATER, XA, XB, type R,
+  CORE_FACE, LOBBY, MEDICAL, NURSERY, PRINCIPAL, SOUTH_CORR, STAFF_ENTRY, STAFF_WC, STAIR1, STAIR2, STAIRS, UKG, VP, WATER, XA, XB, type R,
 } from './plan'
 import { buildElectrical, buildStair, buildWashrooms, buildWater } from './services'
 
@@ -111,6 +111,13 @@ export function buildGroundFloor(ctx: HospitalCtx, parent: Object3D): GroundFloo
   buildLifts(c)
   buildStair(c, STAIRS[0], { at: XA, from: -19.95, to: -18.95, into: -1 }, 'G-ST1')
   buildStair(c, STAIRS[1], { at: XB, from: -22.7, to: -21.7, into: 1 }, 'G-ST2')
+  buildStair(c, STAIRS[2], {
+    axis: 'z',
+    at: CORE_FACE.z,
+    from: CORE_FACE.stair.x - CORE_FACE.stair.w / 2,
+    to: CORE_FACE.stair.x + CORE_FACE.stair.w / 2,
+    into: 1,
+  }, 'G-MST')
   buildLobby(A('lobby'))
   buildAdmissions(A('admissions'))
   buildPrincipal(A('principal'))
