@@ -3,6 +3,7 @@ import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/
 import { LEVELS as SCHOOL_LEVELS } from '../../features/property/scene/furnished/kalakalHospital/program'
 import { FIRST_ROOM_AREAS } from '../../features/property/scene/furnished/kalakalHospital/first/plan'
 import { SECOND_ROOM_AREAS } from '../../features/property/scene/furnished/kalakalHospital/second/plan'
+import { THIRD_ROOM_AREAS } from '../../features/property/scene/furnished/kalakalHospital/third/plan'
 import { DELUXE_BAYS, DELUXE_LEVEL, DELUXE_MESH_NAMES } from '../../features/property/scene/furnished/kalakalHotel/rooms/plan'
 import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/premiumPlan'
 import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
@@ -1139,9 +1140,9 @@ function kalakalClubhouse(): Property {
 /**
  * Terranova International School on commercial Plot A-03, Kallakal: the B2 + G + 3 building first
  * modelled as a hospital, given a school's identity outside and modelled in 3D
- * (features/property/scene/furnished/kalakalHospital) with its grounds. The ground, first and
- * second floors are fitted out; the approved space plan remains on the senior floor. Areas map to the model's
- * amenity_* hotspots (their ids kept from the hospital).
+ * (features/property/scene/furnished/kalakalHospital) with its grounds. All four school floors
+ * are fitted out to the approved plan. Areas map to the model's amenity_* hotspots (their ids kept
+ * from the hospital).
  */
 function kalakalHospital(): Property {
   const hospitalLevels = basementFloors()
@@ -1343,19 +1344,65 @@ function kalakalHospital(): Property {
     secondRoom('water', 'A dedicated corridor drinking-water point with chilled RO/UV-filtered water, a bottle-filling spout and a lower accessible-height basin.',
       ['RO + UV filtration', 'Bottle-filling spout', 'Accessible-height drinking point'], ['Filtered drinking water']),
   )
+  const thirdRoom = (key: string, description: string, specs: string[], amenities: string[]): Room => {
+    const layout = THIRD_ROOM_AREAS.find((candidate) => candidate.key === key)
+    if (!layout) throw new Error(`Missing third-floor room metadata: ${key}`)
+    const [long, wide] = layout.dimensionsM
+    return {
+      id: id('room'),
+      name: `${layout.name} (${layout.id})`,
+      kind: 'room',
+      meshName: layout.zone,
+      floorId: upperFloors[2].id,
+      dimensions: { length: Math.round(Math.max(long, wide) * 32.808) / 10, width: Math.round(Math.min(long, wide) * 32.808) / 10, unit: 'ft' },
+      areaSqft: Math.round(layout.areaM2 * 10.7639),
+      description,
+      specs,
+      amenities,
+      media: [],
+    }
+  }
+  rooms.push(
+    thirdRoom('grade_11', 'A senior-secondary classroom in warm oak-look acoustic flooring, low-glare teaching finishes and restrained navy accents. Adult-proportion paired desks face a writable board and interactive lesson display, with a teacher workstation and class resources arranged outside the clear circulation route.',
+      ['Paired student desks and ergonomic chairs', 'Interactive teaching display and writable board', 'Teacher workstation and lockable storage'], ['Grade 11 teaching', 'Exam preparation', 'Daylight']),
+    thirdRoom('library', 'The approved south tower library is arranged as a quiet senior reading room with a staffed catalogue point, low subject stacks, collaborative study tables and a separate upholstered reading nook. The low shelving keeps perimeter glazing and natural daylight open.',
+      ['Staffed catalogue desk and terminal', 'Low open subject shelving', 'Study tables and reading lounge'], ['Senior collection', 'Quiet study', 'Natural daylight']),
+    thirdRoom('science_lab', 'A supervised senior science laboratory with a solid-surface demonstration bench, student seating, wet bench and enclosed extraction hood. Its teaching aisle and both scheduled door connections remain clear.',
+      ['Chemical-resistant work surfaces', 'Sink, chrome tap and base storage', 'Glazed extraction hood with task light'], ['Supervised science practicals', 'Student workstations', 'Lab safety']),
+    thirdRoom('lab_prep', 'A compact preparation room directly connected to the science laboratory and its corridor. A wipe-clean worktop, open shelving and lockable storage provide a practical staff-controlled staging area.',
+      ['Specimen preparation worktop', 'Lockable controlled-access cabinet', 'Open resource shelving'], ['Teacher preparation', 'Controlled lab supplies']),
+    thirdRoom('grade_12', 'An adult-scale Grade 12 classroom with paired desks, a low-reflection interactive display, teacher workstation and lockable teaching storage. The layout preserves the approved room boundary and direct corridor access.',
+      ['Paired student desks and ergonomic chairs', 'Interactive teaching display', 'Teacher workstation and storage'], ['Grade 12 teaching', 'Exam preparation', 'Daylight']),
+    thirdRoom('coordinator', 'A private senior-school coordination office with an oak workstation, task chair, two visitor seats, lockable academic records and open curriculum-reference shelving.',
+      ['Staff workstation and visitor seating', 'Lockable academic records', 'Curriculum reference shelving'], ['Senior-school coordination', 'Teacher and parent meetings']),
+    thirdRoom('exams', 'A secure examination and records office with a dedicated administration workstation, low-glare terminal, visitor chair and lockable full-height archive cabinet.',
+      ['Examinations administration workstation', 'Secure lockable archive', 'Authorised records terminal'], ['Examination scheduling', 'Protected student records']),
+    thirdRoom('store', 'A compact senior resource store fitted within the approved footprint, with open birch shelving opposite a lockable supply cabinet and a clear central access aisle.',
+      ['Open adjustable shelving', 'Lockable teaching-supply cabinet', 'Clear central access aisle'], ['Senior class sets', 'Books and stationery']),
+    thirdRoom('staff', 'The senior staff room combines individual planning workstations, a compact meeting setting and upholstered break seating in oak, warm neutrals and durable acoustic flooring.',
+      ['Two teacher workstations', 'Four-seat meeting table', 'Sofa and companion armchairs'], ['Lesson planning', 'Staff meetings', 'Staff lounge']),
+    thirdRoom('staff_wc', 'A private staff washroom with compact-laminate cubicles, wall-hung porcelain WCs, a solid-surface vanity, sensor taps and slip-resistant porcelain finishes.',
+      ['2 WC cubicles', 'Sensor taps and mirror', 'Slip-resistant porcelain'], ['Staff washroom']),
+    thirdRoom('boys_wc', 'The boys’ washroom has compact-laminate cubicles, wall-mounted urinals with privacy screens, porcelain fittings and a ceramic vanity with sensor taps.',
+      ['2 WC cubicles and 2 urinals', 'Compact-laminate privacy partitions', 'Sensor taps'], ['Student washroom']),
+    thirdRoom('girls_wc', 'The girls’ washroom has compact-laminate cubicles, porcelain fittings, a solid-surface vanity and full-width mirror, all finished for straightforward cleaning and maintenance.',
+      ['3 WC cubicles', 'Sensor taps and full-width mirror', 'Slip-resistant porcelain'], ['Student washroom']),
+    thirdRoom('water', 'A dedicated corridor drinking-water point with chilled RO/UV-filtered water, a bottle-filling spout and a lower accessible-height basin.',
+      ['RO + UV filtration', 'Bottle-filling spout', 'Accessible-height drinking point'], ['Filtered drinking water']),
+  )
   return {
     id: 'p_kalakal_hospital', slug: 'kalakal-hospital', name: 'Terranova International School', type: 'commercial', location: 'Kallakal, NH-44',
-    tagline: 'A modern international school with finished ground, first- and second-floor interiors',
+    tagline: 'A modern international school with finished interiors across all four school floors',
     thumbnailUrl: placeholderImage('Terranova International School', 205, 800, 500),
     stats: [{ label: 'Plot', value: '4,090 sq yd' }, { label: 'Floors', value: 'B2 + G + 3' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova International School on Plot A-03 in Kallakal, the east-facing corner plot on the HMDA master-plan road. Its approved exterior remains unchanged: an ivory tower over the junior entrance, a glazed link, a curtain-wall main block framed in ivory and the north wing’s ribbon glazing. The main doors sit beneath a timber-soffit porte-cochère, with the school crest and name in brass on navy. The ground, first and second floors are fitted out and walkable: the entrance, administration, pre-primary, hall and canteen below; Grades 1 to 5 and primary facilities on the first floor; and Grades 6 to 10, counselling, staff support, washrooms and drinking water on the second floor. The senior floor retains its approved room schedule for Grades 11 and 12, science and library facilities. The building’s stairs, lifts, light court, room dimensions and circulation follow the approved plan. Site traffic remains one-way, with separate student drop-off, the basement ramp and the rear service yard.',
+      'Terranova International School on Plot A-03 in Kallakal, the east-facing corner plot on the HMDA master-plan road. Its approved exterior remains unchanged: an ivory tower over the junior entrance, a glazed link, a curtain-wall main block framed in ivory and the north wing’s ribbon glazing. The main doors sit beneath a timber-soffit porte-cochère, with the school crest and name in brass on navy. All four school floors are furnished and walkable: entrance, administration, pre-primary, hall and canteen below; Grades 1 to 5 and primary facilities on the first floor; Grades 6 to 10, counselling, staff support and student services on the second; and senior classrooms, a library, science laboratory, preparation room, records office and staff facilities on the third. The building’s stairs, lifts, light court, room dimensions and circulation follow the approved plan. Site traffic remains one-way, with separate student drop-off, the basement ramp and rear service yard.',
     highlights: {
       Plot: 'A-03 · 125′ × 294′6″ (4,090 sq yd)', Facing: 'East, onto the 250 ft HMDA road; 60 ft avenue to the north', Structure: '2 basements + ground + 3 floors',
       Height: 'Parapet 18.75 m; name band 20.25 m', Identity: 'Crest and name in brushed brass on navy: the top band, the entrance name board, the gate monolith', Plan: 'Body 25.7 × 41 m round a 12 × 12 m light court', 'Façade': 'Ivory GRC cladding and composite bands, charcoal-bronze frames and window surrounds, neutral grey curtain wall, timber at the entrances',
       Setbacks: 'South 7.25 m (entry drive) · north 5.15 m (exit road) · rear 18.9 m · front 30 m', Access: 'One way: in on the south side, out on the north; no access at the back',
       Parking: '111 bays on B1 and B2 + 7 surface bays',
-      Interior: 'Ground, first and second floors fitted out and walkable; approved senior-floor schedule retained',
+      Interior: 'Ground through third floors fitted out and walkable to the approved room schedule',
       Circulation: 'Three stair cores, three lifts, a light court and connected school corridors',
     },
     model: { kind: 'furnished', design: 'kalakal-hospital' }, floors: [...upperFloors, ...hospitalLevels.floors], rooms,

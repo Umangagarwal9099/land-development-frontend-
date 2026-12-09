@@ -14,6 +14,7 @@ import { buildBlocking } from './blocking'
 import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from './ground'
 import { buildFirstFloor, FIRST_LEVEL, ROOM_PREFIX as FIRST_ROOM_PREFIX, type FirstFloor } from './first'
 import { buildSecondFloor, SECOND_LEVEL, ROOM_PREFIX as SECOND_ROOM_PREFIX, type SecondFloor } from './second'
+import { buildThirdFloor, THIRD_LEVEL, ROOM_PREFIX as THIRD_ROOM_PREFIX, type ThirdFloor } from './third'
 import { whenIdle } from '../../../../../lib/idle'
 import { prepareRaycastGradually } from '../optimize'
 import { buildContext, buildSite, SITE } from './site'
@@ -33,8 +34,7 @@ export { SITE }
  * reference was fitted (its names are the hospital's still).
  *
  * Inside, in the property view, the shell (shell.ts) preserves the floor slabs, cores and
- * structure. The ground (ground/), first (first/) and second (second/) floors are furnished and
- * walkable; the approved space plan (program.ts, blocking.ts) remains visible on the senior floor.
+ * structure. All four school floors are furnished and walkable to the approved space plan.
  * Interiors build when the browser falls idle or the selected floor or room is first requested.
  */
 
@@ -73,7 +73,7 @@ export function buildKalakalHospital(context = true): FurnishedModel {
   // The bare interior behind the façades (property view only).
   const shell = context ? buildShell(ctx, building) : undefined
   // Stage 1 of the interior: the space plan, each floor's shown only while it is chosen.
-  const blocking = shell ? buildBlocking(k, shell.floors, [GROUND_LEVEL, FIRST_LEVEL, SECOND_LEVEL]) : undefined
+  const blocking = shell ? buildBlocking(k, shell.floors, [GROUND_LEVEL, FIRST_LEVEL, SECOND_LEVEL, THIRD_LEVEL]) : undefined
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -100,6 +100,7 @@ export function buildKalakalHospital(context = true): FurnishedModel {
   let ground: GroundFloor | undefined
   let first: FirstFloor | undefined
   let second: SecondFloor | undefined
+  let third: ThirdFloor | undefined
   let daylight = false
   const fitGround = () => {
     if (ground || !shell) return
@@ -128,6 +129,15 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     prepareRaycastGradually(second.group)
   }
   if (shell) whenIdle(fitSecond)
+  const fitThird = () => {
+    if (third || !shell) return
+    third = buildThirdFloor(ctx, shell.floors[THIRD_LEVEL])
+    for (const [name, mat] of third.highlights) highlights.set(name, mat)
+    for (const { zone, part } of third.lamps) pool.adopt(zone, part)
+    third.setSky(c.env, daylight)
+    prepareRaycastGradually(third.group)
+  }
+  if (shell) whenIdle(fitThird)
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, HOSPITAL_BASEMENT, SITE, highlights) : undefined
   // The main block's lift shaft, kept clear through the car park, stands closed on both levels.
@@ -141,7 +151,7 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     bounds: { x0: PLOT.x0, x1: PLOT.x1, z0: PLOT.z0, z1: PLOT.z1 },
     zoneAt: (x, y, z) => {
       const below = basement?.zoneAt(y)
-      return below && below !== 'exterior' ? below : (second?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? ground?.zoneAt(x, y, z) ?? 'exterior')
+      return below && below !== 'exterior' ? below : (third?.zoneAt(x, y, z) ?? second?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? ground?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
@@ -156,6 +166,7 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     ground?.setSky(c.env, day)
     first?.setSky(c.env, day)
     second?.setSky(c.env, day)
+    third?.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
@@ -179,11 +190,13 @@ export function buildKalakalHospital(context = true): FurnishedModel {
       if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()
       if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(FIRST_ROOM_PREFIX)) fitFirst()
       if (v.walking || v.level === SECOND_LEVEL || v.room?.startsWith(SECOND_ROOM_PREFIX)) fitSecond()
+      if (v.walking || v.level === THIRD_LEVEL || v.room?.startsWith(THIRD_ROOM_PREFIX)) fitThird()
       blocking?.setView(v)
     },
     // For the render harness: build the ground floor now.
     ...(shell ? { fitGround: () => (fitGround(), ground) } : {}),
     ...(shell ? { fitFirst: () => (fitFirst(), first) } : {}),
     ...(shell ? { fitSecond: () => (fitSecond(), second) } : {}),
+    ...(shell ? { fitThird: () => (fitThird(), third) } : {}),
   }
 }
