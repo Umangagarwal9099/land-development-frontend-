@@ -29,7 +29,7 @@ interface WCSetup {
   finish: Material
 }
 
-function buildWashroom(a: SA, room: FirstRoom, setup: WCSetup) {
+function buildWashroom(a: SA, room: FirstRoom, setup: WCSetup, id: string) {
   const { h, g, s, x: mats } = a
   const r = room.rects[0]
   const x0 = r.x0 + 0.24
@@ -61,7 +61,7 @@ function buildWashroom(a: SA, room: FirstRoom, setup: WCSetup) {
     h.span(g, setup.finish, left + 0.012, doorStart, a.fl + 0.16, a.fl + 1.95, front - 0.012, front + 0.012)
     h.span(g, setup.finish, doorStart + doorWidth, left + cubicleWidth - 0.012, a.fl + 0.16, a.fl + 1.95, front - 0.012, front + 0.012)
     door(a, g, {
-      name: `${room.key}_cubicle_${i}`,
+      name: `${id}_cubicle_${i}`,
       label: 'Washroom cubicle',
       hinge: [doorStart, front],
       dir: [1, 0],
@@ -73,7 +73,7 @@ function buildWashroom(a: SA, room: FirstRoom, setup: WCSetup) {
       t: 0.025,
       handle: mats.chrome,
     })
-    wc(a, left + cubicleWidth / 2, z0 + 0.12, `${room.key}_${i}`)
+    wc(a, left + cubicleWidth / 2, z0 + 0.12, `${id}_${i}`)
   }
 
   if (setup.urinals) {
@@ -103,10 +103,11 @@ function buildWashroom(a: SA, room: FirstRoom, setup: WCSetup) {
     h.cyl(g, 0.015, 0.015, 0.2, mats.chrome, vanityX - 0.08, a.fl + 0.93, z, 12)
     h.soft(g, 0.11, 0.18, 0.08, 0.015, s.white, vanityX - 0.26, a.fl + 1.0, z + 0.24)
   }
-  card(a, box3(vanityX - 0.32, a.fl + 0.65, vanityZ0, vanityX + 0.28, a.fl + 2.2, vanityZ1), 'Washbasin and mirror', room.name, 'A solid-surface vanity with ceramic basins, touch-free taps, a full-width mirror and easy-clean porcelain finishes.', [`${basinCount} basin${basinCount === 1 ? '' : 's'}`, 'Sensor taps', 'Slip-resistant porcelain floor'], `${room.key}_vanity`)
+  card(a, box3(vanityX - 0.32, a.fl + 0.65, vanityZ0, vanityX + 0.28, a.fl + 2.2, vanityZ1), 'Washbasin and mirror', room.name, 'A solid-surface vanity with ceramic basins, touch-free taps, a full-width mirror and easy-clean porcelain finishes.', [`${basinCount} basin${basinCount === 1 ? '' : 's'}`, 'Sensor taps', 'Slip-resistant porcelain floor'], `${id}_vanity`)
 }
 
-export function buildServices(a: SA, room: FirstRoom) {
+export function buildServices(a: SA, room: FirstRoom, idPrefix = '') {
+  const id = idPrefix ? `${idPrefix}_${room.key}` : room.key
   if (room.key === 'water') {
     const { h, g, s, x: mats } = a
     const r = room.rects[0]
@@ -121,7 +122,7 @@ export function buildServices(a: SA, room: FirstRoom) {
       h.cyl(g, 0.02, 0.02, 0.24, mats.chrome, x + 0.35, a.fl + y, z - 0.26, 12)
       h.cyl(g, 0.018, 0.018, 0.18, mats.chrome, x + 0.35, a.fl + y + 0.12, z - 0.17, 12)
       h.soft(g, 0.25, 0.18, 0.18, 0.02, mats.porcelain, x - 0.3, a.fl + y - 0.02, z - 0.12)
-      card(a, box3(x - 0.5, a.fl + y - 0.15, z - 0.4, x + 0.5, a.fl + y + 0.25, z + 0.28), i === 0 ? 'Accessible bottle filler' : 'Filtered drinking water', room.name, 'A chilled, filtered drinking-water point with a bottle-filling spout and a lower accessible-height basin.', ['RO + UV filtration', 'Two drinking heights', 'Stainless-steel cabinet'], `water_station_${i}`)
+      card(a, box3(x - 0.5, a.fl + y - 0.15, z - 0.4, x + 0.5, a.fl + y + 0.25, z + 0.28), i === 0 ? 'Accessible bottle filler' : 'Filtered drinking water', room.name, 'A chilled, filtered drinking-water point with a bottle-filling spout and a lower accessible-height basin.', ['RO + UV filtration', 'Two drinking heights', 'Stainless-steel cabinet'], `${id}_water_station_${i}`)
     }
     return
   }
@@ -130,5 +131,5 @@ export function buildServices(a: SA, room: FirstRoom) {
     : room.key === 'girls_wc'
       ? { count: 3, finish: a.s.laminateClay }
       : { count: 2, finish: a.s.laminateNavy }
-  buildWashroom(a, room, setup)
+  buildWashroom(a, room, setup, id)
 }

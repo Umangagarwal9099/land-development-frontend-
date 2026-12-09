@@ -2,6 +2,7 @@ import type { Floor, MediaItem, Property, Room } from '../types'
 import { LEVELS as HOTEL_LEVELS } from '../../features/property/scene/furnished/kalakalHotel/program'
 import { LEVELS as SCHOOL_LEVELS } from '../../features/property/scene/furnished/kalakalHospital/program'
 import { FIRST_ROOM_AREAS } from '../../features/property/scene/furnished/kalakalHospital/first/plan'
+import { SECOND_ROOM_AREAS } from '../../features/property/scene/furnished/kalakalHospital/second/plan'
 import { DELUXE_BAYS, DELUXE_LEVEL, DELUXE_MESH_NAMES } from '../../features/property/scene/furnished/kalakalHotel/rooms/plan'
 import { PREMIUM_ROOMS, PREMIUM_SPACES, premiumMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/premiumPlan'
 import { JACUZZI_ROOMS, JACUZZI_SPACES, jacuzziMeshName } from '../../features/property/scene/furnished/kalakalHotel/rooms/jacuzziPlan'
@@ -1138,15 +1139,14 @@ function kalakalClubhouse(): Property {
 /**
  * Terranova International School on commercial Plot A-03, Kallakal: the B2 + G + 3 building first
  * modelled as a hospital, given a school's identity outside and modelled in 3D
- * (features/property/scene/furnished/kalakalHospital) with its grounds. The ground and first floors
- * are fitted out; the approved space plan remains on the upper floors. Areas map to the model's
+ * (features/property/scene/furnished/kalakalHospital) with its grounds. The ground, first and
+ * second floors are fitted out; the approved space plan remains on the senior floor. Areas map to the model's
  * amenity_* hotspots (their ids kept from the hospital).
  */
 function kalakalHospital(): Property {
   const hospitalLevels = basementFloors()
-  // The floors over the ground: each cut away to look into it from the level rail (2.75 m above
-  // its floor), framed on the building's plan. The ground and first floors are furnished; the
-  // approved schedule and low plan partitions remain visible on the upper floors.
+  // The floors over the ground: each cut away to look into it from the level rail, framed on the
+  // building's plan. The approved room schedule and dimensions remain unchanged.
   const body: [number, number, number, number] = [-11.8, -26, 13.9, 15]
   hospitalLevels.G.name = SCHOOL_LEVELS[0].title
   hospitalLevels.G.cutY = SCHOOL_LEVELS[0].cutY
@@ -1297,20 +1297,66 @@ function kalakalHospital(): Property {
     firstRoom('water', 'A dedicated drinking-water point on the front corridor with chilled RO/UV-filtered water, a bottle filler and a lower accessible-height basin.',
       ['RO + UV filtration', 'Bottle-filling spout', 'Accessible-height drinking point'], ['Filtered drinking water']),
   )
+  const secondRoom = (key: string, description: string, specs: string[], amenities: string[]): Room => {
+    const layout = SECOND_ROOM_AREAS.find((candidate) => candidate.key === key)
+    if (!layout) throw new Error(`Missing second-floor room metadata: ${key}`)
+    const [long, wide] = layout.dimensionsM
+    return {
+      id: id('room'),
+      name: `${layout.name} (${layout.id})`,
+      kind: 'room',
+      meshName: layout.zone,
+      floorId: upperFloors[1].id,
+      dimensions: { length: Math.round(Math.max(long, wide) * 32.808) / 10, width: Math.round(Math.min(long, wide) * 32.808) / 10, unit: 'ft' },
+      areaSqft: Math.round(layout.areaM2 * 10.7639),
+      description,
+      specs,
+      amenities,
+      media: [],
+    }
+  }
+  rooms.push(
+    secondRoom('grade_6', 'A well-lit middle-school classroom with individually paired desks, an oak teacher workstation, interactive teaching display and low-glare writable board. The layout preserves a clear central aisle and direct access to the scheduled corridor door.',
+      ['Paired student desks', 'Interactive teaching display', 'Teacher workstation and lockable storage'], ['Grade 6 teaching', 'Class library', 'Daylight']),
+    secondRoom('grade_7', 'A calm Grade 7 classroom in durable oak-look acoustic flooring, warm neutral walls and restrained navy accents. Paired desks face the teaching wall, with a clear route between the classroom door and perimeter glazing.',
+      ['Paired student desks', 'Writable board and digital panel', 'Acoustic ceiling finish'], ['Grade 7 teaching', 'Project work', 'Class library']),
+    secondRoom('grade_8', 'A daylight classroom for Grade 8 with adult-proportioned desks and chairs, a full teacher workstation, writable display wall and accessible shared reference shelving.',
+      ['Paired student desks', 'Interactive teaching display', 'Teacher workstation and storage'], ['Grade 8 teaching', 'Class library', 'Daylight']),
+    secondRoom('grade_9', 'A secondary classroom arranged for focused subject teaching, with paired desks, a clear teaching aisle, an oak teacher desk and lockable class-resource storage.',
+      ['Paired student desks', 'Digital teaching display', 'Lockable teaching supplies'], ['Grade 9 teaching', 'Subject learning', 'Class library']),
+    secondRoom('grade_10', 'A senior-grade classroom with adult-scale furniture, a low-reflection teaching wall and managed storage. The arrangement maintains unobstructed access from the room entrance to the teaching area.',
+      ['Paired student desks', 'Interactive teaching display', 'Teacher workstation and storage'], ['Grade 10 teaching', 'Exam preparation', 'Project work']),
+    secondRoom('counselling', 'A private student-support room with a counsellor workstation and lockable records cabinet, plus a separate upholstered conversation area for confidential student and family meetings.',
+      ['Counsellor workstation and visitor seats', 'Separate two-seat conversation area', 'Lockable confidential-records storage'], ['Student wellbeing', 'Private consultations', 'Pastoral support']),
+    secondRoom('coordinator', 'A professional middle-school coordinator office with a full-size oak desk, task chair, two visitor seats, lockable academic-records cabinet and open curriculum-reference shelving.',
+      ['Staff workstation', 'Two visitor seats', 'Lockable academic records'], ['Grade coordination', 'Teacher and parent meetings', 'Curriculum references']),
+    secondRoom('store', 'A staff-controlled resource store with open birch shelving, full-height lockable supply cupboards and a clear central access aisle.',
+      ['Open adjustable shelving', 'Lockable supply cupboards', 'Clear central access aisle'], ['Class sets', 'Books', 'Teaching supplies']),
+    secondRoom('staff', 'The middle and secondary staff room combines individual teacher-planning workstations, a compact four-seat meeting table and a separate upholstered break area in warm oak and durable neutral finishes.',
+      ['Two teacher workstations', 'Four-seat meeting table', 'Sofa and companion armchairs'], ['Lesson planning', 'Staff meetings', 'Staff lounge']),
+    secondRoom('staff_wc', 'A private staff washroom with commercial-grade wall-hung WCs, compact-laminate cubicles, a solid-surface vanity, mirror and slip-resistant porcelain finishes.',
+      ['2 WC cubicles', 'Sensor taps and mirror', 'Slip-resistant porcelain'], ['Staff washroom']),
+    secondRoom('boys_wc', 'The boys’ washroom is fitted with compact-laminate WC cubicles, wall-mounted urinals and privacy screens, plus a ceramic vanity and full-width mirror.',
+      ['2 WC cubicles and 2 urinals', 'Compact-laminate privacy partitions', 'Sensor taps'], ['Student washroom']),
+    secondRoom('girls_wc', 'The girls’ washroom has compact-laminate cubicles, a solid-surface vanity, ceramic basins and a full-width mirror, all finished for straightforward cleaning and maintenance.',
+      ['3 WC cubicles', 'Sensor taps and full-width mirror', 'Slip-resistant porcelain'], ['Student washroom']),
+    secondRoom('water', 'A dedicated corridor drinking-water point with chilled RO/UV-filtered water, a bottle-filling spout and a lower accessible-height basin.',
+      ['RO + UV filtration', 'Bottle-filling spout', 'Accessible-height drinking point'], ['Filtered drinking water']),
+  )
   return {
     id: 'p_kalakal_hospital', slug: 'kalakal-hospital', name: 'Terranova International School', type: 'commercial', location: 'Kallakal, NH-44',
-    tagline: 'A modern international school with finished ground and first-floor interiors',
+    tagline: 'A modern international school with finished ground, first- and second-floor interiors',
     thumbnailUrl: placeholderImage('Terranova International School', 205, 800, 500),
     stats: [{ label: 'Plot', value: '4,090 sq yd' }, { label: 'Floors', value: 'B2 + G + 3' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova International School on Plot A-03 in Kallakal, the east-facing corner plot on the HMDA master-plan road. Its approved exterior remains unchanged: an ivory tower over the junior entrance, a glazed link, a curtain-wall main block framed in ivory and the north wing’s ribbon glazing. The main doors sit beneath a timber-soffit porte-cochère, with the school crest and name in brass on navy. The ground floor and the first floor are now fully fitted out and walkable: the entrance, administration, pre-primary, hall and canteen below; Grades 1 to 5, the computer lab, indoor games, activity room, staff room, washrooms and drinking-water point above. The existing upper floors retain their approved room schedule for Grades 6 to 10 and Grades 11 and 12, science and library facilities. The building’s stairs, lifts, light court, room dimensions and circulation follow the approved plan. Site traffic remains one-way, with separate student drop-off, the basement ramp and the rear service yard.',
+      'Terranova International School on Plot A-03 in Kallakal, the east-facing corner plot on the HMDA master-plan road. Its approved exterior remains unchanged: an ivory tower over the junior entrance, a glazed link, a curtain-wall main block framed in ivory and the north wing’s ribbon glazing. The main doors sit beneath a timber-soffit porte-cochère, with the school crest and name in brass on navy. The ground, first and second floors are fitted out and walkable: the entrance, administration, pre-primary, hall and canteen below; Grades 1 to 5 and primary facilities on the first floor; and Grades 6 to 10, counselling, staff support, washrooms and drinking water on the second floor. The senior floor retains its approved room schedule for Grades 11 and 12, science and library facilities. The building’s stairs, lifts, light court, room dimensions and circulation follow the approved plan. Site traffic remains one-way, with separate student drop-off, the basement ramp and the rear service yard.',
     highlights: {
       Plot: 'A-03 · 125′ × 294′6″ (4,090 sq yd)', Facing: 'East, onto the 250 ft HMDA road; 60 ft avenue to the north', Structure: '2 basements + ground + 3 floors',
       Height: 'Parapet 18.75 m; name band 20.25 m', Identity: 'Crest and name in brushed brass on navy: the top band, the entrance name board, the gate monolith', Plan: 'Body 25.7 × 41 m round a 12 × 12 m light court', 'Façade': 'Ivory GRC cladding and composite bands, charcoal-bronze frames and window surrounds, neutral grey curtain wall, timber at the entrances',
       Setbacks: 'South 7.25 m (entry drive) · north 5.15 m (exit road) · rear 18.9 m · front 30 m', Access: 'One way: in on the south side, out on the north; no access at the back',
       Parking: '111 bays on B1 and B2 + 7 surface bays',
-      Interior: 'Ground and first floors fitted out and walkable; approved space plan retained on upper floors',
-      Circulation: 'Bed lift and stair from B2 to the main lobby; a fire stair from the basements',
+      Interior: 'Ground, first and second floors fitted out and walkable; approved senior-floor schedule retained',
+      Circulation: 'Three stair cores, three lifts, a light court and connected school corridors',
     },
     model: { kind: 'furnished', design: 'kalakal-hospital' }, floors: [...upperFloors, ...hospitalLevels.floors], rooms,
     // Camera positions in scene metres: +z east (the HMDA road), +x north. The main doors are at (6.1, 13).
@@ -1333,6 +1379,8 @@ function kalakalHospital(): Property {
       { id: 'top', name: 'Plan view', position: [0, 200, -0.01], target: [0, 0, 0] },
       { id: '1-plan', name: 'First floor · plan', position: [10, 49, 34], target: [0, 5.85, -6], level: 1 },
       { id: '1-core', name: 'First floor · lift lobby & main stair', position: [11, 10, 17], target: [6.2, 5.8, 7], fov: 62, level: 1 },
+      { id: '2-plan', name: 'Second floor · plan', position: [10, 53, 34], target: [0, 10.05, -6], level: 2 },
+      { id: '2-core', name: 'Second floor · lift lobby & main stair', position: [11, 14, 17], target: [6.2, 10.0, 7], fov: 62, level: 2 },
       { id: 'b1', name: 'B1 · overview', position: [36, 26, 24], target: [0, -3.3, -12], level: -1 },
       { id: 'b1-ramp', name: 'B1 · down the entry ramp', position: [-12.4, 1.7, -31], target: [6, -3.0, -31], fov: 60, level: -1 },
       { id: 'b1-aisle', name: 'B1 · driving aisle, eye level', position: [-11.5, -1.75, -20.05], target: [8, -2.2, -20.05], fov: 60, level: -1 },

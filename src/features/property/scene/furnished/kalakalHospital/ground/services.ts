@@ -1,6 +1,6 @@
 import { CylinderGeometry, Group, LatheGeometry, Mesh, RingGeometry, Vector2, type Material } from 'three'
 import { L1 } from '../plan'
-import { BOYS_WC, CEIL, ELECTRICAL, GIRLS_WC, STAFF_WC, WATER, WT, XA, XB, ZP, ZR, riserOf, type R, type Stair } from './plan'
+import { BOYS_WC, CEIL, ELECTRICAL, GIRLS_WC, STAFF_WC, STAIR_LANDING_DEPTH, WATER, WT, XA, XB, ZP, ZR, type R, type Stair } from './plan'
 import { PI, box3, cabinetDoor, card, door, doorway, floorOf, light, onWall, switchBy, tileCeiling, toggle, type SA } from './parts'
 
 /*
@@ -255,19 +255,21 @@ export function buildElectrical(a: SA) {
 /* ---------- the stairs ---------- */
 
 /**
- * A dog-leg stair to the first floor: terrazzo treads with an anti-slip nosing on a painted
- * concrete flight, a half landing at the far end, steel balusters and an oak handrail round the
- * well, an oak wall rail, and a guard at the first floor round the opening.
+ * A dog-leg stair between floors: closed-riser terrazzo treads with anti-slip nosings, a half
+ * landing at the far end, steel balusters and oak handrails round the well.
  */
 export function buildStair(
   a: SA,
   st: Stair,
-  door: { axis?: 'x' | 'z'; at: number; from: number; to: number; into: 1 | -1 },
+  door: { axis?: 'x' | 'z'; at: number; from: number; to: number; into: 1 | -1 } | undefined,
   num: string,
+  options: { rise?: number; door?: boolean; baseFloor?: boolean; levels?: string } = {},
 ) {
   const { h, g, s } = a
-  const r = riserOf(st)
-  const n0 = 14
+  const rise = options.rise ?? L1 - a.fl
+  const top = a.fl + rise
+  const r = rise / st.risers
+  const n0 = Math.floor(st.risers / 2)
   const span = (u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, m: Material) => {
     const [ua, ub] = [Math.min(u0, u1), Math.max(u0, u1)]
     if (st.axis === 'x') h.span(g, m, ua, ub, y0, y1, v0, v1)
@@ -284,7 +286,7 @@ export function buildStair(
     c.rotateX(PI / 2)
     g.add(c)
   }
-  floorOf(a, s.terrazzo, st.r)
+  if (options.baseFloor !== false) floorOf(a, s.terrazzo, st.r)
   const [l0, l1] = st.lanes
   const dir = st.dir
   const go = st.going
@@ -299,21 +301,21 @@ export function buildStair(
     const u0 = st.start + dir * i * go
     const u1 = u0 + dir * go
     const y = a.fl + (i + 1) * r
-    span(u0, u1, a.fl, y - 0.02, l0[0], l0[1], s.paint)
-    span(u0, u1, y - 0.02, y, l0[0], l0[1], s.terrazzo)
+    span(u0, u0 + dir * 0.04, y - r, y - 0.06, l0[0], l0[1], s.paint)
+    span(u0, u1, y - 0.06, y, l0[0], l0[1], s.terrazzo)
     span(u0, u0 + dir * 0.05, y - 0.002, y + 0.002, l0[0] + 0.05, l0[1] - 0.05, s.charcoal)
   }
   // The half landing across both lanes and the well.
   const yl = a.fl + n0 * r
   span(uLand, uEnd, a.fl, yl - 0.02, vmin, vmax, s.paint)
   span(uLand, uEnd, yl - 0.02, yl, vmin, vmax, s.terrazzo)
-  // Flight 2, back towards the door's end, arriving at the first floor.
+  // Flight 2, back towards the door's end, arriving at the upper floor.
   for (let j = 0; j < st.risers - n0 - 1; j++) {
     const u0 = uLand - dir * j * go
     const u1 = u0 - dir * go
     const y = a.fl + (n0 + 1 + j) * r
-    span(u0, u1, a.fl, y - 0.02, l1[0], l1[1], s.paint)
-    span(u0, u1, y - 0.02, y, l1[0], l1[1], s.terrazzo)
+    span(u0, u0 - dir * 0.04, y - r, y - 0.06, l1[0], l1[1], s.paint)
+    span(u0, u1, y - 0.06, y, l1[0], l1[1], s.terrazzo)
     span(u0, u0 - dir * 0.05, y - 0.002, y + 0.002, l1[0] + 0.05, l1[1] - 0.05, s.charcoal)
   }
   // The balustrade round the well: steel balusters, an oak rail at 900 mm over the pitch line.
@@ -350,25 +352,54 @@ export function buildStair(
   const w1 = outer1 + (outer1 > inner1 ? -0.06 : 0.06)
   rail(st.start, a.fl + r + 0.9, uLand, a.fl + (n0 - 1) * r + 0.9, w0, 0.022, s.oak)
   rail(uLand, a.fl + (n0 + 1) * r + 0.9, st.start, a.fl + (st.risers - 1) * r + 0.9, w1, 0.022, s.oak)
-  // The guard at the first floor across the opening's door end, over flight 1 and the well.
-  const gy = L1 + 0.0
+  // The top landing joins the incoming flight to the next flight and the corridor door.
+  const landingStart = st.start - dir * STAIR_LANDING_DEPTH
+  const landingEnd = st.start
+  const axisMin = st.axis === 'x' ? st.r.x0 : st.r.z0
+  const axisMax = st.axis === 'x' ? st.r.x1 : st.r.z1
+  const crossMin = st.axis === 'x' ? st.r.z0 : st.r.x0
+  const crossMax = st.axis === 'x' ? st.r.z1 : st.r.x1
+  span(
+    Math.max(axisMin, Math.min(axisMax, landingStart)),
+    Math.max(axisMin, Math.min(axisMax, landingEnd)),
+    top - 0.04,
+    top,
+    crossMin,
+    crossMax,
+    s.terrazzo,
+  )
+  // Keep the glazed guard, with a clear passage aligned to the corridor-side flight.
+  const gy = top
   const gv0 = Math.min(...l0, (v0 + v1) / 2)
   const gv1 = Math.max(...l0, (v0 + v1) / 2)
   const [gx, , gz] = pt(st.start - dir * 0.03, 0, 0)
-  if (st.axis === 'x') {
-    h.span(g, s.oak, gx - 0.025, gx + 0.025, gy + 1.05, gy + 1.1, gv0, gv1)
-    h.span(g, a.f.clearGlass, gx - 0.006, gx + 0.006, gy, gy + 1.05, gv0, gv1).userData.mergeable = true
-  } else {
-    h.span(g, s.oak, gv0, gv1, gy + 1.05, gy + 1.1, gz - 0.025, gz + 0.025)
-    h.span(g, a.f.clearGlass, gv0, gv1, gy, gy + 1.05, gz - 0.006, gz + 0.006).userData.mergeable = true
+  const gateCenter = (l0[0] + l0[1]) / 2
+  const gateHalf = Math.abs(l0[1] - l0[0]) / 2
+  const guards: [number, number][] = [
+    [gv0, Math.min(gv1, gateCenter - gateHalf)],
+    [Math.max(gv0, gateCenter + gateHalf), gv1],
+  ]
+  for (const [from, to] of guards) {
+    if (to - from < 0.005) continue
+    if (st.axis === 'x') {
+      h.span(g, s.oak, gx - 0.025, gx + 0.025, gy + 1.05, gy + 1.1, from, to)
+      h.span(g, a.f.clearGlass, gx - 0.006, gx + 0.006, gy, gy + 1.05, from, to).userData.mergeable = true
+    } else {
+      h.span(g, s.oak, from, to, gy + 1.05, gy + 1.1, gz - 0.025, gz + 0.025)
+      h.span(g, a.f.clearGlass, from, to, gy, gy + 1.05, gz - 0.006, gz + 0.006).userData.mergeable = true
+    }
   }
   // Light, the door, its sign.
   const [lx, , lz] = pt((st.start + uEnd) / 2, 0, (vmin + vmax) / 2)
-  light(a, lx, lz, L1 - a.fl - 0.4, 5, 9)
-  doorway(a, { axis: 'x', ...door, name: st.key, label: `${st.name} door`, sign: [num, st.name], hingeAtEnd: door.into < 0 })
+  light(a, lx, lz, rise - 0.4, 5, 9)
+  if (options.door !== false && door)
+    doorway(a, { axis: 'x', ...door, name: st.key, label: `${st.name} door`, sign: [num, st.name], hingeAtEnd: door.into < 0 })
   const [ax0, , az0] = pt(Math.min(st.start, uEnd), 0, vmin)
   const [ax1, , az1] = pt(Math.max(st.start, uEnd), 0, vmax)
-  card(a, box3(Math.min(ax0, ax1), a.fl, Math.min(az0, az1), Math.max(ax0, ax1), L1, Math.max(az0, az1)), st.name, 'Stairs, ground to first floor', 'A dog-leg fire stair in terrazzo with an anti-slip nosing on every tread, 28 risers of 171 mm, an oak handrail each side at 900 mm and a glazed guard at the top. Walk up it to the first floor.', ['28 × 171 mm risers', `Going ${Math.round(st.going * 1000)} mm`, 'Clear width 1.8 m'], st.key)
+  const riserMm = Math.round(r * 1000)
+  const levels = options.levels ?? 'ground to first floor'
+  const cardId = options.levels ? `${st.key}_${num}` : st.key
+  card(a, box3(Math.min(ax0, ax1), a.fl, Math.min(az0, az1), Math.max(ax0, ax1), top, Math.max(az0, az1)), st.name, `Stairs, ${levels}`, `A dog-leg stair in terrazzo with an anti-slip nosing on every tread, ${st.risers} risers of ${riserMm} mm, oak handrails and a glazed guard at the upper landing.`, [`${st.risers} × ${riserMm} mm risers`, `Going ${Math.round(st.going * 1000)} mm`, 'Clear width 1.8 m'], cardId)
 }
 
 export { XA, XB, ZR }

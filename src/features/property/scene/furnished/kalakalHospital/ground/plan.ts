@@ -162,13 +162,18 @@ export const STAIRS: Stair[] = [
 ]
 export const riserOf = (s: Stair) => RISE / s.risers
 
+export const STAIR_LANDING_DEPTH = 0.75
+
 /** The plan rectangle a stair's flights and half landing take, which the first floor's slab leaves open. */
 export function stairWell(s: Stair): R {
   const end = s.axis === 'x'
     ? (s.dir > 0 ? s.r.x1 - 0.08 : s.r.x0 + 0.08)
     : (s.dir > 0 ? s.r.z1 - 0.08 : s.r.z0 + 0.08)
-  const lo = Math.min(s.start, end)
-  const hi = Math.max(s.start, end)
+  const axisMin = s.axis === 'x' ? s.r.x0 : s.r.z0
+  const axisMax = s.axis === 'x' ? s.r.x1 : s.r.z1
+  const entry = Math.max(axisMin, Math.min(axisMax, s.start - s.dir * STAIR_LANDING_DEPTH))
+  const lo = Math.min(entry, end)
+  const hi = Math.max(entry, end)
   const across = [Math.min(...s.lanes.flat()), Math.max(...s.lanes.flat())]
   return s.axis === 'x' ? { x0: lo, x1: hi, z0: across[0], z1: across[1] } : { x0: across[0], x1: across[1], z0: lo, z1: hi }
 }

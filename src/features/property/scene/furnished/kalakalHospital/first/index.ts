@@ -6,7 +6,7 @@ import { groundFinishes } from '../../kalakalHotel/ground/finishes'
 import { makeArea } from '../../kalakalHotel/ground/interact'
 import { LIVE_FIRST } from '../../kalakalHotel/first/parts'
 import { lobbyFinishes } from '../../kalakalHotel/lobby/finishes'
-import { XD, ZR } from '../program'
+import { XD, ZR, type Level, type Space } from '../program'
 import type { HospitalCtx } from '../building'
 import { bench, board, extinguisher, rail } from '../ground/front'
 import { schoolFinishes } from '../ground/finishes'
@@ -55,9 +55,11 @@ export interface FirstFloor {
 }
 
 interface Placed {
-  space: (typeof FIRST_FLOOR.spaces)[number]
-  rect: (typeof FIRST_FLOOR.spaces)[number]['rects'][number]
+  space: Space
+  rect: Space['rects'][number]
 }
+
+type DoorMap = Record<string, { axis: 'x' | 'z'; at: number; centre: number; width?: number; kind?: 'lift' }[]>
 
 const isWay = (cat: string) => cat === 'circulation' || cat === 'lobby' || cat === 'water'
 
@@ -156,15 +158,15 @@ function opens(a: Placed['space'], b: Placed['space']) {
   return isWay(a.cat) !== isWay(b.cat)
 }
 
-function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed['space'], right: Placed['space']) {
+function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed['space'], right: Placed['space'], doors: DoorMap) {
   const target = isWay(left.cat) ? right : left
-  const planned = DOOR_CENTRES[target.id]?.filter((entry) =>
+  const planned = doors[target.id]?.filter((entry) =>
     entry.axis === segment.axis &&
     Math.abs(entry.at - segment.at) < 1e-6 &&
     entry.centre > segment.from + (entry.width ?? 1.05) / 2 + 0.15 &&
     entry.centre < segment.to - (entry.width ?? 1.05) / 2 - 0.15,
   )
-  const hasPlannedDoors = Object.hasOwn(DOOR_CENTRES, target.id)
+  const hasPlannedDoors = Object.hasOwn(doors, target.id)
   if (!opens(left, right) || (hasPlannedDoors && !planned?.length)) return { target, openings: [] }
 
   const length = segment.to - segment.from
@@ -186,7 +188,7 @@ function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed[
   return { target, openings }
 }
 
-function liftLanding(a: SA, centre: number, width: number, at: number, normal: 1 | -1, label: string) {
+function liftLanding(a: SA, centre: number, width: number, at: number, normal: 1 | -1, label: string, floorKey: string) {
   const { h, g, x } = a
   const face = at + normal * (WT / 2 + 0.02)
   const face0 = Math.min(face, face + normal * 0.025)
@@ -216,13 +218,13 @@ function liftLanding(a: SA, centre: number, width: number, at: number, normal: 1
   const leaves: Group[] = []
   for (const side of [-1, 1]) {
     const leaf = new Group()
-    leaf.name = `anim_school_first_${id}_${side}`
+    leaf.name = `anim_school_${floorKey}_${id}_${side}`
     leaf.position.set(centre + side * width / 4, a.fl, face)
     g.add(leaf)
     h.box(leaf, width / 2 - 0.005, 2.22, 0.025, x.steel, 0, 1.11, 0)
     leaves.push(leaf)
   }
-  const button = toggle(g, `school_first_${id}`, `Call ${label}`, false, (open) => {
+  const button = toggle(g, `school_${floorKey}_${id}`, `Call ${label}`, false, (open) => {
     leaves.forEach((leaf, index) => {
       const side = index === 0 ? -1 : 1
       leaf.position.x = centre + side * (width / 4 + (open ? width / 2 - 0.04 : 0))
@@ -233,14 +235,14 @@ function liftLanding(a: SA, centre: number, width: number, at: number, normal: 1
   h.box(button, 0.03, 0.03, 0.015, x.indicator, 0, 0.03, normal * 0.018).userData.front = true
 }
 
-function buildLiftLandings(a: SA) {
+export function buildLiftLandings(a: SA, floorKey = 'first') {
   for (const [index, { x }] of LIFT_DOORS.entries())
-    liftLanding(a, x, 1.2, LIFTS.z0, -1, `Passenger Lift ${index + 1}`)
-  liftLanding(a, CORE_FACE.lift.x, CORE_FACE.lift.w, ZK, 1, 'Main Lift')
+    liftLanding(a, x, 1.2, LIFTS.z0, -1, `Passenger Lift ${index + 1}`, floorKey)
+  liftLanding(a, CORE_FACE.lift.x, CORE_FACE.lift.w, ZK, 1, 'Main Lift', floorKey)
 }
 
-function buildPartitions(a: SA) {
-  const items: Placed[] = FIRST_FLOOR.spaces
+export function buildPartitions(a: SA, floor: Level = FIRST_FLOOR, doors: DoorMap = DOOR_CENTRES, floorKey = 'first') {
+  const items: Placed[] = floor.spaces
     .filter((space) => space.cat !== 'void')
     .flatMap((space) => space.rects.map((rect) => ({ space, rect })))
   let doorId = 0
@@ -254,7 +256,7 @@ function buildPartitions(a: SA) {
       : spaceAt(items, mid, segment.at + 0.05)
     if (!left || !right || left.id === right.id || (isWay(left.cat) && isWay(right.cat))) continue
 
-    const { target, openings } = doorwayFor(segment, left, right)
+    const { target, openings } = doorwayFor(segment, left, right, doors)
     const ops = openings.map(({ range }) => [range[0], range[1], 2.2] as [number, number, number])
     partition(a, segment.axis, segment.at, segment.from, segment.to, ops, a.s.paint, WALL_T, PARTITION_TOP)
 
@@ -269,7 +271,7 @@ function buildPartitions(a: SA) {
         from: range[0],
         to: range[1],
         into,
-        name: `school_first_${target.id}_${doorId++}`,
+        name: `school_${floorKey}_${target.id}_${doorId++}`,
         label: target.name || target.id,
         double: range[1] - range[0] > 1.6 && (target.cat === 'lobby' || target.cat === 'core'),
         glass: isWet ? 'none' : 'vision',
@@ -280,13 +282,13 @@ function buildPartitions(a: SA) {
   }
 }
 
-function finishCorridorWalls(a: SA, schedule: MeshStandardMaterial) {
-  const items: Placed[] = FIRST_FLOOR.spaces
+export function finishCorridorWalls(a: SA, schedule: MeshStandardMaterial, floor: Level = FIRST_FLOOR, doors: DoorMap = DOOR_CENTRES) {
+  const items: Placed[] = floor.spaces
     .filter((space) => space.cat !== 'void')
     .flatMap((space) => space.rects.map((rect) => ({ space, rect })))
   const isCorridor = (space: Placed['space']) =>
     space.cat === 'circulation' || space.cat === 'lobby' ||
-    (space.cat === 'core' && space.id !== '1-ST1' && space.id !== '1-ST2')
+    (space.cat === 'core' && space.id !== `${floor.label}-ST1` && space.id !== `${floor.label}-ST2`)
   let displays = 0
   for (const segment of wallLines(items)) {
     const mid = (segment.from + segment.to) / 2
@@ -300,7 +302,7 @@ function finishCorridorWalls(a: SA, schedule: MeshStandardMaterial) {
 
     const corridorOnLeft = isCorridor(left)
     const target = corridorOnLeft ? right : left
-    const { openings } = doorwayFor(segment, left, right)
+    const { openings } = doorwayFor(segment, left, right, doors)
     const skip = openings.map(({ range }) => range)
     rail(a, segment.axis, segment.at, segment.from, segment.to, corridorOnLeft ? -1 : 1, skip)
 
