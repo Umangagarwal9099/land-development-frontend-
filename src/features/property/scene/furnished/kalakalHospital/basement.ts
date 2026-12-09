@@ -70,7 +70,7 @@ export const HOSPITAL_BASEMENT: BasementSpec = {
   access: {
     rect: { x0: 2.0, x1: XE, z0: 5.0, z1: 8.95 },
     face: '+z',
-    ground: { y: 0.162, top: 4.3, label: 'Main lobby', frontWall: true },
+    ground: { y: 0.162, top: 4.3, label: 'Main lobby', frontWall: false },
     lifts: [{ x: 3.3, z: 7.55, w: 1.6, d: 2.3, door: '+z' }],
     stair: { zone: { x0: 4.6, x1: 9.5, z0: 5.2, z1: 8.75 }, entry: '+x', door: '+z', at: 8.9 },
   },

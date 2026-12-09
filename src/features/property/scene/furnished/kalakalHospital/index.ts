@@ -11,6 +11,9 @@ import { hospitalMaterials } from './materials'
 import { CANOPY, DRIVE, ER, GARDEN, GL, LANE, MAIN, PARK, PLAN_CENTRE_Z, PLOT, RAMP, TOWER, WALK, YARD } from './plan'
 import { buildShell } from './shell'
 import { buildBlocking } from './blocking'
+import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from './ground'
+import { whenIdle } from '../../../../../lib/idle'
+import { prepareRaycastGradually } from '../optimize'
 import { buildContext, buildSite, SITE } from './site'
 
 export { SITE }
@@ -29,7 +32,9 @@ export { SITE }
  *
  * Inside, in the property view, the building is a bare shell (shell.ts): its floor slabs storey
  * by storey, and on each, while its floor is chosen on the rail, the school's space plan
- * (program.ts, blocking.ts): low partitions and a lettered plan of rooms, sizes and areas.
+ * (program.ts, blocking.ts): low partitions and a lettered plan of rooms, sizes and areas. The
+ * ground floor is fitted out instead (ground/): every room of its plan furnished and walkable,
+ * built when the browser falls idle or the moment it is wanted.
  */
 
 type Zone = [x0: number, x1: number, z0: number, z1: number]
@@ -67,7 +72,7 @@ export function buildKalakalHospital(context = true): FurnishedModel {
   // The bare interior behind the façades (property view only).
   const shell = context ? buildShell(ctx, building) : undefined
   // Stage 1 of the interior: the space plan, each floor's shown only while it is chosen.
-  const blocking = shell ? buildBlocking(k, shell.floors) : undefined
+  const blocking = shell ? buildBlocking(k, shell.floors, [GROUND_LEVEL]) : undefined
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -90,6 +95,18 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     highlights.set(name, mat)
   }
   const pool = new LightPool(root, (l) => (l.userData.zone as string | undefined) ?? 'exterior', 6)
+  // The ground floor's fit-out (ground/), built when the browser next falls idle or when wanted.
+  let ground: GroundFloor | undefined
+  let daylight = false
+  const fitGround = () => {
+    if (ground || !shell) return
+    ground = buildGroundFloor(ctx, shell.floors[GROUND_LEVEL])
+    for (const [name, mat] of ground.highlights) highlights.set(name, mat)
+    for (const { zone, part } of ground.lamps) pool.adopt(zone, part)
+    ground.setSky(c.env, daylight)
+    prepareRaycastGradually(ground.group)
+  }
+  if (shell) whenIdle(fitGround)
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, HOSPITAL_BASEMENT, SITE, highlights) : undefined
   // The main block's lift shaft, kept clear through the car park, stands closed on both levels.
@@ -101,7 +118,10 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     start: [(WALK.x0 + WALK.x1) / 2, GL, PLOT.z1 - 2.5],
     yaw: 0,
     bounds: { x0: PLOT.x0, x1: PLOT.x1, z0: PLOT.z0, z1: PLOT.z1 },
-    zoneAt: (_x, y) => basement?.zoneAt(y) ?? 'exterior',
+    zoneAt: (x, y, z) => {
+      const below = basement?.zoneAt(y)
+      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? 'exterior')
+    },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
   const reflective: MeshStandardMaterial[] = []
@@ -111,6 +131,8 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     for (const m of Array.isArray(mats) ? mats : [mats]) if (m instanceof MeshStandardMaterial && !reflective.includes(m)) reflective.push(m)
   })
   const setSky = (day: boolean) => {
+    daylight = day
+    ground?.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
@@ -129,6 +151,12 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     setZone: (z) => pool.setZone(zone(z)),
     syncLights: () => pool.sync(),
     basement,
-    setView: blocking?.setView,
+    setView: (v) => {
+      // The ground floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
+      if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()
+      blocking?.setView(v)
+    },
+    // For the render harness: build the ground floor now.
+    ...(shell ? { fitGround: () => (fitGround(), ground) } : {}),
   }
 }

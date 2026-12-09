@@ -5,6 +5,7 @@ import { rect, slab } from '../kalakalMall/solids'
 import type { HospitalCtx } from './building'
 import { SHAFT } from './basement'
 import { BACK_Z, BODY, COURT, GL, LINK, MAIN, STOREYS, TOWER, WING } from './plan'
+import { STAIRS, stairWell } from './ground/plan'
 
 /*
  * The building's interior as a bare shell, in the property view: no rooms, partitions, fittings or
@@ -13,6 +14,7 @@ import { BACK_Z, BODY, COURT, GL, LINK, MAIN, STOREYS, TOWER, WING } from './pla
  * slab over a storey is its ceiling. The light court is open from the second floor up; the
  * ground slab stays open over the basement stair and lift in the main lobby. Below ground, the
  * main block's lift shaft (kept clear in the car park's layout, see basement.ts) stands closed.
+ * The first floor's slab is open over the ground floor's two stairs.
  */
 
 /** How far the slabs stop inside the façades' outer faces, behind cladding, bands and glass. */
@@ -63,7 +65,9 @@ export function buildShell(ctx: HospitalCtx, parent: Object3D): Shell {
     root.add(g)
     const ground = level === 0
     const poly = plan(ground ? MAIN.lobby : MAIN.glass, y < LINK.roof - 1e-6 ? LINK.z1 : BACK_Z)
-    const holes = ground ? wells : y >= COURT.floor - 1e-6 ? [court] : []
+    // The first floor stays open over the ground floor's two stairs (ground/), which climb to it.
+    const stairs = level === 1 ? STAIRS.map((st) => rectPoly(stairWell(st))) : []
+    const holes = ground ? wells : [...(y >= COURT.floor - 1e-6 ? [court] : []), ...stairs]
     // The ground slab sits on the basement's roof; the others carry the storey below's ceiling.
     slab(g, poly, ground ? 0 : y - DEPTH, y, [ground ? c.floor : concrete, c.wall], holes, false, `slab_${g.name}`)
     // The ways down, closed over until the basement (and so its lift and stair) is built.

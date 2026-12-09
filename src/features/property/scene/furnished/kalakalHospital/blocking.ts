@@ -329,15 +329,19 @@ export interface Blocking {
   setView: (view: ModelView) => void
 }
 
-/** Builds the space plan into the shell's storey groups (ground first). */
-export function buildBlocking(k: Kit, floors: Group[]): Blocking {
+/**
+ * Builds the space plan into the shell's storey groups (ground first), except on the `fitted`
+ * levels, whose interiors are built instead: a walk's collider is made of every mesh, seen or not,
+ * so a fitted floor must not also carry the plan's partitions.
+ */
+export function buildBlocking(k: Kit, floors: Group[], fitted: number[] = []): Blocking {
   const mats = {
     wall: new MeshStandardMaterial({ color: '#ebe7de', roughness: 0.9 }),
     core: new MeshStandardMaterial({ color: '#7d858d', roughness: 0.75 }),
     cap: new MeshStandardMaterial({ color: '#3b3a37', roughness: 0.8 }),
   }
-  const plans = LEVELS.map((lv) => buildLevel(k, mats, floors[lv.level], lv))
-  const show = (level: number | null) => plans.forEach((p, i) => (p.visible = i === level))
+  const plans = LEVELS.map((lv) => (fitted.includes(lv.level) ? null : buildLevel(k, mats, floors[lv.level], lv)))
+  const show = (level: number | null) => plans.forEach((p, i) => p && (p.visible = i === level))
   show(null)
   return {
     setView: (v) => show(v.walking || v.level === null || v.level < 0 ? null : v.level),
