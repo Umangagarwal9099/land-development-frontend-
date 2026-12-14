@@ -136,7 +136,7 @@ export const A01_PLANNED_FLOORS: PlannedFloor[] = [
   {
     level: 0,
     label: 'G',
-    title: 'Ground Floor · Main Lobby & Building Services',
+    title: 'Ground Floor · Grand Lobby, Café & Business Centre',
     y: GL,
     cutY: GL + 2.65,
     spaces: [
@@ -225,8 +225,12 @@ export function a01FloorRecords(id: (prefix: string) => string): Floor[] {
   }))
 }
 
-export function a01PlannedRooms(floors: Floor[]): Room[] {
-  return A01_PLANNED_FLOORS.flatMap((planned) => {
+/**
+ * The planning zones as rooms. `fitted` lists the levels whose interiors are built (the ground
+ * floor, ground/): their rooms come from the fit-out instead.
+ */
+export function a01PlannedRooms(floors: Floor[], fitted: number[] = []): Room[] {
+  return A01_PLANNED_FLOORS.filter((planned) => !fitted.includes(planned.level)).flatMap((planned) => {
     const floor = floors.find((item) => item.level === planned.level)
     if (!floor) throw new Error(`Missing floor record for Terranova Square level ${planned.label}`)
     const spaces = planned.spaces.map((space, index) => room(planned, floor.id, space, index))
@@ -252,11 +256,18 @@ export function a01PlannedRooms(floors: Floor[]): Room[] {
   })
 }
 
-export function buildA01Planning(parent: Object3D) {
+/**
+ * The planning zones as floor groups (floor_G, floor_1 …), returned by level. A level in `fitted`
+ * gets its group but no zones: its fit-out is added to it (see ground/).
+ */
+export function buildA01Planning(parent: Object3D, fitted: number[] = []) {
+  const groups = new Map<number, Group>()
   for (const plan of A01_PLANNED_FLOORS) {
     const floor = new Group()
     floor.name = `floor_${plan.label}`
     parent.add(floor)
+    groups.set(plan.level, floor)
+    if (fitted.includes(plan.level)) continue
     const [x0, x1, z0, z1] = [BLOCK.x0 + 0.2, BLOCK.x1 - 0.2, BLOCK.z0 + 0.2, BLOCK.z1 - 0.3]
     const addBase = (a: number, b: number, c: number, d: number, suffix: string) => {
       if (b <= a || d <= c) return
@@ -323,6 +334,7 @@ export function buildA01Planning(parent: Object3D) {
       floor.add(reserve)
     }
   }
+  return groups
 }
 
 export const A01_PLANNING_LEVELS = [GL, L1, L2, L3, L4]

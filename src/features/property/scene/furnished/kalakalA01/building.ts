@@ -10,6 +10,7 @@ import { Tris } from '../kalakalMall/skin'
 import { slab } from '../kalakalMall/solids'
 import { channelLetter } from '../kalakalHotel/building'
 import { SHOP_NAMES, type A01Materials } from './materials'
+import { ARC_OPEN, DOORS as GROUND_DOORS, FL, PORTALS as LOBBY_PORTALS } from './ground/plan'
 import {
   BLOCK, circle, clipHalf, DOOR_T, DRUM, footprint, GL, GLASS_T, L1, L2, L3, L4, LIFT, MEET_T, MEET_X, PARAPET, perDeg, polar, PORTAL_H, PORTALS, radial, RETURN, ROOF, SLAB, STAIR,
 } from './plan'
@@ -269,17 +270,20 @@ const SHOP_DEEP = -5
  * Shopfronts along s0..s1 of a face: charcoal piers and fascia, clear glass in black frames with a
  * door in each, and the shop itself behind; with `firstSign`, a lit lightbox name over each shop.
  */
-function storefronts(parts: Parts, f: Face, s0: number, s1: number, shops: number, firstSign: number | null) {
+function storefronts(parts: Parts, f: Face, s0: number, s1: number, shops: number, firstSign: number | null, interior = true) {
   const w = (s1 - s0) / shops
   fbox(parts.charcoal, f, [s0, s1], [SHOP_H, L1 - SLAB], [-0.05, 0.12])
-  fplane(parts.shops, f, [s0, s1], [GL, SHOP_H], SHOP_DEEP, (s, y) => [(s + s0) / 16, (y - GL) / (SHOP_H - GL)])
-  fbox(parts.ceiling, f, [s0, s1], [SHOP_H - 0.02, SHOP_H], [SHOP_DEEP, -0.25])
-  fbox(parts.floor, f, [s0, s1], [GL, GL + 0.012], [SHOP_DEEP, -0.25])
+  // In the property view the ground floor's own fit-out (ground/) stands behind the glass.
+  if (interior) {
+    fplane(parts.shops, f, [s0, s1], [GL, SHOP_H], SHOP_DEEP, (s, y) => [(s + s0) / 16, (y - GL) / (SHOP_H - GL)])
+    fbox(parts.ceiling, f, [s0, s1], [SHOP_H - 0.02, SHOP_H], [SHOP_DEEP, -0.25])
+    fbox(parts.floor, f, [s0, s1], [GL, GL + 0.012], [SHOP_DEEP, -0.25])
+  }
   for (let i = 0; i <= shops; i++) {
     const s = s0 + i * w
     const [a, b] = [Math.max(s0, s - 0.22), Math.min(s1, s + 0.22)]
     fbox(parts.charcoal, f, [a, b], [GL, SHOP_H], [-0.3, 0.12])
-    if (i > 0 && i < shops) fbox(parts.partition, f, [s - 0.06, s + 0.06], [GL, SHOP_H], [SHOP_DEEP, -0.3])
+    if (interior && i > 0 && i < shops) fbox(parts.partition, f, [s - 0.06, s + 0.06], [GL, SHOP_H], [SHOP_DEEP, -0.3])
   }
   for (let i = 0; i < shops; i++) {
     const a = s0 + i * w + 0.22
@@ -333,8 +337,8 @@ function buildFaces(ctx: A01Ctx, parent: Object3D) {
   screen(parts, south, CORNER, south.len - CORNER, 41)
   screen(parts, north, stairS, north.len - CORNER, 53)
 
-  storefronts(parts, east, ...southRun, 1, 0)
-  storefronts(parts, east, ...northRun, 4, null)
+  storefronts(parts, east, ...southRun, 1, 0, !ctx.openings)
+  storefronts(parts, east, ...northRun, 4, null, !ctx.openings)
   // The ground floor's slab edge over the shops.
   for (const run of [southRun, northRun]) fbox(parts.slab, east, run, [L1 - SLAB, L1 + 0.05], [DECK_D, 0.12])
   serviceFront(parts, west, CORNER, west.len - CORNER, [22, 30], [8, 13])
@@ -374,7 +378,16 @@ function buildPortals(ctx: A01Ctx, parts: Parts, f: Face, parent: Object3D) {
   for (const [a, b] of ss) {
     fbox(parts.charcoal, f, [a, b], [PORTAL_H, top], [-0.25, 0])
     fbox(parts.charcoal, f, [a, b], [PORTAL_H, PORTAL_H + 0.05], [-3.5, 0])
-    for (const e of [a, b]) fbox(parts.charcoal, f, [e - 0.1, e + 0.1], [0.02, PORTAL_H], [-3.5, 0])
+    for (const e of [a, b]) {
+      // In the property view the exit portal's side wall has the car-park control room's door in it.
+      const door = ctx.openings && e === ss[0][0] ? GROUND_DOORS.parking.map((x) => BX0 - x).sort((p, q) => p - q) : null
+      if (!door) fbox(parts.charcoal, f, [e - 0.1, e + 0.1], [0.02, PORTAL_H], [-3.5, 0])
+      else {
+        fbox(parts.charcoal, f, [e - 0.1, e + 0.1], [0.02, PORTAL_H], [-3.5, door[0]])
+        fbox(parts.charcoal, f, [e - 0.1, e + 0.1], [0.02, PORTAL_H], [door[1], 0])
+        fbox(parts.charcoal, f, [e - 0.1, e + 0.1], [FL + 2.25, PORTAL_H], [door[0], door[1]])
+      }
+    }
     fplane(parts.void, f, [a, b], [0.02, PORTAL_H], -3.5)
     fbox(parts.asphalt, f, [a, b], [0, 0.022], [-3.5, 0])
     // A height bar across the mouth, striped, hung from the header.
@@ -438,11 +451,18 @@ function buildDrum(ctx: A01Ctx, parent: Object3D) {
     const along = new Vector3(Math.cos(te * D), 0, -Math.sin(te * D)).multiplyScalar(-sign)
     facing(black, new Vector3(ex, GL, ez), new Vector3(fx, GL, fz), new Vector3(fx, PARAPET, fz), new Vector3(ex, PARAPET, ez), [0, GL], [0.4, GL], [0.4, PARAPET], [0, PARAPET], along)
     const x = sign > 0 ? MEET_X.north : MEET_X.south
-    const xs = [x - sign * 0.6, x + sign * RETURN].sort((a, b) => a - b) as R
+    // (In the property view it stops at the drum, clear of the lobby's portals behind it.)
+    const xs = [x - sign * (ctx.openings ? 0 : 0.6), x + sign * RETURN].sort((a, b) => a - b) as R
     box(black, xs, [GL, PARAPET + 0.08], [BZ1 - 0.3, BZ1 + 0.25])
   }
   // Where the drum stands inside the block, its wall seen from within, and its black outside above the roof.
-  arcBand(inner, r, MEET_T, 360 - MEET_T, GL, PARAPET, true)
+  if (!ctx.openings) arcBand(inner, r, MEET_T, 360 - MEET_T, GL, PARAPET, true)
+  else {
+    // Opened at the ground storey either side of the basement core, carried on a bulkhead.
+    arcBand(inner, r, ARC_OPEN.north[0], ARC_OPEN.north[1], L1 - SLAB, PARAPET, true)
+    arcBand(inner, r, ARC_OPEN.north[1], ARC_OPEN.south[0], GL, PARAPET, true)
+    arcBand(inner, r, ARC_OPEN.south[0], ARC_OPEN.south[1], L1 - SLAB, PARAPET, true)
+  }
   arcBand(black, r + 0.02, MEET_T, 360 - MEET_T, ROOF - SLAB, PARAPET, false)
 
   // The crown: a deep black band right round, over the glass.
@@ -529,36 +549,38 @@ function buildLobby(ctx: A01Ctx, parent: Object3D) {
     k.box(parent, 0.9, 1.8, 0.05, c.directory, DRUM.x, GL + 1.6, BZ1 + 0.03, false)
   } else {
     // In the property view the wall is open where the working lifts and the stair door to the
-    // basements stand (see basement/); granite fills the openings until those are built.
+    // basements stand (see basement/); granite fills the openings until those are built. It is
+    // open too for the ground floor's two portals, north to the lounge and south to the café,
+    // and the fit-out (ground/) clads it and furnishes the lobby.
     const H = 2.43
+    const gaps = [
+      ...doors.map((d) => ({ a: d.x - d.w / 2, b: d.x + d.w / 2, head: H, fill: `void_lobby_door_${d.x.toFixed(1)}` })),
+      ...[LOBBY_PORTALS.south, LOBBY_PORTALS.north].map((q) => ({ a: q.x0, b: q.x1, head: FL - GL + LOBBY_PORTALS.head, fill: null })),
+    ].sort((p, q) => p.a - q.a)
     let at = x0
-    for (const d of [...doors].sort((a, b) => a.x - b.x)) {
-      const [a, b] = [d.x - d.w / 2, d.x + d.w / 2]
-      k.box(parent, a - at, top - GL, 0.3, c.granite, (at + a) / 2, (top + GL) / 2, BZ1 - 0.15)
-      k.box(parent, b - a, top - GL - H, 0.3, c.granite, (a + b) / 2, (top + GL + H) / 2, BZ1 - 0.15)
-      k.box(parent, b - a, H, 0.3, c.granite, (a + b) / 2, GL + H / 2, BZ1 - 0.15).name = `void_lobby_door_${d.x.toFixed(1)}`
-      at = b
+    for (const d of gaps) {
+      k.box(parent, d.a - at, top - GL, 0.3, c.granite, (at + d.a) / 2, (top + GL) / 2, BZ1 - 0.15)
+      k.box(parent, d.b - d.a, top - GL - d.head, 0.3, c.granite, (d.a + d.b) / 2, (top + GL + d.head) / 2, BZ1 - 0.15)
+      if (d.fill) k.box(parent, d.b - d.a, d.head, 0.3, c.granite, (d.a + d.b) / 2, GL + d.head / 2, BZ1 - 0.15).name = d.fill
+      at = d.b
     }
     k.box(parent, x1 - at, top - GL, 0.3, c.granite, (at + x1) / 2, (top + GL) / 2, BZ1 - 0.15)
-    // The directory, on the wall between the first lift and the stair.
-    const [l0, st] = [...doors].sort((a, b) => a.x - b.x)
-    k.box(parent, 0.9, 1.8, 0.05, c.directory, (l0.x + l0.w / 2 + st.x - st.w / 2) / 2, GL + 1.6, BZ1 + 0.03, false)
   }
-  // Slim white columns under the ramp's first turn.
+  // Slim white columns under the ramp's first turn (the fit-out cases them in travertine).
   for (const t of [-115, -40, 40, 115]) {
     const [x, z] = polar(t, 3.3)
     k.cyl(parent, 0.22, 0.22, L1 - SLAB - GL, c.whiteMetric, x, (L1 - SLAB + GL) / 2, z, 24)
     ctx.shade.pool(x, GL + 0.02, z, 0.45, 0.45, 0.5)
   }
-  // A pair of benches and a planter of mother-in-law's tongue.
+  // The fit-out furnishes the lobby in the property view; elsewhere a pair of benches and planters.
+  if (doors) return
   for (const s of [-1, 1]) {
     const [x, z] = polar(s * 62, 5.6)
     const g = k.at(x, z, s * 62 * D + Math.PI, GL)
     k.box(g, 1.8, 0.08, 0.5, c.bench, 0, 0.44, 0)
     for (const e of [-0.75, 0.75]) k.box(g, 0.06, 0.42, 0.45, c.aluminium, e, 0.21, 0)
   }
-  // (In the property view they stand further out, clear of the working lifts' doors.)
-  for (const dx of ctx.openings ? [-6.2, 6.2] : [-4.3, 4.3]) {
+  for (const dx of [-4.3, 4.3]) {
     k.cyl(parent, 0.45, 0.4, 0.55, c.black, DRUM.x + dx, GL + 0.29, BZ1 + 0.9, 28)
     shrub(ctx.plant, DRUM.x + dx, GL + 0.56, BZ1 + 0.9, 0.36, 0.75, dx > 0 ? 2911 : 2912, 'hedge')
   }
@@ -646,7 +668,14 @@ function buildStair(ctx: A01Ctx, parent: Object3D) {
   box(wall, slit, [top - 0.9, top], [z1 - T, z1])
   // West and south walls, and the frame round the north curtain wall.
   box(wall, [x0, x1], [GL, top], [z0, z0 + T])
-  box(wall, [x0, x0 + T], [GL, top], [z0, z1])
+  if (!ctx.openings) box(wall, [x0, x0 + T], [GL, top], [z0, z1])
+  else {
+    // In the property view the lift lobby's fire door opens into the stair (see ground/).
+    const [d0, d1] = GROUND_DOORS.stair
+    box(wall, [x0, x0 + T], [GL, top], [z0, d0])
+    box(wall, [x0, x0 + T], [FL + 2.25, top], [d0, d1])
+    box(wall, [x0, x0 + T], [GL, top], [d1, z1])
+  }
   box(wall, [x1 - T, x1], [GL, top], [z0, z0 + 0.4])
   box(wall, [x1 - T, x1], [GL, top], [z1 - 0.4, z1])
   box(wall, [x1 - T, x1], [top - 0.7, top], [z0, z1])

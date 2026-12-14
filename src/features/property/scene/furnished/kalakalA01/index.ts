@@ -9,6 +9,9 @@ import { A01_BASEMENT } from './basement'
 import { buildBuilding } from './building'
 import { a01Materials } from './materials'
 import { buildA01Planning } from './planning'
+import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from './ground'
+import { whenIdle } from '../../../../../lib/idle'
+import { prepareRaycastGradually } from '../optimize'
 import { BLOCK, COURT_REAR, DRIVE, DRUM, EXIT, GL, LAWNS, LIFT, MEET_X, PLAN_CENTRE_Z, PLOT, PORTALS, RETURN } from './plan'
 import { buildContext, buildSite, SITE } from './site'
 
@@ -59,7 +62,8 @@ export function buildKalakalA01(context = true): FurnishedModel {
   const ctx = { k, c, lighting, onPlan: !context, plant: new Planting(c.plants), shade: new Contact(), openings: context ? openingsOf(A01_BASEMENT) : undefined }
 
   buildBuilding(ctx, building)
-  buildA01Planning(building)
+  // In the property view the ground floor is fitted out (ground/) in place of its planning zones.
+  const floors = buildA01Planning(building, context ? [GROUND_LEVEL] : [])
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -82,7 +86,20 @@ export function buildKalakalA01(context = true): FurnishedModel {
     highlights.set(name, mat)
   }
 
-  const pool = new LightPool(root, () => 'exterior', 6)
+  const pool = new LightPool(root, (l) => (l.userData.zone as string | undefined) ?? 'exterior', 6)
+  // The ground floor's fit-out (ground/), built when the browser next falls idle or when wanted.
+  let ground: GroundFloor | undefined
+  let daylight = false
+  const fitGround = () => {
+    if (ground || !context) return
+    ground = buildGroundFloor(ctx, floors.get(GROUND_LEVEL)!)
+    for (const [name, mat] of ground.highlights) highlights.set(name, mat)
+    for (const { zone, part } of ground.lamps) pool.adopt(zone, part)
+    ground.link(pool)
+    ground.setSky(c.env, daylight)
+    prepareRaycastGradually(ground.group)
+  }
+  if (context) whenIdle(fitGround)
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, A01_BASEMENT, SITE, highlights) : undefined
   // On foot from the road: up the entrance walk towards the drum's doors.
@@ -90,7 +107,10 @@ export function buildKalakalA01(context = true): FurnishedModel {
     start: [DRUM.x, GL, PLOT.z1 - 2.5],
     yaw: 0,
     bounds: { ...PLOT },
-    zoneAt: (_x, y) => basement?.zoneAt(y) ?? 'exterior',
+    zoneAt: (x, y, z) => {
+      const below = basement?.zoneAt(y)
+      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? 'exterior')
+    },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
   const reflective: MeshStandardMaterial[] = []
@@ -100,6 +120,8 @@ export function buildKalakalA01(context = true): FurnishedModel {
     for (const m of Array.isArray(mats) ? mats : [mats]) if (m instanceof MeshStandardMaterial && !reflective.includes(m)) reflective.push(m)
   })
   const setSky = (day: boolean) => {
+    daylight = day
+    ground?.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
@@ -115,5 +137,11 @@ export function buildKalakalA01(context = true): FurnishedModel {
     setZone: (z) => pool.setZone(basement?.zone(z) ?? z),
     syncLights: () => pool.sync(),
     basement,
+    setView: (v) => {
+      // The ground floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
+      if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()
+    },
+    // For the render harness: build the ground floor now.
+    ...(context ? { fitGround: () => (fitGround(), ground) } : {}),
   }
 }
