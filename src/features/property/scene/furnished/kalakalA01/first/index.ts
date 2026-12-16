@@ -1,4 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D, type Texture } from 'three'
+import type { Point2 } from '../../../../../../api/types'
 import { GOLD } from '../../../../../../lib/palette'
 import { Kit } from '../../kit'
 import { mergeStatic } from '../../optimize'
@@ -43,9 +44,9 @@ import { buildLarge, buildMediumE, buildMediumW, buildSmall } from './suites'
 export const FIRST_LEVEL = 1
 export const ROOM_PREFIX = 'room_a01_1_'
 export const roomPrefix = (lv: Lv) => `room_a01_${lv.n}_`
-const galleryZone = (lv: Lv) => `a01_${lv.ord.toLowerCase()}_gallery`
+export const galleryZone = (lv: Lv) => `a01_${lv.ord.toLowerCase()}_gallery`
 
-interface AreaDef {
+export interface AreaDef {
   key: string
   zone: string
   place: string
@@ -54,7 +55,7 @@ interface AreaDef {
   eye?: { from: number[]; to: number[] }
 }
 
-type Eye = [from: number[], to: number[]]
+export type Eye = [from: number[], to: number[]]
 type FrontKey = 'reception' | 'meeting' | 'discussion' | 'conference'
 
 /** A floor's own rooms: the four on the front, the four suites, and where each is first seen from. */
@@ -139,8 +140,44 @@ export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Obj
 }
 
 export function buildOfficeFloor(ctx: { k: Kit; lighting: Lighting }, parent: Object3D, lv: Lv, own: OfficeRooms): OfficeFloor {
+  return assembleFloor(ctx, parent, lv, areasFor(lv, own.eyes), galleryOutline(), (A) => {
+    const c = A('gallery')
+    buildWalls(c)
+    buildGallery(c)
+    buildLiftLobby(A('lift_lobby'))
+    for (const key of ['reception', 'meeting', 'discussion', 'conference'] as const) own.build[key](A(key))
+    buildWashrooms(A('gents'), 'gents')
+    buildWashrooms(A('ladies'), 'ladies')
+    for (const key of ['small', 'medium_w', 'large', 'medium_e'] as const) own.build[key](A(key))
+    buildPantry(A('pantry'))
+    buildElectricalRoom(A('electrical'))
+    buildHousekeeping(A('housekeeping'))
+  }, (pool, Z, GALLERY, FL) => {
+    // The glass fronts let the gallery's light into the rooms and theirs out.
+    for (const r of ['reception', 'discussion', 'conference', 'small', 'medium_w', 'large', 'medium_e']) pool.link(Z(r), GALLERY, new Vector3(0, FL + 2.3, -1.5), 1)
+    for (const r of ['meeting', 'gents', 'ladies', 'pantry']) pool.link(Z(r), GALLERY, new Vector3(9, FL + 2.3, 0.4), 1)
+    pool.link(Z('lift_lobby'), GALLERY, new Vector3(10, FL + 2.3, 0.4), 2)
+    pool.link(GALLERY, Z('lift_lobby'), new Vector3(14, FL + 2.3, 0), 1)
+    pool.link(Z('meeting'), Z('reception'), new Vector3(-15, FL + 2.3, 0.4), 1)
+    for (const r of ['electrical', 'housekeeping']) pool.link(Z(r), Z('pantry'), new Vector3(15, FL + 2.3, -8), 1)
+  })
+}
+
+/**
+ * Any of the building's fitted office floors, from its areas: the finishes and an area a room
+ * (the first is the gallery, whose outline is given), the rooms built by `build`, the hotspots,
+ * one mesh a material, the sky, where a walker stands, and which rooms borrow which lamps.
+ */
+export function assembleFloor(
+  ctx: { k: Kit; lighting: Lighting },
+  parent: Object3D,
+  lv: Lv,
+  AREAS: AreaDef[],
+  gallery: Point2[],
+  build: (A: (key: string) => FA) => void,
+  links: (pool: LightPool, Z: (key: string) => string, gallery: string, FL: number) => void,
+): OfficeFloor {
   const FL = lv.fl
-  const AREAS = areasFor(lv, own.eyes)
   const GALLERY = galleryZone(lv)
   const group = new Group()
   group.name = `a01_${lv.ord.toLowerCase()}_floor`
@@ -159,20 +196,7 @@ export function buildOfficeFloor(ctx: { k: Kit; lighting: Lighting }, parent: Ob
     a.panel = onCircuit(a, s.ledPanel)
     areas.set(d.key, a)
   }
-  const A = (key: string) => areas.get(key)!
-
-  const c = A('gallery')
-  buildWalls(c)
-  buildGallery(c)
-  buildLiftLobby(A('lift_lobby'))
-  for (const key of ['reception', 'meeting', 'discussion', 'conference'] as const) own.build[key](A(key))
-  buildWashrooms(A('gents'), 'gents')
-  buildWashrooms(A('ladies'), 'ladies')
-  for (const key of ['small', 'medium_w', 'large', 'medium_e'] as const) own.build[key](A(key))
-  buildPantry(A('pantry'))
-  buildElectricalRoom(A('electrical'))
-  buildHousekeeping(A('housekeeping'))
-
+  build((key: string) => areas.get(key)!)
   // The hotspots: a floor overlay a room, to open it in the room viewer.
   const highlights = new Map<string, MeshBasicMaterial>()
   for (const d of AREAS) {
@@ -213,7 +237,6 @@ export function buildOfficeFloor(ctx: { k: Kit; lighting: Lighting }, parent: Ob
     })
   }
   const inside = (r: R, px: number, pz: number) => px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1
-  const gallery = galleryOutline()
   const inGallery = (px: number, pz: number) => {
     let hit = false
     for (let i = 0, j = gallery.length - 1; i < gallery.length; j = i++) {
@@ -229,15 +252,7 @@ export function buildOfficeFloor(ctx: { k: Kit; lighting: Lighting }, parent: Ob
     return inGallery(px, pz) ? GALLERY : null
   }
   const Z = (key: string) => `${roomPrefix(lv)}${key}`
-  const link = (pool: LightPool) => {
-    // The glass fronts let the gallery's light into the rooms and theirs out.
-    for (const r of ['reception', 'discussion', 'conference', 'small', 'medium_w', 'large', 'medium_e']) pool.link(Z(r), GALLERY, new Vector3(0, FL + 2.3, -1.5), 1)
-    for (const r of ['meeting', 'gents', 'ladies', 'pantry']) pool.link(Z(r), GALLERY, new Vector3(9, FL + 2.3, 0.4), 1)
-    pool.link(Z('lift_lobby'), GALLERY, new Vector3(10, FL + 2.3, 0.4), 2)
-    pool.link(GALLERY, Z('lift_lobby'), new Vector3(14, FL + 2.3, 0), 1)
-    pool.link(Z('meeting'), Z('reception'), new Vector3(-15, FL + 2.3, 0.4), 1)
-    for (const r of ['electrical', 'housekeeping']) pool.link(Z(r), Z('pantry'), new Vector3(15, FL + 2.3, -8), 1)
-  }
+  const link = (pool: LightPool) => links(pool, Z, GALLERY, FL)
   return {
     group,
     highlights,

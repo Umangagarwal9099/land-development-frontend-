@@ -298,8 +298,8 @@ const directory = (lv: Lv): Paint => (g, w, h) => {
   g.fillText(lv.word.toUpperCase(), w * 0.08, h * 0.07)
   g.fillStyle = '#8d949b'
   g.font = `500 ${Math.round(w * 0.032)}px ${FONT}`
-  g.fillText('Multi-tenant offices · Terranova Square', w * 0.08, h * 0.115)
-  const rows: [string, string, string][] = [
+  g.fillText(lv.company ? `${lv.company.name} · Terranova Square` : 'Multi-tenant offices · Terranova Square', w * 0.08, h * 0.115)
+  const rows: [string, string, string][] = lv.places ? [...lv.places.map((p) => [p.num, p.name, '←'] as [string, string, string]), ['WC', 'Washrooms', '←']] : [
     ...lv.tenants.map((t) => [t.num, t.name.length > 16 ? t.name : `${t.name} · ${t.trade.split(' ')[0]}`, '←'] as [string, string, string]),
     [`${lv.num}-RC`, 'Reception & Waiting', '←'],
     [`${lv.num}-MR`, 'Meeting Room', '←'],
@@ -308,8 +308,9 @@ const directory = (lv: Lv): Paint => (g, w, h) => {
     [`${lv.num}-PN`, 'Pantry & Refreshment', '←'],
     ['WC', 'Washrooms', '↑'],
   ]
+  const step = Math.min(0.077, 0.78 / rows.length)
   rows.forEach(([num, name, arrow], i) => {
-    const y = h * (0.19 + i * 0.077)
+    const y = h * (0.19 + i * step)
     g.fillStyle = 'rgba(255,255,255,.05)'
     g.fillRect(w * 0.06, y - h * 0.03, w * 0.88, h * 0.062)
     g.fillStyle = '#c9a46a'
@@ -428,16 +429,18 @@ const wayRow = (num: string, name: string, arrow: string): Paint => (g, w, h) =>
   g.textBaseline = 'middle'
   g.textAlign = 'left'
   g.fillText(num, w * 0.04, h * 0.52)
+  // The name after the code, clear of a long one ("3-MD").
+  const nx = Math.max(w * 0.2, w * 0.04 + g.measureText(num).width + w * 0.03)
   g.fillStyle = '#efe9df'
   g.font = `500 ${Math.round(h * 0.42)}px ${FONT}`
-  g.fillText(name, w * 0.2, h * 0.52)
+  g.fillText(name, nx, h * 0.52)
   g.fillStyle = '#c9a46a'
   g.textAlign = 'right'
   g.fillText(arrow, w * 0.96, h * 0.52)
 }
 
 /** A tenant's logo panel: a mark and the name, lit from behind. */
-const logo = (name: string, sub: string, ink: string, ground: string, mark: 'ring' | 'leaf' | 'bars' | 'k' | 'square' | 'eye' | 'arch' | 'needle'): Paint => (g, w, h) => {
+const logo = (name: string, sub: string, ink: string, ground: string, mark: 'ring' | 'leaf' | 'bars' | 'k' | 'square' | 'eye' | 'arch' | 'needle' | 'sun'): Paint => (g, w, h) => {
   g.fillStyle = ground
   g.fillRect(0, 0, w, h)
   g.strokeStyle = ink
@@ -484,6 +487,19 @@ const logo = (name: string, sub: string, ink: string, ground: string, mark: 'rin
     g.arc(cx, cy + s * 0.1, s * 0.35, Math.PI, 0)
     g.lineTo(cx + s * 0.35, cy + s)
     g.stroke()
+  } else if (mark === 'sun') {
+    // A sun on the horizon: a half disc over a line, rays above it.
+    g.beginPath()
+    g.arc(cx, cy + s * 0.35, s * 0.62, Math.PI, 0)
+    g.fill()
+    g.fillRect(cx - s * 1.05, cy + s * 0.45, s * 2.1, h * 0.03)
+    for (let i = 0; i < 7; i++) {
+      const t = Math.PI + (i + 0.5) * (Math.PI / 7)
+      g.beginPath()
+      g.moveTo(cx + Math.cos(t) * s * 0.82, cy + s * 0.35 + Math.sin(t) * s * 0.82)
+      g.lineTo(cx + Math.cos(t) * s * 1.08, cy + s * 0.35 + Math.sin(t) * s * 1.08)
+      g.stroke()
+    }
   } else if (mark === 'needle') {
     g.beginPath()
     g.moveTo(cx - s * 0.7, cy + s)
@@ -632,8 +648,9 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
   }
   // A tenant's own signs and screens are painted only on its floor; elsewhere a plain stand-in.
   const none = std({ color: '#222222' })
-  const on = <M,>(n: 1 | 2, make: () => M): M => (lv.n === n ? make() : (none as M))
+  const on = <M,>(n: 1 | 2 | 3, make: () => M): M => (lv.n === n ? make() : (none as M))
   const l2 = lv.n === 2
+  const l3 = lv.n === 3
   return {
     /* --- floors --- */
     limestone: new MeshPhysicalMaterial({ map: metric(1024, 1024, limestone, 2.4, 1.2), roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.45 }),
@@ -649,6 +666,8 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
     paintStone: std({ color: '#d9d2c5', roughness: 0.9 }),
     paintSlate: std({ color: '#55606a', roughness: 0.88 }),
     paintOlive: std({ color: '#8b8e74', roughness: 0.9 }),
+    /** The third floor's pantry joinery: a deep green lacquer, satin. */
+    lacquerGreen: std({ color: '#2e4a3d', roughness: 0.32 }),
     frosted: new MeshPhysicalMaterial({ color: '#f1efea', roughness: 0.55, transmission: 0, transparent: true, opacity: 0.82, side: DoubleSide }),
     deskWhite: new MeshPhysicalMaterial({ color: '#f2f1ed', roughness: 0.38, clearcoat: 0.2, clearcoatRoughness: 0.4 }),
     deskGrey: std({ color: '#6c6f72', roughness: 0.5, metalness: 0.2 }),
@@ -668,9 +687,9 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
     chart: screen(768, 432, chart, 0.8),
     doc: screen(768, 432, doc, 0.75),
     sheet: screen(768, 432, sheet, 0.75),
-    slideMeeting: screen(1024, 576, l2 ? slide('Vendor Review', `${lv.word} · Meeting Room`, '#6f8a76') : slide('Client Onboarding', `${lv.word} · Meeting Room`, '#a5875a'), 0.8),
-    slideConference: screen(1024, 576, l2 ? slide('Annual Plan FY27', `${lv.word} · Conference Room`, '#b0703f', true) : slide('Q3 Growth Plan', `${lv.word} · Conference Room`, '#3d6f8f', true), 0.8),
-    slideDiscussion: screen(1024, 576, l2 ? slide('Stand-up · Week 50', `${lv.word} · Discussion Room`, '#4f6d8f') : slide('Interview · Design Lead', `${lv.word} · Discussion Room`, '#7e8a7b'), 0.8),
+    slideMeeting: screen(1024, 576, l3 ? slide('Supplier Review · Q4', `Halcyon Group · Meeting Room`, '#8a7a5a') : l2 ? slide('Vendor Review', `${lv.word} · Meeting Room`, '#6f8a76') : slide('Client Onboarding', `${lv.word} · Meeting Room`, '#a5875a'), 0.8),
+    slideConference: screen(1024, 576, l3 ? slide('Board Meeting · FY27 Plan', 'Halcyon Group · Boardroom', '#c9a46a', true) : l2 ? slide('Annual Plan FY27', `${lv.word} · Conference Room`, '#b0703f', true) : slide('Q3 Growth Plan', `${lv.word} · Conference Room`, '#3d6f8f', true), 0.8),
+    slideDiscussion: screen(1024, 576, l3 ? slide('Programme Review · Wk 50', 'Halcyon Group · Team Room', '#5f7f6a') : l2 ? slide('Stand-up · Week 50', `${lv.word} · Discussion Room`, '#4f6d8f') : slide('Interview · Design Lead', `${lv.word} · Discussion Room`, '#7e8a7b'), 0.8),
     directory: screen(512, 900, directory(lv), 0.75),
     liftAt: screen(128, 96, indicator(lv.num), 1.0),
     timeline: on(2, () => screen(768, 432, timeline, 0.8)),
@@ -694,6 +713,13 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
     slideArcadia: on(2, () => screen(1024, 576, slide('Terranova Phase II', 'Arcadia Infra · Boardroom', '#c9a46a', true), 0.8)),
     slideKestrel: on(2, () => screen(1024, 576, slide('Monsoon · Rough Cut 3', 'Kestrel Films · Screening', '#f0b45a', true), 0.8)),
     boardShots: on(2, () => std({ map: k.tex.painted(1024, 512, board(['Shoot day 3 — Kallakal', 'Sc 12 drone, dawn', 'Sc 14 market, 10 am', 'Grade review Thu', 'Deliver Fri'], false, 6411)), roughness: 0.15 })),
+    /* --- the third floor's company --- */
+    logoHalcyon: on(3, () => screen(1024, 320, logo('HALCYON GROUP', 'INFRASTRUCTURE · CONSUMER · TECHNOLOGY', '#d9c39a', '#16211d', 'sun'), 0.45)),
+    logoHalcyonLight: on(3, () => screen(1024, 320, logo('HALCYON GROUP', 'INFRASTRUCTURE · CONSUMER · TECHNOLOGY', '#1d2b26', '#efe9de', 'sun'), 0.35)),
+    boardOps: on(3, () => std({ map: k.tex.painted(1024, 512, board(['Programme · Wk 50', 'Hyderabad ring road — pkg 4', 'Warehouse Kallakal — slab 3', 'Retail fit-outs: 6 of 9', 'Risks → Fri review'], false, 6511)), roughness: 0.15 })),
+    boardTeam: on(3, () => std({ map: k.tex.painted(1024, 512, board(['FY27 offsite', 'Goals: margin +2 pts', 'Hiring: 14 roles', 'Values workshop Thu'], true, 6512)), roughness: 0.15 })),
+    boardDeal: on(3, () => std({ map: k.tex.painted(1024, 512, board(['Project Kite — DD', 'Data room open', 'SPA draft v4', 'Board note Tue'], false, 6513)), roughness: 0.15 })),
+    slideHR: on(3, () => screen(1024, 576, slide('Welcome · New Joiners', 'Halcyon Group · People', '#6f8a76'), 0.8)),
     moodboard: on(2, () => std({ map: k.tex.painted(1024, 512, pinup(6412, '#e9e2d6', ['#b5835a', '#e7dccb', '#3d4a3f', '#7d2e2e', '#1f2833', '#d9b8a0'])), roughness: 0.9 })),
   }
 }

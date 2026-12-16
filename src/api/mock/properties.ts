@@ -1042,7 +1042,7 @@ function kalakalA01(): Property {
     basementArea(a01Levels.B2, -2, [159, 119], 31,
       'The lower basement, reached by the ramp along the back wall and laid out like B1, with its green level band; where the ramps from the ground stand on B1, B2 has a lane and a row of parallel bays. The fire pump room is in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'Two lifts and a stair to the drum lobby']),
-    ...a01PlannedRooms(plannedFloors, [0, 1, 2]),
+    ...a01PlannedRooms(plannedFloors, [0, 1, 2, 3]),
   ]
   /*
    * The ground floor's interior (kalakalA01/ground), fitted out and walkable: each room opens in
@@ -1215,13 +1215,72 @@ function kalakalA01(): Property {
       'The floor\'s cleaning store off the pantry: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the trolley and a vacuum.',
       ['Mop sink', 'Supplies shelving'], ['Staff only']),
   )
+  /*
+   * The third floor's interior (kalakalA01/third): the whole floor is one company's head office,
+   * Halcyon Group's, fitted within the space plan made for it.
+   */
+  const third = plannedFloors.find((f) => f.level === 3)!
+  const a01Third = (name: string, key: string, [lengthM, widthM]: [number, number], description: string, specs: string[], amenities: string[]): Room => ({
+    id: id('room'), name, kind: 'room', meshName: `room_a01_3_${key}`, floorId: third.id,
+    dimensions: { length: Math.round(lengthM * 32.808) / 10, width: Math.round(widthM * 32.808) / 10, unit: 'ft' }, areaSqft: Math.round(lengthM * widthM * 10.7639), description, specs, amenities, media: [],
+  })
+  rooms.push(
+    a01Third('Lift Lobby (3-LL)', 'lift_lobby', [4.6, 3.2],
+      'Out of the lifts into Halcyon Group\'s floor: cream marble under a lit coffer, the bronze lift portals, the floor directory with every department on its touch screen, the two executive cabins\' doors facing the lifts, the fire door to the stair.',
+      ['Two passenger lifts', 'Touch-screen directory and wayfinding'], ['Lifts', 'Directory']),
+    a01Third('Reception (3-RC)', 'reception', [4.35, 2.35],
+      'Halcyon Group\'s reception, open to the hall: a fluted walnut desk with a travertine ledge before a wall of backlit onyx in a bronze frame, HALCYON GROUP in brass over it; a bouclé sofa, a stone table and a floor lamp by the glass for visitors.',
+      ['Backlit onyx feature wall', 'Visitor sign-in and passes'], ['Reception', 'Waiting']),
+    a01Third('Meeting Room (3-MR)', 'meeting', [4.35, 2.9],
+      'A six-seat room behind the reception: an oak table with a taupe leather inlay, moss velvet chairs, a 55″ screen on a smoked-oak wall, a credenza, glass to the road with a blind.',
+      ['Seats 6', '55″ screen, video calls'], ['Bookable']),
+    a01Third('Boardroom (3-CR)', 'conference', [4.2, 2.9],
+      'The company\'s boardroom off the hall: a walnut table with a dark emperador inlay for eight in black leather, a bronze linear light over it, a 75″ screen with a room camera at its head, a walnut credenza, glass to the hall with a frosted band and blinds to the road.',
+      ['Seats 8', '75″ screen, camera, ceiling mics'], ['Bookable', 'Video conferencing']),
+    a01Third('Managing Director (3-MD)', 'ceo', [2.9, 2.9],
+      'The managing director\'s cabin: a walnut desk with a black leather inlay facing the door, a high-back leather chair, two cognac chairs for visitors, a walnut credenza topped with onyx, fluted walnut on one wall, the road behind a blind.',
+      ['1,600 × 800 walnut desk', 'Private, blinds'], ['Private office']),
+    a01Third('Executive Cabins (3-EX)', 'executive', [2.9, 2.9],
+      'Two cabins side by side off the lift lobby for the chief financial officer and the chief operating officer: a compact oak desk with a leather inlay each, a chair for a visitor, a shelf of books, the road behind a blind.',
+      ['2 cabins', 'Vision-panel walnut doors'], ['Private offices']),
+    a01Third('Team Room (3-TR)', 'team_room', [5.05, 5.25],
+      'The company\'s room for workshops and reviews at the south-east corner: a 3.2 m oak table on bronze for nine in sage felt chairs, a 65″ screen and a whiteboard on a sage felt wall, a sofa and a leather chair by the glass, a bookcase; glass on two façades with blinds, a pair of glass doors.',
+      ['Seats 9 + 3 in the lounge', '65″ screen, whiteboard'], ['Bookable', 'Workshops']),
+    a01Third('Finance & Accounts (3-OW)', 'open_west', [7.25, 9.15],
+      'The finance department at the south-west corner: the financial controller\'s glass office, a bench of six with twin screens, the team lead\'s desk, a round huddle table by the south glass, the files, stationery and the printer by the door.',
+      ['About 66 m²', '6 + 1 desks, controller\'s office', 'Huddle table for 4'], ['Open office', 'Private office']),
+    a01Third('Projects & Operations (3-OC)', 'open_centre', [9.0, 9.15],
+      'The projects and operations team: two oak benches of eight with navy felt spines and twin screens, two phone booths on the rear glass, a 65″ operations dashboard and the planning wall with a stand-up table; a glass wall with a pair of doors to Finance.',
+      ['About 82 m²', '16 desks, 2 phone booths', 'Live operations dashboard'], ['Open office', 'Phone booths']),
+    a01Third('Strategy & Legal (3-DO)', 'department', [9.0, 9.15],
+      'Strategy and the legal team: the general counsel\'s and the head of strategy\'s glass offices in the corners, an oak project table for six on the glass between them, a bench of six analysts, the legal library in walnut cupboards that lock, the deal board; the door to HR.',
+      ['About 82 m²', '2 offices, 6 desks, project table for 6', 'Legal library'], ['Open office', 'Private offices']),
+    a01Third('HR & Administration (3-HR)', 'hr', [4.7, 4.85],
+      'HR and administration behind its own door off Strategy & Legal: the HR manager\'s walnut desk, two administrators\' desks, a round interview table by the door, the personnel files under lock, the people dashboard on the wall, blinds on the rear glass.',
+      ['About 23 m²', 'Manager + 2 desks, interview table'], ['Private office', 'Interviews']),
+    a01Third('Gents (3-WG)', 'gents', [4.35, 4.3],
+      'Book-matched marble to the ceiling, three walnut cubicles whose doors open, two urinals behind a walnut screen, a quartz vanity with two sensor taps under a backlit mirror, a hand dryer.',
+      ['3 WCs, 2 urinals, 2 basins'], ['Washroom']),
+    a01Third('Ladies (3-WL)', 'ladies', [3.55, 2.35],
+      'Behind the lift shafts, off the passage: marble to the ceiling, two walnut cubicles whose doors open, a quartz vanity with two basins under a backlit mirror, a full-length mirror, a hand dryer.',
+      ['2 WCs, 2 basins'], ['Washroom']),
+    a01Third('Pantry (3-PN)', 'pantry', [4.7, 4.85],
+      'The company\'s own pantry on the rear glass, down a passage beside the gents: a kitchen in deep green lacquer under honed travertine with brass pulls and open oak shelves, an espresso bar, a fridge and larder; two oak tables for four under pendants and a travertine counter on the glass.',
+      ['Seats 13', 'Espresso, filtered water, dishwasher'], ['Pantry', 'Dining']),
+    a01Third('Electrical & Data Room (3-ED)', 'electrical', [3.65, 4.25],
+      'The floor\'s power and network off the pantry: a sub-metered board for each part of the floor, network racks on a UPS, cable ladders overhead.',
+      ['4 area DBs, smart sub-meters', '2 × 42U racks, UPS 10 kVA'], ['Restricted access']),
+    a01Third('Housekeeping (3-HK)', 'housekeeping', [3.65, 2.95],
+      'The floor\'s cleaning store off the pantry: a mop sink, shelves of supplies, the trolley and a vacuum.',
+      ['Mop sink', 'Supplies shelving'], ['Staff only']),
+  )
   return {
     id: 'p_kalakal_a01', slug: 'kalakal-a01', name: 'Terranova Square', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A proposed G+4 commercial office and food-court plan on Plot A-01',
     thumbnailUrl: placeholderImage('Terranova Square', 160, 800, 500),
     stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 4 (proposed)' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked. The second floor is fitted out the same way for its own four tenants — a chartered accountants\' practice, a film studio with a screening room and edit bays, a developer\'s office with a masterplan model and boardroom, and a fashion house\'s showroom and atelier — with its own reception, meeting, stand-up discussion and conference rooms; the floors above show functional room allocation and circulation only.',
+      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked. The second floor is fitted out the same way for its own four tenants — a chartered accountants\' practice, a film studio with a screening room and edit bays, a developer\'s office with a masterplan model and boardroom, and a fashion house\'s showroom and atelier — with its own reception, meeting, stand-up discussion and conference rooms; the third floor is fitted out as Company A\'s head office (shown as Halcyon Group) — a reception before a backlit onyx wall, a boardroom, the managing director\'s and two executive cabins, a team room, finance, projects and operations, strategy and legal, and HR offices, washrooms and the company\'s own pantry; the fourth floor shows functional room allocation and circulation only.',
     highlights: {
       Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: 'Existing 2 basements + G+3; one upper floor proposed',
       'Proposed programme': 'Ground lobby · multi-tenant offices on 1–2 · Company A on 3 · food court on 4',

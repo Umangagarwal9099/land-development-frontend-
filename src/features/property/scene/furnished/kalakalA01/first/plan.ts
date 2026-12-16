@@ -1,5 +1,5 @@
 import type { Point2 } from '../../../../../../api/types'
-import { BLOCK, DRUM, L1, L2, SLAB, STAIR } from '../plan'
+import { BLOCK, DRUM, L1, L2, L3, SLAB, STAIR } from '../plan'
 import { XAB, XG, XN, ZF, ZR1, type Op, type R } from '../ground/plan'
 
 /*
@@ -58,8 +58,15 @@ export interface Tenant {
   name: string
   trade: string
 }
+/** A line of a company floor's directory: its code, its name, the room key it leads to, the way there. */
+export interface Place {
+  num: string
+  name: string
+  key: string
+  way: string
+}
 export interface Lv {
-  n: 1 | 2
+  n: 1 | 2 | 3
   /** For names: l1, l2. */
   tag: string
   /** For room codes (1-PN, 2-PN) and the lift indicator. */
@@ -70,8 +77,11 @@ export interface Lv {
   ord: string
   fl: number
   tenants: Tenant[]
+  /** A single company's floor (the third): its name and line, and its directory in place of tenants. */
+  company?: { name: string; line: string }
+  places?: Place[]
 }
-export const LEVELS: Record<1 | 2, Lv> = {
+export const LEVELS: Record<1 | 2 | 3, Lv> = {
   1: {
     n: 1, tag: 'l1', num: '1', word: 'Level 1', ord: 'First', fl: L1 + 0.065,
     tenants: [
@@ -88,6 +98,22 @@ export const LEVELS: Record<1 | 2, Lv> = {
       { key: 'medium_w', num: '202', name: 'Kestrel Films', trade: 'Film & media' },
       { key: 'large', num: '203', name: 'Arcadia Infra', trade: 'Real estate & infrastructure' },
       { key: 'medium_e', num: '204', name: 'Maison Sutra', trade: 'Fashion house' },
+    ],
+  },
+  3: {
+    n: 3, tag: 'l3', num: '3', word: 'Level 3', ord: 'Third', fl: L3 + 0.065, tenants: [],
+    company: { name: 'Halcyon Group', line: 'Infrastructure · Consumer · Technology' },
+    places: [
+      { num: '3-RC', name: 'Reception', key: 'reception', way: 'turn left out of the lobby; the reception desk faces you across the hall — about 9 m.' },
+      { num: '3-CR', name: 'Boardroom', key: 'conference', way: 'turn left; the boardroom\'s glass doors are on your right off the hall — about 4 m.' },
+      { num: '3-MD', name: 'Managing Director', key: 'ceo', way: 'the managing director\'s office is beside the lifts, on your right as you step out.' },
+      { num: '3-EX', name: 'Executive Cabins', key: 'executive', way: 'the two executive cabins open off this lobby, facing the lifts.' },
+      { num: '3-OC', name: 'Projects & Operations', key: 'open_centre', way: 'turn left and follow the corridor past the drum; the studio is on your left — about 20 m.' },
+      { num: '3-OW', name: 'Finance & Accounts', key: 'open_west', way: 'turn left and follow the corridor to its far end; finance is on your left — about 28 m.' },
+      { num: '3-DO', name: 'Strategy & Legal', key: 'department', way: 'turn left; its glass doors are on your left just past the shafts — about 8 m.' },
+      { num: '3-HR', name: 'HR & Administration', key: 'hr', way: 'through Strategy & Legal (3-DO); HR\'s door is at the back on its right — about 14 m.' },
+      { num: '3-TR', name: 'Team Room', key: 'team_room', way: 'turn left and follow the corridor past the drum to the far end; it is on your right — about 30 m.' },
+      { num: '3-PN', name: 'Pantry', key: 'pantry', way: 'turn left; take the passage on your left by the lift shafts and go to its end — about 9 m.' },
     ],
   },
 }

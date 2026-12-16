@@ -187,23 +187,34 @@ export function buildPantry(a: FA) {
 
 /* ---------- the electrical and data room ---------- */
 
-export function buildElectricalRoom(a: FA) {
+/** Where the north strip is divided and its doors are: the first floor's by default (the third's differ). */
+export interface NorthStrip {
+  ze: number
+  electrical: [number, number]
+  housekeeping: [number, number]
+  /** Who each of the four distribution boards serves. */
+  boards?: string[]
+}
+const STRIP: NorthStrip = { ze: ZE, electrical: DOORS.electrical, housekeeping: DOORS.housekeeping }
+
+export function buildElectricalRoom(a: FA, ns: NorthStrip = STRIP) {
   const { h, g, p, s, x: m } = a
   const y = a.fl
   const C = CEIL.service
   const ex0 = X5 + WT / 2
-  const ez0 = ZE + WT / 2
+  const ez0 = ns.ze + WT / 2
   const nx = XN + WT / 2
   const kz = ZR1 - WT / 2
   const ez1 = STAIR.z0 - 0.1
-  floorOf(a, p.epoxy, ...ELECTRICAL)
+  floorOf(a, p.epoxy, ...(ns === STRIP ? ELECTRICAL : [{ ...ELECTRICAL[0], z0: ns.ze }, ELECTRICAL[1]]))
   h.plate(g, [[ex0, ez0], [NORTH, ez0], [NORTH, ez1], [nx, ez1], [nx, kz], [ex0, kz]], [], y + C, p.concrete)
-  battens(a, [[18.2, -6.0], [18.4, -3.3]], C)
-  lamps(a, [[18.2, -6.0], [18.4, -3.3]], C, 5, 8)
+  const bl: [number, number][] = ns === STRIP ? [[18.2, -6.0], [18.4, -3.3]] : [[18.2, -7.9], [18.2, -5.6], [18.4, -3.3]]
+  battens(a, bl, C)
+  lamps(a, bl, C, 5, 8)
   facade(a, 'x', NORTH, ez0, ez1, C, -1)
   blind(a, `a01_${a.lv.tag}_electrical`, 'x', NORTH, ez0 + 0.05, ez1 - 0.05, C, -1, true)
   for (const [ax, at, u0, u1, n] of [['z', ez0 - WT / 2, ex0, NORTH, 1], ['x', ex0 - WT / 2, ez0, kz, 1], ['x', nx - WT / 2, kz, ez1, 1], ['z', kz + WT / 2, ex0, nx, -1]] as const) paint(a, ax, at, u0, u1, C, n, p.paintWarm)
-  const d = { axis: 'x' as const, at: X5, from: DOORS.electrical[0], to: DOORS.electrical[1], into: 1 as const }
+  const d = { axis: 'x' as const, at: X5, from: ns.electrical[0], to: ns.electrical[1], into: 1 as const }
   doorway(a, { ...d, name: `a01_${a.lv.tag}_electrical`, label: 'Electrical & data room', glass: 'none', leaf: p.gunmetal, sign: [`${a.lv.num}-ED`, 'Electrical · Data'] })
   switchBy(a, d, 'Lights')
 
@@ -214,10 +225,10 @@ export function buildElectricalRoom(a: FA) {
     h.span(g, s.panelGrey, px0, px0 + 0.55, y + 0.5, y + 1.9, ez0, pz)
     h.span(g, s.greenGlow, px0 + 0.06, px0 + 0.12, y + 1.8, y + 1.83, pz, pz + 0.005)
     onWall(a, s.charcoal, 'z', ez0 - WT / 2, px0 + 0.275, 1.98, 0.3, 0.05, 1, 0.31)
-    cabinetDoor(a, g, `a01_${a.lv.tag}_db_${i}`, `Distribution board · Suite ${a.lv.tenants[i].num}`, [px0 + 0.005, y + 0.52, pz + 0.003], [1, 0], [0, 1], 0.54, 1.36, s.panelGrey)
+    cabinetDoor(a, g, `a01_${a.lv.tag}_db_${i}`, ns.boards ? `Distribution board · ${ns.boards[i]}` : `Distribution board · Suite ${a.lv.tenants[i].num}`, [px0 + 0.005, y + 0.52, pz + 0.003], [1, 0], [0, 1], 0.54, 1.36, s.panelGrey)
   }
   h.span(g, m.rubber, 17.4, 19.8, y, y + 0.012, pz + 0.05, pz + 1.0)
-  card(a, box3(17.45, y, ez0, 19.75, y + 2.0, pz), 'Distribution Boards', `Electrical · Data (${a.lv.num}-ED)`, `${a.lv.word}'s power: a rising-main tap-off, the floor's energy meters, and a board for each suite with its own sub-meter, so each tenant pays for what it uses. Each board's door opens.`, ['Four tenant DBs, one landlord DB', 'Smart sub-meters on the BMS', 'Locked; engineers only'], `${a.lv.tag}_db`)
+  card(a, box3(17.45, y, ez0, 19.75, y + 2.0, pz), 'Distribution Boards', `Electrical · Data (${a.lv.num}-ED)`, ns.boards ? `${a.lv.word}'s power: a rising-main tap-off, the floor's energy meters, and a board for each part of the floor — ${ns.boards.join(', ')} — each sub-metered. Each board's door opens.` : `${a.lv.word}'s power: a rising-main tap-off, the floor's energy meters, and a board for each suite with its own sub-meter, so each tenant pays for what it uses. Each board's door opens.`, [ns.boards ? 'Four area DBs, one landlord DB' : 'Four tenant DBs, one landlord DB', 'Smart sub-meters on the BMS', 'Locked; engineers only'], `${a.lv.tag}_db`)
 
   // The floor's network racks on the shaft wall, their doors open; the UPS beside them.
   for (let i = 0; i < 2; i++) {
@@ -242,24 +253,25 @@ export function buildElectricalRoom(a: FA) {
 
 /* ---------- housekeeping ---------- */
 
-export function buildHousekeeping(a: FA) {
+export function buildHousekeeping(a: FA, ns: NorthStrip = STRIP) {
   const { h, g, p, s, x: m } = a
   const y = a.fl
   const C = CEIL.service
-  const r = HOUSEKEEPING
+  const r = { ...HOUSEKEEPING, z1: ns.ze }
   const hx0 = X5 + WT / 2
-  const hz1 = ZE - WT / 2
+  const hz1 = ns.ze - WT / 2
   floorOf(a, p.epoxy, r)
   h.plate(g, [[hx0, REAR], [NORTH, REAR], [NORTH, hz1], [hx0, hz1]], [], y + C, p.concrete)
-  battens(a, [[18.2, -9.6]], C)
-  lamps(a, [[18.2, -9.6]], C, 5, 8)
+  const bz = ns === STRIP ? -9.6 : (REAR + hz1) / 2
+  battens(a, [[18.2, bz]], C)
+  lamps(a, [[18.2, bz]], C, 5, 8)
   facade(a, 'z', REAR, hx0, NORTH, C, 1)
   facade(a, 'x', NORTH, REAR, hz1, C, -1)
   blind(a, `a01_${a.lv.tag}_housekeeping`, 'z', REAR, hx0 + 0.05, NORTH - 0.05, C, 1, true)
   blind(a, `a01_${a.lv.tag}_housekeeping_n`, 'x', NORTH, REAR + 0.05, hz1 - 0.05, C, -1, true)
   paint(a, 'z', hz1, hx0, NORTH, C, -1, p.paintWarm)
   paint(a, 'x', hx0, REAR, hz1, C, 1, p.paintWarm)
-  const d = { axis: 'x' as const, at: X5, from: DOORS.housekeeping[0], to: DOORS.housekeeping[1], into: 1 as const }
+  const d = { axis: 'x' as const, at: X5, from: ns.housekeeping[0], to: ns.housekeeping[1], into: 1 as const }
   doorway(a, { ...d, name: `a01_${a.lv.tag}_housekeeping`, label: 'Housekeeping store', glass: 'none', leaf: p.gunmetal, sign: [`${a.lv.num}-HK`, 'Housekeeping'] })
   switchBy(a, d, 'Lights')
 
