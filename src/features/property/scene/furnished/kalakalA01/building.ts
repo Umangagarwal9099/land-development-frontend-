@@ -11,6 +11,7 @@ import { slab } from '../kalakalMall/solids'
 import { channelLetter } from '../kalakalHotel/building'
 import { SHOP_NAMES, type A01Materials } from './materials'
 import { ARC_OPEN, DOORS as GROUND_DOORS, FL, PORTALS as LOBBY_PORTALS } from './ground/plan'
+import { FL as FL1 } from './first/plan'
 import {
   BLOCK, circle, clipHalf, DOOR_T, DRUM, footprint, GL, GLASS_T, L1, L2, L3, L4, LIFT, MEET_T, MEET_X, PARAPET, perDeg, polar, PORTAL_H, PORTALS, radial, RETURN, ROOF, SLAB, STAIR,
 } from './plan'
@@ -208,11 +209,12 @@ type Panel = 'flat' | 'deep' | 'grey' | 'open'
  * forward, with mid-grey infill panels and open bays (the decks' barrier rails showing) among
  * them, never two open bays side by side or one above another.
  */
-function screen(parts: Parts, f: Face, s0: number, s1: number, seed: number) {
+function screen(parts: Parts, f: Face, s0: number, s1: number, seed: number, fitted = false) {
   const r = rng(seed)
   // The first deck's edge goes with the ground floor below it (see buildFaces).
   for (const lv of [L2, L3, L4, ROOF]) fbox(parts.slab, f, [s0, s1], [lv - SLAB, lv + 0.05], [DECK_D, 0.02])
-  for (const [y0, y1] of [[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
+  // Where the first floor is fitted out (first/), its rooms stand behind the screen instead of a dark deck.
+  for (const [y0, y1] of ([[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]).slice(fitted ? 1 : 0)) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
   // The parapet behind the top tier, and its black coping over the panels.
   fbox(parts.charcoal, f, [s0, s1], [ROOF + 0.05, PARAPET], [-0.35, -0.1])
   fbox(parts.black, f, [s0, s1], [PARAPET, PARAPET + 0.08], [-0.4, PROUD.deep + SLAT.d + 0.08])
@@ -331,11 +333,12 @@ function buildFaces(ctx: A01Ctx, parent: Object3D) {
   const northRun: R = [sOf(MEET_X.north) + RETURN, sOf(LIFT.x0)]
   const stairS = BZ1 - STAIR.z0
 
-  screen(parts, east, ...southRun, 11)
-  screen(parts, east, ...northRun, 23)
-  screen(parts, west, CORNER, west.len - CORNER, 37)
-  screen(parts, south, CORNER, south.len - CORNER, 41)
-  screen(parts, north, stairS, north.len - CORNER, 53)
+  const fitted = !!ctx.openings
+  screen(parts, east, ...southRun, 11, fitted)
+  screen(parts, east, ...northRun, 23, fitted)
+  screen(parts, west, CORNER, west.len - CORNER, 37, fitted)
+  screen(parts, south, CORNER, south.len - CORNER, 41, fitted)
+  screen(parts, north, stairS, north.len - CORNER, 53, fitted)
 
   storefronts(parts, east, ...southRun, 1, 0, !ctx.openings)
   storefronts(parts, east, ...northRun, 4, null, !ctx.openings)
@@ -670,10 +673,11 @@ function buildStair(ctx: A01Ctx, parent: Object3D) {
   box(wall, [x0, x1], [GL, top], [z0, z0 + T])
   if (!ctx.openings) box(wall, [x0, x0 + T], [GL, top], [z0, z1])
   else {
-    // In the property view the lift lobby's fire door opens into the stair (see ground/).
+    // In the property view the lift lobbies' fire doors open into the stair (see ground/, first/).
     const [d0, d1] = GROUND_DOORS.stair
     box(wall, [x0, x0 + T], [GL, top], [z0, d0])
-    box(wall, [x0, x0 + T], [FL + 2.25, top], [d0, d1])
+    box(wall, [x0, x0 + T], [FL + 2.25, FL1], [d0, d1])
+    box(wall, [x0, x0 + T], [FL1 + 2.25, top], [d0, d1])
     box(wall, [x0, x0 + T], [GL, top], [d1, z1])
   }
   box(wall, [x1 - T, x1], [GL, top], [z0, z0 + 0.4])

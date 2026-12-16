@@ -37,7 +37,7 @@ const BASIN = new LatheGeometry(
 )
 
 /** A wall-hung WC on a concealed cistern, its lid on a hinge that lifts; faces local +z from (x, z). */
-function wc(a: GA, x: number, z: number, ry: number, name: string) {
+export function wc(a: GA, x: number, z: number, ry: number, name: string) {
   const { h, x: m } = a
   const g = h.at(x, z, ry, a.fl)
   a.g.add(g)
@@ -65,7 +65,7 @@ function wc(a: GA, x: number, z: number, ry: number, name: string) {
 }
 
 /** A sensor tap over a basin at (x, z) on a counter at y, its spout reaching along (dx, dz). */
-function tap(a: GA, name: string, x: number, z: number, y: number, ry: number) {
+export function tap(a: GA, name: string, x: number, z: number, y: number, ry: number) {
   const { h, x: m, f } = a
   const t = toggle(a.g, name, 'Sensor tap', false, () => {})
   t.position.set(x, y, z)
@@ -77,7 +77,7 @@ function tap(a: GA, name: string, x: number, z: number, y: number, ry: number) {
   t.userData.toggle = (on: boolean) => (stream.visible = on)
 }
 
-interface Vanity {
+export interface Vanity {
   /** The wall it stands on: 'x' a wall along z at x = face, 'z' along x at z = face; n into the room. */
   axis: 'x' | 'z'
   face: number
@@ -88,7 +88,7 @@ interface Vanity {
 }
 
 /** A quartz vanity on a floating walnut cabinet, undermount basins, brass sensor taps, a backlit mirror. */
-function vanity(a: GA, key: string, v: Vanity, label: string) {
+export function vanity(a: GA, key: string, v: Vanity, label: string) {
   const { h, g, f, p, x: m } = a
   const y = a.fl
   const top = y + 0.85
@@ -125,7 +125,7 @@ function vanity(a: GA, key: string, v: Vanity, label: string) {
 }
 
 /** A hand dryer on a wall at u, the blade kind, switched by putting hands in it. */
-function dryer(a: GA, key: string, axis: 'x' | 'z', at: number, u: number, n: 1 | -1) {
+export function dryer(a: GA, key: string, axis: 'x' | 'z', at: number, u: number, n: 1 | -1) {
   const { h, x: m } = a
   const o = at + n * (WT / 2 + 0.1)
   const [x, z] = axis === 'x' ? [o, u] : [u, o]
@@ -279,7 +279,7 @@ function meetingShell(a: GA, r: R, wall: Material, h0: number) {
 }
 
 /** A conference chair: a high leather back on a polished five-star base. Faces local +z. */
-function confChair(a: GA, p: Object3D, x: number, z: number, ry: number, seat: Material) {
+export function confChair(a: GA, p: Object3D, x: number, z: number, ry: number, seat: Material) {
   const c = taskChair(a, p, x, z, ry, seat)
   // Swap the mesh back for a leather one.
   for (const o of [...c.children]) if ((o as Mesh).material === a.x.mesh) (o as Mesh).material = seat
@@ -287,7 +287,7 @@ function confChair(a: GA, p: Object3D, x: number, z: number, ry: number, seat: M
 }
 
 /** A screen on a wall with its own switch; `slide` is what it shows. */
-function wallScreen(a: GA, key: string, axis: 'x' | 'z', at: number, u: number, n: 1 | -1, w: number, slide: Material) {
+export function wallScreen(a: GA, key: string, axis: 'x' | 'z', at: number, u: number, n: 1 | -1, w: number, slide: Material) {
   const { h, x: m } = a
   onWall(a, a.p.blackSteel, axis, at, u, 1.55, w + 0.04, w * 0.5625 + 0.04, n, 0.05)
   const on = onWall(a, slide, axis, at, u, 1.55, w, w * 0.5625, n, 0.056)

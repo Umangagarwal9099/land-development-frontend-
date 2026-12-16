@@ -1042,7 +1042,7 @@ function kalakalA01(): Property {
     basementArea(a01Levels.B2, -2, [159, 119], 31,
       'The lower basement, reached by the ramp along the back wall and laid out like B1, with its green level band; where the ramps from the ground stand on B1, B2 has a lane and a row of parallel bays. The fire pump room is in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'Two lifts and a stair to the drum lobby']),
-    ...a01PlannedRooms(plannedFloors, [0]),
+    ...a01PlannedRooms(plannedFloors, [0, 1]),
   ]
   /*
    * The ground floor's interior (kalakalA01/ground), fitted out and walkable: each room opens in
@@ -1109,13 +1109,66 @@ function kalakalA01(): Property {
       'The car park\'s control room, its door onto the exit portal: number-plate cameras, barriers, pay stations and the intercoms, a cash safe and staff lockers.',
       ['ANPR at both portals', 'Space guidance B1 · B2'], ['Car park office']),
   )
+  /*
+   * The first floor's interior (kalakalA01/first): the multi-tenant office floor, fitted out within
+   * its planning and walkable; each room opens in the room viewer on a composed view.
+   */
+  const first = plannedFloors.find((f) => f.level === 1)!
+  const a01First = (name: string, key: string, [lengthM, widthM]: [number, number], description: string, specs: string[], amenities: string[]): Room => ({
+    id: id('room'), name, kind: 'room', meshName: `room_a01_1_${key}`, floorId: first.id,
+    dimensions: { length: Math.round(lengthM * 32.808) / 10, width: Math.round(widthM * 32.808) / 10, unit: 'ft' }, areaSqft: Math.round(lengthM * widthM * 10.7639), description, specs, amenities, media: [],
+  })
+  rooms.push(
+    a01First('Lift Lobby (1-LL)', 'lift_lobby', [4.6, 3.2],
+      'Out of the lifts onto polished cream marble with an emperador band and brass lines, under a lit coffer: fluted walnut and travertine round the bronze lift portals, the floor directory on its touch screen with a wayfinding sign whose every line takes you to the room it names, the fire door to the stair beside it.',
+      ['Two passenger lifts, call buttons and car controls', 'Touch-screen floor directory', 'Stair to every floor'], ['Lifts', 'Directory and wayfinding']),
+    a01First('Reception & Waiting (1-RC)', 'reception', [5.05, 2.35],
+      'The floor\'s shared reception behind glass doors off the gallery: a fluted walnut wall lettered TERRANOVA SQUARE in brass, a walnut and stone desk with a visitor sign-in, a bouclé sofa, a coffee table and a tree by the south glass.',
+      ['Oak floor, 2.72 m ceiling with a cove', 'Visitor sign-in', 'Shared by all four suites'], ['Reception', 'Waiting']),
+    a01First('Meeting Room (1-MR)', 'meeting', [5.05, 2.9],
+      'A six-seat room off the reception, glass on two façades with blinds that run down: a walnut table with a stone inlay under pendants, a walnut wall with a 65″ screen that switches on, a credenza, a booking panel at the door.',
+      ['Seats 6', '65″ screen, camera, speakerphone', 'Corner glazing, motorised blinds'], ['Bookable']),
+    a01First('Discussion Room (1-DR)', 'discussion', [3.75, 2.9],
+      'An informal room for four off the gallery: lounge chairs round a round stone table, a sage felt wall with a screen, glass to the gallery with a frosted band, a blind on the façade.',
+      ['Seats 4', 'Screen, wireless casting'], ['Bookable']),
+    a01First('Conference Room (1-CR)', 'conference', [3.8, 2.9],
+      'An eight-seat conference room: a long walnut table under a linear pendant, a walnut screen wall with a 75″ screen and camera, acoustic panels, glass to the gallery, blinds on the façade.',
+      ['Seats 8', '75″ screen, 4K camera, ceiling mics', 'Acoustic panels'], ['Bookable', 'Video conferencing']),
+    a01First('Gents (1-WG)', 'gents', [3.4, 2.9],
+      'Book-matched marble to the ceiling, walnut cubicles whose doors open, two urinals, a quartz vanity with sensor taps under backlit mirrors, hand dryer, frosted glass to the street.',
+      ['2 WCs, 2 urinals, 2 basins'], ['Washroom']),
+    a01First('Ladies (1-WL)', 'ladies', [3.4, 2.9],
+      'Book-matched marble to the ceiling, three walnut cubicles whose doors open, a quartz vanity with sensor taps under backlit mirrors, hand dryer, frosted glass to the street.',
+      ['3 WCs, 2 basins'], ['Washroom']),
+    a01First('Suite 101 · Halden & Rao (101)', 'small', [5.05, 9.15],
+      'A small advocates\' practice: a fluted walnut reception counter before the firm\'s name, the senior partner\'s glass corner office with a walnut desk and leather chairs, three associates\' desks along the wall, a law library of walnut cases round a table for four; glass on two façades with blinds.',
+      ['About 46 m²', 'Partner\'s office, 3 desks, library table', 'Corner glazing, blinds'], ['Reception', 'Private office', 'Meeting table']),
+    a01First('Suite 102 · Studio Verde (102)', 'medium_w', [7.7, 9.15],
+      'An architects\' studio: the director\'s glass office, a bench of six oak desks with twin screens down a sage felt spine, a crit table for six under three pendants beside a 3 m cork pin-up wall, a lounge by the door, the material library and a massing model under acrylic.',
+      ['About 70 m²', '6 + 1 desks, crit table for 6', 'Pin-up wall, sketch board'], ['Private office', 'Open studio', 'Lounge']),
+    a01First('Suite 103 · Meridian Capital (103)', 'large', [10.4, 9.15],
+      'A wealth-advisory office: a dark emperador reception counter before a full-height fluted walnut wall lettered in brass, a client lounge, a glass client room for five, two partners\' corner offices, an analysts\' bench of six with twin screens, files and a phone booth.',
+      ['About 95 m²', '2 partner offices, 6 desks, client room', 'Phone booth'], ['Reception', 'Private offices', 'Meeting room']),
+    a01First('Suite 104 · Kinetic Labs (104)', 'medium_e', [7.0, 9.15],
+      'A software team\'s floor: a single bench of eight white sit-stand desks with twin screens, bookable from the panel; the CTO\'s glass office in the corner, a glass huddle room with a screen, a phone booth, a lounge by the sprint board.',
+      ['About 62 m²', '8 + 1 desks, huddle room for 4', 'Phone booth'], ['Private office', 'Open plan', 'Huddle room']),
+    a01First('Pantry & Break-out (1-PN)', 'pantry', [4.5, 7.2],
+      'The tenants\' shared pantry off the gallery: a walnut and white quartz kitchen with a bean-to-cup coffee machine, a sink, an oven and microwave, a full-height fridge and cupboards that open; an island with stools, two oak tables for four under pendants and a counter along the rear glass.',
+      ['Seats 17', 'Coffee, filtered water, fridge', 'Shared by all four suites'], ['Pantry', 'Dining']),
+    a01First('Electrical & Data Room (1-ED)', 'electrical', [3.65, 5.4],
+      'The floor\'s power and network off the pantry: a sub-metered distribution board for each suite, two network racks on a UPS, cable ladders overhead.',
+      ['4 tenant DBs, smart sub-meters', '2 × 42U racks, UPS 10 kVA'], ['Restricted access']),
+    a01First('Housekeeping (1-HK)', 'housekeeping', [3.65, 5.15],
+      'The floor\'s cleaning store off the pantry: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the trolley and a vacuum.',
+      ['Mop sink', 'Supplies shelving'], ['Staff only']),
+  )
   return {
     id: 'p_kalakal_a01', slug: 'kalakal-a01', name: 'Terranova Square', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A proposed G+4 commercial office and food-court plan on Plot A-01',
     thumbnailUrl: placeholderImage('Terranova Square', 160, 800, 500),
     stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 4 (proposed)' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked; the upper floors show functional room allocation and circulation only.',
+      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked; the floors above show functional room allocation and circulation only.',
     highlights: {
       Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: 'Existing 2 basements + G+3; one upper floor proposed',
       'Proposed programme': 'Ground lobby · multi-tenant offices on 1–2 · Company A on 3 · food court on 4',
