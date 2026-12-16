@@ -5,7 +5,7 @@ import { box3, card, door, drawer, monitor, onWall, taskChair } from '../../kala
 import { lamp } from '../../kalakalHotel/ground/interact'
 import { PI, floorOf, type GA } from '../ground/parts'
 import type { A01FirstFinishes } from './finishes'
-import { WT, type R } from './plan'
+import { WT, type Lv, type R } from './plan'
 
 /*
  * What the first floor is built from: the ground floor's area (the hotel's true-scale builder,
@@ -20,6 +20,8 @@ import { WT, type R } from './plan'
 
 export interface FA extends GA {
   q: A01FirstFinishes
+  /** The floor being fitted: its height, numbering and tenants. */
+  lv: Lv
 }
 
 export { PI }
@@ -313,7 +315,8 @@ export function bench(a: FA, p: Object3D, b: Bench) {
       if ((k * 5) % 4 === 1) h.box(g, 0.2, 0.015, 0.28, a.q.swatch[k % 8], cx + 0.35, 0.756, dz + s * 0.2)
       if (k % 4 === 2) h.cyl(g, 0.06, 0.05, 0.1, a.f.ceramicDark, cx - w / 2 + 0.15, 0.8, dz - s * 0.15, 14)
       // The chair, pulled up to the desk; it rolls back.
-      slideChair(a, g, `${b.name}_chair_${k}`, cx - 0.1, s * (d + 0.32), s > 0 ? PI : 0, b.seat)
+      // (The chair stands at the floor's height on its own; the bench's group is already there.)
+      slideChair(a, g, `${b.name}_chair_${k}`, cx - 0.1, s * (d + 0.32), s > 0 ? PI : 0, b.seat).children[0].position.y = 0
     }
   return g
 }

@@ -2,9 +2,10 @@ import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type Mes
 import type { Kit } from '../../kit'
 import type { Lighting } from '../../shared'
 import { rng, type Paint } from '../../textures'
+import type { Lv } from './plan'
 
 /*
- * The first floor's own finishes, over the ground floor's (stone, walnut, bronze, brass, the
+ * The office floors' own finishes (the first and the second), over the ground floor's (stone, walnut, bronze, brass, the
  * carpets and paints): a honed limestone porcelain for the common floor, wide-plank oak in the
  * receptions and cabins, carpet planks laid ashlar in the work areas, and the screens, boards and
  * signs an occupied office floor is full of — each tenant's work on its monitors, the floor's
@@ -287,27 +288,24 @@ const slide = (title: string, sub: string, accent: string, dark = false): Paint 
 }
 
 /** The floor's directory: its tenants and rooms, the way to each. */
-const directory: Paint = (g, w, h) => {
+const directory = (lv: Lv): Paint => (g, w, h) => {
   g.fillStyle = '#16181b'
   g.fillRect(0, 0, w, h)
   g.fillStyle = '#c9a46a'
   g.font = `600 ${Math.round(w * 0.055)}px ${FONT}`
   g.textAlign = 'left'
   g.textBaseline = 'middle'
-  g.fillText('LEVEL 1', w * 0.08, h * 0.07)
+  g.fillText(lv.word.toUpperCase(), w * 0.08, h * 0.07)
   g.fillStyle = '#8d949b'
   g.font = `500 ${Math.round(w * 0.032)}px ${FONT}`
   g.fillText('Multi-tenant offices · Terranova Square', w * 0.08, h * 0.115)
   const rows: [string, string, string][] = [
-    ['101', 'Halden & Rao · Advocates', '←'],
-    ['102', 'Studio Verde · Architects', '←'],
-    ['103', 'Meridian Capital', '←'],
-    ['104', 'Kinetic Labs', '←'],
-    ['1-RC', 'Reception & Waiting', '←'],
-    ['1-MR', 'Meeting Room', '←'],
-    ['1-DR', 'Discussion Room', '←'],
-    ['1-CR', 'Conference Room', '←'],
-    ['1-PN', 'Pantry & Refreshment', '←'],
+    ...lv.tenants.map((t) => [t.num, t.name.length > 16 ? t.name : `${t.name} · ${t.trade.split(' ')[0]}`, '←'] as [string, string, string]),
+    [`${lv.num}-RC`, 'Reception & Waiting', '←'],
+    [`${lv.num}-MR`, 'Meeting Room', '←'],
+    [`${lv.num}-DR`, 'Discussion Room', '←'],
+    [`${lv.num}-CR`, 'Conference Room', '←'],
+    [`${lv.num}-PN`, 'Pantry & Refreshment', '←'],
     ['WC', 'Washrooms', '↑'],
   ]
   rows.forEach(([num, name, arrow], i) => {
@@ -391,9 +389,9 @@ const board = (lines: string[], sketch: boolean, seed: number): Paint => (g, w, 
 }
 
 /** A pin-up board: drawings, photographs and swatches pinned to cork. */
-const pinup: Paint = (g, w, h) => {
-  const r = rng(6301)
-  g.fillStyle = '#b48b5e'
+const pinup = (seed = 6301, ground = '#b48b5e', papers = ['#cfc3ab', '#8f9a8c', '#d9c7a8', '#5e6a69']): Paint => (g, w, h) => {
+  const r = rng(seed)
+  g.fillStyle = ground
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < 4000; i++) {
     g.fillStyle = r() < 0.5 ? 'rgba(90,60,30,.15)' : 'rgba(255,230,190,.12)'
@@ -404,7 +402,7 @@ const pinup: Paint = (g, w, h) => {
     const ph = pw * (0.7 + r() * 0.5)
     const x = r() * (w - pw)
     const y = r() * (h - ph)
-    g.fillStyle = r() < 0.6 ? '#f6f4ef' : ['#cfc3ab', '#8f9a8c', '#d9c7a8', '#5e6a69'][Math.floor(r() * 4)]
+    g.fillStyle = r() < 0.6 ? '#f6f4ef' : papers[Math.floor(r() * papers.length)]
     g.fillRect(x, y, pw, ph)
     g.strokeStyle = 'rgba(40,40,40,.6)'
     g.lineWidth = 1
@@ -439,7 +437,7 @@ const wayRow = (num: string, name: string, arrow: string): Paint => (g, w, h) =>
 }
 
 /** A tenant's logo panel: a mark and the name, lit from behind. */
-const logo = (name: string, sub: string, ink: string, ground: string, mark: 'ring' | 'leaf' | 'bars' | 'k'): Paint => (g, w, h) => {
+const logo = (name: string, sub: string, ink: string, ground: string, mark: 'ring' | 'leaf' | 'bars' | 'k' | 'square' | 'eye' | 'arch' | 'needle'): Paint => (g, w, h) => {
   g.fillStyle = ground
   g.fillRect(0, 0, w, h)
   g.strokeStyle = ink
@@ -463,6 +461,40 @@ const logo = (name: string, sub: string, ink: string, ground: string, mark: 'rin
     g.fill()
   } else if (mark === 'bars') {
     for (let i = 0; i < 4; i++) g.fillRect(cx - s + i * s * 0.55, cy + s - s * (0.6 + i * 0.45), s * 0.36, s * (0.6 + i * 0.45))
+  } else if (mark === 'square') {
+    g.strokeRect(cx - s * 0.8, cy - s * 0.8, s * 1.6, s * 1.6)
+    g.fillRect(cx - s * 0.35, cy - s * 0.35, s * 0.7, s * 0.7)
+  } else if (mark === 'eye') {
+    g.beginPath()
+    g.ellipse(cx, cy, s, s * 0.55, 0, 0, Math.PI * 2)
+    g.stroke()
+    g.beginPath()
+    g.arc(cx, cy, s * 0.28, 0, Math.PI * 2)
+    g.fill()
+  } else if (mark === 'arch') {
+    g.beginPath()
+    g.moveTo(cx - s * 0.8, cy + s)
+    g.lineTo(cx - s * 0.8, cy)
+    g.arc(cx, cy, s * 0.8, Math.PI, 0)
+    g.lineTo(cx + s * 0.8, cy + s)
+    g.stroke()
+    g.beginPath()
+    g.moveTo(cx - s * 0.35, cy + s)
+    g.lineTo(cx - s * 0.35, cy + s * 0.1)
+    g.arc(cx, cy + s * 0.1, s * 0.35, Math.PI, 0)
+    g.lineTo(cx + s * 0.35, cy + s)
+    g.stroke()
+  } else if (mark === 'needle') {
+    g.beginPath()
+    g.moveTo(cx - s * 0.7, cy + s)
+    g.lineTo(cx + s * 0.7, cy - s)
+    g.stroke()
+    g.beginPath()
+    g.ellipse(cx + s * 0.5, cy - s * 0.72, s * 0.14, s * 0.07, -Math.PI / 4, 0, Math.PI * 2)
+    g.stroke()
+    g.beginPath()
+    g.arc(cx - s * 0.1, cy + s * 0.2, s * 0.55, Math.PI * 0.2, Math.PI * 1.4)
+    g.stroke()
   } else {
     g.beginPath()
     g.moveTo(cx - s * 0.6, cy - s)
@@ -509,9 +541,85 @@ const sheet: Paint = (g, w, h) => {
   }
 }
 
+/** An editor's timeline: the viewer above, tracks of clips below (the film company's screens). */
+const timeline: Paint = (g, w, h) => {
+  const r = rng(6401)
+  g.fillStyle = '#1b1c1f'
+  g.fillRect(0, 0, w, h)
+  // The viewer: a still of a hillside at dusk.
+  const vx = w * 0.3
+  const vw = w * 0.4
+  const vh = h * 0.45
+  const sky = g.createLinearGradient(0, h * 0.04, 0, h * 0.04 + vh)
+  sky.addColorStop(0, '#f0a36b')
+  sky.addColorStop(0.6, '#7b5f7a')
+  sky.addColorStop(1, '#2a2b3a')
+  g.fillStyle = sky
+  g.fillRect(vx, h * 0.04, vw, vh)
+  g.fillStyle = '#1d2027'
+  g.beginPath()
+  g.moveTo(vx, h * 0.04 + vh)
+  for (let i = 0; i <= 10; i++) g.lineTo(vx + (vw * i) / 10, h * 0.04 + vh * (0.62 + r() * 0.2))
+  g.lineTo(vx + vw, h * 0.04 + vh)
+  g.fill()
+  // Bins either side, the tracks under.
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = ['#3a4d6b', '#55406b', '#3f6b55'][i % 3]
+    g.fillRect(w * 0.02, h * (0.06 + i * 0.07), w * 0.24, h * 0.05)
+  }
+  const tracks = ['#4c7bd9', '#4c7bd9', '#7a5cc9', '#3fae7a', '#3fae7a']
+  tracks.forEach((c, t) => {
+    let x = w * 0.08
+    while (x < w * 0.98) {
+      const cw = w * (0.04 + r() * 0.12)
+      g.fillStyle = c
+      g.globalAlpha = 0.85
+      g.fillRect(x, h * (0.56 + t * 0.085), Math.min(cw, w * 0.98 - x), h * 0.065)
+      x += cw + w * (r() < 0.3 ? 0.02 : 0.004)
+    }
+  })
+  g.globalAlpha = 1
+  g.fillStyle = '#e8483f'
+  g.fillRect(w * 0.47, h * 0.53, 2, h * 0.45)
+}
+
+/** A garment flat on a design screen: a jacket drawn in line, with a palette (the fashion house). */
+const garment: Paint = (g, w, h) => {
+  g.fillStyle = '#fbfaf7'
+  g.fillRect(0, 0, w, h)
+  g.strokeStyle = '#2a2a2a'
+  g.lineWidth = 2
+  const cx = w * 0.42
+  g.beginPath()
+  g.moveTo(cx - w * 0.06, h * 0.12)
+  g.lineTo(cx - w * 0.2, h * 0.22)
+  g.lineTo(cx - w * 0.24, h * 0.72)
+  g.lineTo(cx - w * 0.17, h * 0.74)
+  g.lineTo(cx - w * 0.14, h * 0.38)
+  g.lineTo(cx - w * 0.14, h * 0.88)
+  g.lineTo(cx + w * 0.14, h * 0.88)
+  g.lineTo(cx + w * 0.14, h * 0.38)
+  g.lineTo(cx + w * 0.17, h * 0.74)
+  g.lineTo(cx + w * 0.24, h * 0.72)
+  g.lineTo(cx + w * 0.2, h * 0.22)
+  g.lineTo(cx + w * 0.06, h * 0.12)
+  g.lineTo(cx, h * 0.5)
+  g.closePath()
+  g.stroke()
+  for (let i = 0; i < 3; i++) {
+    g.beginPath()
+    g.arc(cx + w * 0.01, h * (0.56 + i * 0.1), 4, 0, 7)
+    g.stroke()
+  }
+  ;['#b5835a', '#e7dccb', '#3d4a3f', '#7d2e2e', '#1f2833'].forEach((c, i) => {
+    g.fillStyle = c
+    g.fillRect(w * 0.78, h * (0.14 + i * 0.14), w * 0.14, h * 0.1)
+  })
+}
+
 export type A01FirstFinishes = ReturnType<typeof a01FirstFinishes>
 
-export function a01FirstFinishes(k: Kit, lighting: Lighting) {
+export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
   const metric = (w: number, h: number, paint: Paint, mw: number, mh: number) => {
     const t = k.tex.painted(w, h, paint)
     t.repeat.set(1 / mw, 1 / mh)
@@ -522,6 +630,10 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting) {
     const t = k.tex.painted(w, h, paint)
     return glow({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: intensity, roughness: 0.25, metalness: 0.1 }, 0.6)
   }
+  // A tenant's own signs and screens are painted only on its floor; elsewhere a plain stand-in.
+  const none = std({ color: '#222222' })
+  const on = <M,>(n: 1 | 2, make: () => M): M => (lv.n === n ? make() : (none as M))
+  const l2 = lv.n === 2
   return {
     /* --- floors --- */
     limestone: new MeshPhysicalMaterial({ map: metric(1024, 1024, limestone, 2.4, 1.2), roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.45 }),
@@ -547,7 +659,7 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting) {
     feltRust: new MeshPhysicalMaterial({ color: '#9a5b3c', roughness: 0.98, sheen: 1, sheenRoughness: 0.6, sheenColor: new Color('#efc09f') }),
     leatherOx: new MeshPhysicalMaterial({ color: '#4b2f22', roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
     leatherTaupe: new MeshPhysicalMaterial({ color: '#8f7f6d', roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.45 }),
-    cork: std({ map: k.tex.painted(1024, 512, pinup), roughness: 0.95 }),
+    cork: std({ map: k.tex.painted(1024, 512, pinup()), roughness: 0.95 }),
     swatch: ['#c9b59a', '#8f9a8c', '#5e6a69', '#d7c3a4', '#a47b5b', '#e6e0d4', '#39414a', '#b9a07c'].map((c) => std({ color: c, roughness: 0.7 })),
 
     /* --- screens and signs --- */
@@ -556,20 +668,32 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting) {
     chart: screen(768, 432, chart, 0.8),
     doc: screen(768, 432, doc, 0.75),
     sheet: screen(768, 432, sheet, 0.75),
-    slideMeeting: screen(1024, 576, slide('Client Onboarding', 'Level 1 · Meeting Room', '#a5875a'), 0.8),
-    slideConference: screen(1024, 576, slide('Q3 Growth Plan', 'Level 1 · Conference Room', '#3d6f8f', true), 0.8),
-    slideDiscussion: screen(1024, 576, slide('Interview · Design Lead', 'Level 1 · Discussion Room', '#7e8a7b'), 0.8),
-    slideMeridian: screen(1024, 576, slide('Investment Committee', 'Meridian Capital · Boardroom', '#c9a46a', true), 0.8),
-    slideKinetic: screen(1024, 576, slide('Sprint 42 Demo', 'Kinetic Labs · Huddle', '#4fc3a1', true), 0.8),
-    directory: screen(512, 900, directory, 0.75),
-    lift1: screen(128, 96, indicator('1'), 1.0),
-    boardSprint: std({ map: k.tex.painted(1024, 512, board(['Sprint 42', 'Payments API → v3', 'Onboarding flow', 'Fix: login timeout', 'Demo Fri 4 pm'], false, 6311)), roughness: 0.15 }),
-    boardStudio: std({ map: k.tex.painted(1024, 512, board(['Villa Kallakal', 'Massing options A–D', 'Client review Thu', 'Site visit 9 am'], true, 6312)), roughness: 0.15 }),
+    slideMeeting: screen(1024, 576, l2 ? slide('Vendor Review', `${lv.word} · Meeting Room`, '#6f8a76') : slide('Client Onboarding', `${lv.word} · Meeting Room`, '#a5875a'), 0.8),
+    slideConference: screen(1024, 576, l2 ? slide('Annual Plan FY27', `${lv.word} · Conference Room`, '#b0703f', true) : slide('Q3 Growth Plan', `${lv.word} · Conference Room`, '#3d6f8f', true), 0.8),
+    slideDiscussion: screen(1024, 576, l2 ? slide('Stand-up · Week 50', `${lv.word} · Discussion Room`, '#4f6d8f') : slide('Interview · Design Lead', `${lv.word} · Discussion Room`, '#7e8a7b'), 0.8),
+    directory: screen(512, 900, directory(lv), 0.75),
+    liftAt: screen(128, 96, indicator(lv.num), 1.0),
+    timeline: on(2, () => screen(768, 432, timeline, 0.8)),
+    garment: on(2, () => screen(768, 432, garment, 0.75)),
+    /* --- the first floor's tenants --- */
+    slideMeridian: on(1, () => screen(1024, 576, slide('Investment Committee', 'Meridian Capital · Boardroom', '#c9a46a', true), 0.8)),
+    slideKinetic: on(1, () => screen(1024, 576, slide('Sprint 42 Demo', 'Kinetic Labs · Huddle', '#4fc3a1', true), 0.8)),
+    boardSprint: on(1, () => std({ map: k.tex.painted(1024, 512, board(['Sprint 42', 'Payments API → v3', 'Onboarding flow', 'Fix: login timeout', 'Demo Fri 4 pm'], false, 6311)), roughness: 0.15 })),
+    boardStudio: on(1, () => std({ map: k.tex.painted(1024, 512, board(['Villa Kallakal', 'Massing options A–D', 'Client review Thu', 'Site visit 9 am'], true, 6312)), roughness: 0.15 })),
     booking: (room: string, free = true) => screen(256, 192, booking(room, free), 0.8),
     wayRow: (num: string, name: string, arrow: string) => screen(640, 96, wayRow(num, name, arrow), 0.55),
-    logoHalden: screen(1024, 320, logo('HALDEN & RAO', 'ADVOCATES & SOLICITORS', '#c9a46a', '#1f2124', 'ring'), 0.45),
-    logoVerde: screen(1024, 320, logo('studio verde', 'architecture · interiors · landscape', '#2f3a2e', '#e9e5dc', 'leaf'), 0.35),
-    logoMeridian: screen(1024, 320, logo('MERIDIAN CAPITAL', 'WEALTH · ADVISORY · FAMILY OFFICE', '#d8bf8a', '#13202b', 'bars'), 0.45),
-    logoKinetic: screen(1024, 320, logo('kinetic labs', 'software for moving money', '#f1f3f2', '#1b4d45', 'k'), 0.45),
+    logoHalden: on(1, () => screen(1024, 320, logo('HALDEN & RAO', 'ADVOCATES & SOLICITORS', '#c9a46a', '#1f2124', 'ring'), 0.45)),
+    logoVerde: on(1, () => screen(1024, 320, logo('studio verde', 'architecture · interiors · landscape', '#2f3a2e', '#e9e5dc', 'leaf'), 0.35)),
+    logoMeridian: on(1, () => screen(1024, 320, logo('MERIDIAN CAPITAL', 'WEALTH · ADVISORY · FAMILY OFFICE', '#d8bf8a', '#13202b', 'bars'), 0.45)),
+    logoKinetic: on(1, () => screen(1024, 320, logo('kinetic labs', 'software for moving money', '#f1f3f2', '#1b4d45', 'k'), 0.45)),
+    /* --- the second floor's tenants --- */
+    logoIyer: on(2, () => screen(1024, 320, logo('IYER & MENON', 'CHARTERED ACCOUNTANTS · EST. 1998', '#1f3a33', '#f1ece2', 'square'), 0.35)),
+    logoKestrel: on(2, () => screen(1024, 320, logo('KESTREL FILMS', 'FILM · BRAND · DOCUMENTARY', '#f0b45a', '#121314', 'eye'), 0.45)),
+    logoArcadia: on(2, () => screen(1024, 320, logo('ARCADIA INFRA', 'REAL ESTATE · INFRASTRUCTURE', '#d9c39a', '#1d2a24', 'arch'), 0.45)),
+    logoSutra: on(2, () => screen(1024, 320, logo('maison sutra', 'atelier · ready-to-wear · bridal', '#5a3a2c', '#efe6dc', 'needle'), 0.35)),
+    slideArcadia: on(2, () => screen(1024, 576, slide('Terranova Phase II', 'Arcadia Infra · Boardroom', '#c9a46a', true), 0.8)),
+    slideKestrel: on(2, () => screen(1024, 576, slide('Monsoon · Rough Cut 3', 'Kestrel Films · Screening', '#f0b45a', true), 0.8)),
+    boardShots: on(2, () => std({ map: k.tex.painted(1024, 512, board(['Shoot day 3 — Kallakal', 'Sc 12 drone, dawn', 'Sc 14 market, 10 am', 'Grade review Thu', 'Deliver Fri'], false, 6411)), roughness: 0.15 })),
+    moodboard: on(2, () => std({ map: k.tex.painted(1024, 512, pinup(6412, '#e9e2d6', ['#b5835a', '#e7dccb', '#3d4a3f', '#7d2e2e', '#1f2833', '#d9b8a0'])), roughness: 0.9 })),
   }
 }

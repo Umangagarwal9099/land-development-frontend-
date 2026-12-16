@@ -57,7 +57,7 @@ export function buildPantry(a: FA) {
   const outline: Point2[] = [[x0, REAR], [x1, REAR], [x1, kz], [xg, kz], [xg, zo], [xp, zo], [xp, zn], [x0, zn]]
   h.plate(g, outline, [], y + C, f.ceiling)
   facade(a, 'z', REAR, x0, x1, C, 1)
-  blind(a, 'a01_l1_pantry', 'z', REAR, x0 + 0.05, x1 - 0.05, C, 1)
+  blind(a, `a01_${a.lv.tag}_pantry`, 'z', REAR, x0 + 0.05, x1 - 0.05, C, 1)
   paint(a, 'x', x0, REAR, zn, C, 1, q.paintOlive)
   paint(a, 'z', zn, xp, x0, C, 1, q.paintOlive)
   paint(a, 'x', xp, zn, zo, C, 1, q.paintLinen)
@@ -84,14 +84,14 @@ export function buildPantry(a: FA) {
   for (let i = 0; i < bays; i++) {
     const left = i % 2 === 0
     const u0 = kx0 + i * bw
-    cabinetDoor(a, g, `a01_l1_pantry_base_${i}`, 'Cupboard', [left ? u0 + 0.003 : u0 + bw - 0.003, y + 0.12, front + 0.018], left ? [1, 0] : [-1, 0], [0, -1], bw - 0.006, 0.72, f.walnut)
+    cabinetDoor(a, g, `a01_${a.lv.tag}_pantry_base_${i}`, 'Cupboard', [left ? u0 + 0.003 : u0 + bw - 0.003, y + 0.12, front + 0.018], left ? [1, 0] : [-1, 0], [0, -1], bw - 0.006, 0.72, f.walnut)
   }
   // Wall units, lit underneath.
   h.span(g, f.walnut, kx0, kx1, y + 1.5, y + 2.25, kz - 0.35, kz)
   for (let i = 0; i < bays; i++) {
     const left = i % 2 === 0
     const u0 = kx0 + i * bw
-    cabinetDoor(a, g, `a01_l1_pantry_wall_${i}`, 'Wall cupboard', [left ? u0 + 0.003 : u0 + bw - 0.003, y + 1.51, kz - 0.352], left ? [1, 0] : [-1, 0], [0, -1], bw - 0.006, 0.73, f.walnut)
+    cabinetDoor(a, g, `a01_${a.lv.tag}_pantry_wall_${i}`, 'Wall cupboard', [left ? u0 + 0.003 : u0 + bw - 0.003, y + 1.51, kz - 0.352], left ? [1, 0] : [-1, 0], [0, -1], bw - 0.006, 0.73, f.walnut)
   }
   h.span(g, a.lit.led, kx0 + 0.02, kx1 - 0.02, y + 1.49, y + 1.5, kz - 0.3, kz - 0.28)
   h.span(g, f.walnut, kx0, x1, y + 2.25, y + C, kz - 0.36, kz)
@@ -99,7 +99,7 @@ export function buildPantry(a: FA) {
   const sx = 13.85
   h.span(g, m.steel, sx - 0.3, sx + 0.3, y + 0.89, y + 0.905, kz - 0.5, kz - 0.12)
   h.span(g, m.steelDark, sx - 0.26, sx + 0.26, y + 0.9, y + 0.906, kz - 0.46, kz - 0.16)
-  tap(a, 'a01_l1_pantry_tap', sx, kz - 0.06, y + 0.9, 0)
+  tap(a, `a01_${a.lv.tag}_pantry_tap`, sx, kz - 0.06, y + 0.9, 0)
   // The coffee machine, a kettle, cups on a tray.
   const cx = 12.95
   h.box(g, 0.36, 0.48, 0.44, m.steel, cx, y + 1.14, kz - 0.28)
@@ -107,7 +107,7 @@ export function buildPantry(a: FA) {
   h.box(g, 0.16, 0.06, 0.12, m.blackGlass, cx, y + 0.94, kz - 0.4)
   h.cyl(g, 0.075, 0.085, 0.22, m.steel, 12.5, y + 1.01, kz - 0.3, 18)
   for (const [i, ux] of [13.3, 13.42, 13.54].entries()) h.cyl(g, 0.04, 0.035, 0.09, i === 1 ? f.ceramicDark : f.ceramic, ux, y + 0.945, kz - 0.35, 14)
-  const coffee = card(a, box3(cx - 0.2, y + 0.9, kz - 0.5, cx + 0.2, y + 1.4, kz - 0.06), 'Coffee Machine', 'Pantry · Level 1', 'A plumbed-in bean-to-cup machine for the floor: two grinders (a house blend and a single-origin), fresh milk from its own fridge, a hot-water spout for tea. Free for every tenant\'s team and their guests.', ['Two bean hoppers', 'Fresh milk, oat on request', 'Plumbed in'], 'l1_coffee')
+  const coffee = card(a, box3(cx - 0.2, y + 0.9, kz - 0.5, cx + 0.2, y + 1.4, kz - 0.06), 'Coffee Machine', `Pantry · ${a.lv.word}`, 'A plumbed-in bean-to-cup machine for the floor: two grinders (a house blend and a single-origin), fresh milk from its own fridge, a hot-water spout for tea. Free for every tenant\'s team and their guests.', ['Two bean hoppers', 'Fresh milk, oat on request', 'Plumbed in'], `${a.lv.tag}_coffee`)
   coffee.userData.info.choices = { label: 'Make', options: ['Flat white', 'Cappuccino', 'Americano', 'Masala chai'] }
   coffee.userData.info.action = { label: 'Make it', run: (c: string | null) => `${c ?? 'Flat white'} on its way — about 40 seconds. Cups are on the tray to the right.` }
   // A tall unit: the microwave and an oven at eye height, larders above and below.
@@ -117,13 +117,13 @@ export function buildPantry(a: FA) {
   h.span(g, m.blackGlass, tx0 + 0.04, tx1 - 0.04, y + 1.05, y + 1.42, kz - 0.623, kz - 0.62)
   h.span(g, m.blackGlass, tx0 + 0.04, tx1 - 0.04, y + 1.46, y + 1.8, kz - 0.623, kz - 0.62)
   h.span(g, m.steel, tx0 + 0.08, tx1 - 0.08, y + 1.4, y + 1.41, kz - 0.64, kz - 0.623)
-  cabinetDoor(a, g, 'a01_l1_pantry_larder', 'Larder', [tx0 + 0.005, y + 0.1, kz - 0.618], [1, 0], [0, -1], 0.61, 0.9, f.walnut)
+  cabinetDoor(a, g, `a01_${a.lv.tag}_pantry_larder`, 'Larder', [tx0 + 0.005, y + 0.1, kz - 0.618], [1, 0], [0, -1], 0.61, 0.9, f.walnut)
   // The tall fridge at the end, its door opens.
   const fx0 = tx1 + 0.02
   h.span(g, m.steel, fx0, x1 - 0.02, y, y + 2.0, kz - 0.68, kz)
-  cabinetDoor(a, g, 'a01_l1_pantry_fridge', 'Fridge', [x1 - 0.025, y + 0.05, kz - 0.683], [-1, 0], [0, -1], x1 - 0.045 - fx0, 1.9, m.steel)
+  cabinetDoor(a, g, `a01_${a.lv.tag}_pantry_fridge`, 'Fridge', [x1 - 0.025, y + 0.05, kz - 0.683], [-1, 0], [0, -1], x1 - 0.045 - fx0, 1.9, m.steel)
   h.span(g, f.walnut, fx0, x1, y + 2.0, y + 2.25, kz - 0.62, kz)
-  card(a, box3(kx0, y, front, x1, y + 2.25, kz), 'Pantry Kitchen', 'Pantry · Level 1', 'The tenants\' kitchen: walnut units with a white quartz top and splash, an undermount sink with a filtered-water tap, the coffee machine, a microwave and oven in the tall unit, a full-height fridge. Housekeeping clears it twice a day.', ['Filtered hot and cold water', 'Dishwasher under the sink', 'Shared by all four suites'], 'l1_pantry_kitchen')
+  card(a, box3(kx0, y, front, x1, y + 2.25, kz), 'Pantry Kitchen', `Pantry · ${a.lv.word}`, 'The tenants\' kitchen: walnut units with a white quartz top and splash, an undermount sink with a filtered-water tap, the coffee machine, a microwave and oven in the tall unit, a full-height fridge. Housekeeping clears it twice a day.', ['Filtered hot and cold water', 'Dishwasher under the sink', 'Shared by all four suites'], `${a.lv.tag}_pantry_kitchen`)
 
   // The island: quartz on walnut, four stools on its far side.
   const iz = -7.15
@@ -159,7 +159,7 @@ export function buildPantry(a: FA) {
   for (const ux of [x0 + 0.35, x1 - 0.35]) h.span(g, p.blackSteel, ux - 0.02, ux + 0.02, y, y + 1.03, REAR + 0.2, REAR + 0.24)
   h.span(g, p.blackSteel, x0 + 0.15, x1 - 0.15, y + 0.25, y + 0.27, REAR + 0.4, REAR + 0.43)
   for (let i = 0; i < 5; i++) stool(a, 12.45 + i * 0.85, REAR + 0.8)
-  card(a, box3(12.0, y, REAR, 16.1, y + 1.07, -9.0), 'Break-out', 'Pantry · Level 1', 'Where the floor eats and meets: two oak tables for four under pendants, a counter along the rear glass looking over the hills, the island for a quick coffee. Shared by all four suites.', ['Seats 17', 'Wi-Fi, power at the counter'], 'l1_breakout')
+  card(a, box3(12.0, y, REAR, 16.1, y + 1.07, -9.0), 'Break-out', `Pantry · ${a.lv.word}`, 'Where the floor eats and meets: two oak tables for four under pendants, a counter along the rear glass looking over the hills, the island for a quick coffee. Shared by all four suites.', ['Seats 17', 'Wi-Fi, power at the counter'], `${a.lv.tag}_breakout`)
 
   // The passage: water, notices and the recycling, a plant at the turn.
   const wd = h.at(xp + 0.2, -5.45, PI / 2, y)
@@ -167,13 +167,13 @@ export function buildPantry(a: FA) {
   h.box(wd, 0.34, 1.05, 0.36, a.s.white, 0, 0.525, 0)
   h.box(wd, 0.26, 0.16, 0.005, m.blackGlass, 0, 0.92, 0.181)
   h.box(wd, 0.2, 0.02, 0.12, m.steelDark, 0, 0.55, 0.12)
-  const water = toggle(g, 'a01_l1_water', 'Water dispenser', false, () => {})
+  const water = toggle(g, `a01_${a.lv.tag}_water`, 'Water dispenser', false, () => {})
   water.position.set(xp + 0.2 + 0.19, y + 0.75, -5.45)
   h.box(water, 0.02, 0.06, 0.06, m.chrome, 0, 0, 0).userData.front = true
   const stream = h.cyl(water, 0.004, 0.005, 0.16, m.water, 0.03, -0.11, 0, 8)
   stream.visible = false
   water.userData.toggle = (on: boolean) => (stream.visible = on)
-  card(a, box3(xp, y, -5.65, xp + 0.4, y + 1.1, -5.25), 'Water Dispenser', 'Pantry · Level 1', 'Filtered, chilled and hot water on the way in. Tap the spout to fill a glass.', ['RO + UV filtered', 'Hot, cold, ambient'], 'l1_water')
+  card(a, box3(xp, y, -5.65, xp + 0.4, y + 1.1, -5.25), 'Water Dispenser', `Pantry · ${a.lv.word}`, 'Filtered, chilled and hot water on the way in. Tap the spout to fill a glass.', ['RO + UV filtered', 'Hot, cold, ambient'], `${a.lv.tag}_water`)
   const bins: [number, typeof p.binGreen][] = [[-4.35, p.binGreen], [-3.95, p.binBlue], [-3.55, p.binGrey]]
   for (const [bz, bm] of bins) {
     h.span(g, bm, xp + 0.02, xp + 0.38, y, y + 0.72, bz - 0.18, bz + 0.18)
@@ -201,10 +201,10 @@ export function buildElectricalRoom(a: FA) {
   battens(a, [[18.2, -6.0], [18.4, -3.3]], C)
   lamps(a, [[18.2, -6.0], [18.4, -3.3]], C, 5, 8)
   facade(a, 'x', NORTH, ez0, ez1, C, -1)
-  blind(a, 'a01_l1_electrical', 'x', NORTH, ez0 + 0.05, ez1 - 0.05, C, -1, true)
+  blind(a, `a01_${a.lv.tag}_electrical`, 'x', NORTH, ez0 + 0.05, ez1 - 0.05, C, -1, true)
   for (const [ax, at, u0, u1, n] of [['z', ez0 - WT / 2, ex0, NORTH, 1], ['x', ex0 - WT / 2, ez0, kz, 1], ['x', nx - WT / 2, kz, ez1, 1], ['z', kz + WT / 2, ex0, nx, -1]] as const) paint(a, ax, at, u0, u1, C, n, p.paintWarm)
   const d = { axis: 'x' as const, at: X5, from: DOORS.electrical[0], to: DOORS.electrical[1], into: 1 as const }
-  doorway(a, { ...d, name: 'a01_l1_electrical', label: 'Electrical & data room', glass: 'none', leaf: p.gunmetal, sign: ['1-ED', 'Electrical · Data'] })
+  doorway(a, { ...d, name: `a01_${a.lv.tag}_electrical`, label: 'Electrical & data room', glass: 'none', leaf: p.gunmetal, sign: [`${a.lv.num}-ED`, 'Electrical · Data'] })
   switchBy(a, d, 'Lights')
 
   // The tenants' boards on the partition to housekeeping: a meter panel and four DBs.
@@ -214,10 +214,10 @@ export function buildElectricalRoom(a: FA) {
     h.span(g, s.panelGrey, px0, px0 + 0.55, y + 0.5, y + 1.9, ez0, pz)
     h.span(g, s.greenGlow, px0 + 0.06, px0 + 0.12, y + 1.8, y + 1.83, pz, pz + 0.005)
     onWall(a, s.charcoal, 'z', ez0 - WT / 2, px0 + 0.275, 1.98, 0.3, 0.05, 1, 0.31)
-    cabinetDoor(a, g, `a01_l1_db_${i}`, `Distribution board · Suite ${101 + i}`, [px0 + 0.005, y + 0.52, pz + 0.003], [1, 0], [0, 1], 0.54, 1.36, s.panelGrey)
+    cabinetDoor(a, g, `a01_${a.lv.tag}_db_${i}`, `Distribution board · Suite ${a.lv.tenants[i].num}`, [px0 + 0.005, y + 0.52, pz + 0.003], [1, 0], [0, 1], 0.54, 1.36, s.panelGrey)
   }
   h.span(g, m.rubber, 17.4, 19.8, y, y + 0.012, pz + 0.05, pz + 1.0)
-  card(a, box3(17.45, y, ez0, 19.75, y + 2.0, pz), 'Distribution Boards', 'Electrical · Data (1-ED)', 'Level 1\'s power: a rising-main tap-off, the floor\'s energy meters, and a board for each suite with its own sub-meter, so each tenant pays for what it uses. Each board\'s door opens.', ['Four tenant DBs, one landlord DB', 'Smart sub-meters on the BMS', 'Locked; engineers only'], 'l1_db')
+  card(a, box3(17.45, y, ez0, 19.75, y + 2.0, pz), 'Distribution Boards', `Electrical · Data (${a.lv.num}-ED)`, `${a.lv.word}'s power: a rising-main tap-off, the floor's energy meters, and a board for each suite with its own sub-meter, so each tenant pays for what it uses. Each board's door opens.`, ['Four tenant DBs, one landlord DB', 'Smart sub-meters on the BMS', 'Locked; engineers only'], `${a.lv.tag}_db`)
 
   // The floor's network racks on the shaft wall, their doors open; the UPS beside them.
   for (let i = 0; i < 2; i++) {
@@ -229,7 +229,7 @@ export function buildElectricalRoom(a: FA) {
       h.span(g, m.steelDark, rx1 - 0.04, rx1 - 0.01, uy, uy + 0.09, rz0 + 0.04, rz0 + 0.56)
       for (let k = 0; k < 6; k++) h.span(g, (u + k + i) % 5 === 0 ? p.ledAmber : p.ledBlue, rx1 - 0.012, rx1 - 0.006, uy + 0.03, uy + 0.045, rz0 + 0.07 + k * 0.08, rz0 + 0.085 + k * 0.08)
     }
-    cabinetDoor(a, g, `a01_l1_rack_${i}`, 'Rack door', [rx1 + 0.004, y + 0.02, rz0 + 0.005], [0, 1], [1, 0], 0.59, 1.96, p.tinted)
+    cabinetDoor(a, g, `a01_${a.lv.tag}_rack_${i}`, 'Rack door', [rx1 + 0.004, y + 0.02, rz0 + 0.005], [0, 1], [1, 0], 0.59, 1.96, p.tinted)
   }
   h.span(g, s.panelGrey, nx + 0.02, nx + 0.8, y, y + 1.4, -3.1, -2.45)
   h.span(g, s.greenGlow, nx + 0.8, nx + 0.805, y + 1.2, y + 1.23, -2.9, -2.8)
@@ -237,7 +237,7 @@ export function buildElectricalRoom(a: FA) {
   h.span(g, s.cableTray, ex0 + 0.1, NORTH - 0.1, y + 2.25, y + 2.3, ez0 + 0.1, ez0 + 0.5)
   h.cyl(g, 0.1, 0.1, 0.55, m.produceRed, NORTH - 0.2, y + 0.4, -2.0, 16)
   onWall(a, s.exitSign, 'x', ex0 - WT / 2, -6.4, 2.35, 0.36, 0.13, 1, 0.02)
-  card(a, box3(nx, y, -4.55, nx + 1.1, y + 2.0, -3.25), 'Floor Network', 'Electrical · Data (1-ED)', 'The floor\'s comms: fibre up the riser from the ground-floor IT room, the floor switches and Wi-Fi controllers, a patch panel for every suite, all on a 10 kVA UPS. Rack doors open.', ['2 × 42U racks', 'Cat 6A to every desk', 'UPS 10 kVA, 30 min'], 'l1_racks')
+  card(a, box3(nx, y, -4.55, nx + 1.1, y + 2.0, -3.25), 'Floor Network', `Electrical · Data (${a.lv.num}-ED)`, 'The floor\'s comms: fibre up the riser from the ground-floor IT room, the floor switches and Wi-Fi controllers, a patch panel for every suite, all on a 10 kVA UPS. Rack doors open.', ['2 × 42U racks', 'Cat 6A to every desk', 'UPS 10 kVA, 30 min'], `${a.lv.tag}_racks`)
 }
 
 /* ---------- housekeeping ---------- */
@@ -255,12 +255,12 @@ export function buildHousekeeping(a: FA) {
   lamps(a, [[18.2, -9.6]], C, 5, 8)
   facade(a, 'z', REAR, hx0, NORTH, C, 1)
   facade(a, 'x', NORTH, REAR, hz1, C, -1)
-  blind(a, 'a01_l1_housekeeping', 'z', REAR, hx0 + 0.05, NORTH - 0.05, C, 1, true)
-  blind(a, 'a01_l1_housekeeping_n', 'x', NORTH, REAR + 0.05, hz1 - 0.05, C, -1, true)
+  blind(a, `a01_${a.lv.tag}_housekeeping`, 'z', REAR, hx0 + 0.05, NORTH - 0.05, C, 1, true)
+  blind(a, `a01_${a.lv.tag}_housekeeping_n`, 'x', NORTH, REAR + 0.05, hz1 - 0.05, C, -1, true)
   paint(a, 'z', hz1, hx0, NORTH, C, -1, p.paintWarm)
   paint(a, 'x', hx0, REAR, hz1, C, 1, p.paintWarm)
   const d = { axis: 'x' as const, at: X5, from: DOORS.housekeeping[0], to: DOORS.housekeeping[1], into: 1 as const }
-  doorway(a, { ...d, name: 'a01_l1_housekeeping', label: 'Housekeeping store', glass: 'none', leaf: p.gunmetal, sign: ['1-HK', 'Housekeeping'] })
+  doorway(a, { ...d, name: `a01_${a.lv.tag}_housekeeping`, label: 'Housekeeping store', glass: 'none', leaf: p.gunmetal, sign: [`${a.lv.num}-HK`, 'Housekeeping'] })
   switchBy(a, d, 'Lights')
 
   // The mop sink in the corner by the door, its tap runs.
@@ -268,7 +268,7 @@ export function buildHousekeeping(a: FA) {
   h.span(g, m.steel, sx0, sx0 + 0.65, y, y + 0.35, hz1 - 0.55, hz1 - 0.01)
   h.span(g, m.iron, sx0 + 0.05, sx0 + 0.6, y + 0.3, y + 0.352, hz1 - 0.5, hz1 - 0.06)
   h.span(g, p.wetWall, sx0, sx0 + 0.7, y + 0.35, y + 1.4, hz1 - 0.012, hz1)
-  const jt = toggle(g, 'a01_l1_hk_tap', 'Tap', false, () => {})
+  const jt = toggle(g, `a01_${a.lv.tag}_hk_tap`, 'Tap', false, () => {})
   jt.position.set(sx0 + 0.33, y + 0.95, hz1 - 0.06)
   h.box(jt, 0.05, 0.05, 0.14, m.chrome, 0, 0, -0.06).userData.front = true
   const js = h.cyl(jt, 0.006, 0.008, 0.55, m.water, 0, -0.3, -0.12, 8)
@@ -312,5 +312,5 @@ export function buildHousekeeping(a: FA) {
   h.cyl(g, 0.012, 0.012, 0.9, m.steel, 17.2, y + 0.75, -11.6, 6)
   h.box(g, 0.14, 0.03, 0.03, s.charcoal, 17.2, y + 1.2, -11.6)
   onWall(a, s.notices, 'x', hx0 - WT / 2, -11.0, 1.5, 0.6, 0.8, 1, 0.01)
-  card(a, box3(hx0, y, REAR, NORTH, y + 2.0, hz1), 'Housekeeping', 'Level 1 (1-HK)', 'The floor\'s cleaning store: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the cleaning trolley and vacuum. The pantry and the washrooms are checked every two hours.', ['Mop sink, hot and cold', 'Colour-coded cleaning'], 'l1_housekeeping')
+  card(a, box3(hx0, y, REAR, NORTH, y + 2.0, hz1), 'Housekeeping', `${a.lv.word} (${a.lv.num}-HK)`, 'The floor\'s cleaning store: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the cleaning trolley and vacuum. The pantry and the washrooms are checked every two hours.', ['Mop sink, hot and cold', 'Colour-coded cleaning'], `${a.lv.tag}_housekeeping`)
 }

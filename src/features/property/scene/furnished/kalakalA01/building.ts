@@ -11,7 +11,7 @@ import { slab } from '../kalakalMall/solids'
 import { channelLetter } from '../kalakalHotel/building'
 import { SHOP_NAMES, type A01Materials } from './materials'
 import { ARC_OPEN, DOORS as GROUND_DOORS, FL, PORTALS as LOBBY_PORTALS } from './ground/plan'
-import { FL as FL1 } from './first/plan'
+import { FL as FL1, LEVELS } from './first/plan'
 import {
   BLOCK, circle, clipHalf, DOOR_T, DRUM, footprint, GL, GLASS_T, L1, L2, L3, L4, LIFT, MEET_T, MEET_X, PARAPET, perDeg, polar, PORTAL_H, PORTALS, radial, RETURN, ROOF, SLAB, STAIR,
 } from './plan'
@@ -213,8 +213,8 @@ function screen(parts: Parts, f: Face, s0: number, s1: number, seed: number, fit
   const r = rng(seed)
   // The first deck's edge goes with the ground floor below it (see buildFaces).
   for (const lv of [L2, L3, L4, ROOF]) fbox(parts.slab, f, [s0, s1], [lv - SLAB, lv + 0.05], [DECK_D, 0.02])
-  // Where the first floor is fitted out (first/), its rooms stand behind the screen instead of a dark deck.
-  for (const [y0, y1] of ([[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]).slice(fitted ? 1 : 0)) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
+  // Where the first and second floors are fitted out (first/, second/), their rooms stand behind the screen instead of a dark deck.
+  for (const [y0, y1] of ([[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]).slice(fitted ? 2 : 0)) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
   // The parapet behind the top tier, and its black coping over the panels.
   fbox(parts.charcoal, f, [s0, s1], [ROOF + 0.05, PARAPET], [-0.35, -0.1])
   fbox(parts.black, f, [s0, s1], [PARAPET, PARAPET + 0.08], [-0.4, PROUD.deep + SLAT.d + 0.08])
@@ -677,7 +677,8 @@ function buildStair(ctx: A01Ctx, parent: Object3D) {
     const [d0, d1] = GROUND_DOORS.stair
     box(wall, [x0, x0 + T], [GL, top], [z0, d0])
     box(wall, [x0, x0 + T], [FL + 2.25, FL1], [d0, d1])
-    box(wall, [x0, x0 + T], [FL1 + 2.25, top], [d0, d1])
+    box(wall, [x0, x0 + T], [FL1 + 2.25, LEVELS[2].fl], [d0, d1])
+    box(wall, [x0, x0 + T], [LEVELS[2].fl + 2.25, top], [d0, d1])
     box(wall, [x0, x0 + T], [GL, top], [d1, z1])
   }
   box(wall, [x1 - T, x1], [GL, top], [z0, z0 + 0.4])

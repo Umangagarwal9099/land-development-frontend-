@@ -29,9 +29,9 @@ import { CEIL, DOORS, REAR, SOUTH, WT, X1, X2, X3, X4, XP, ZN, ZO, type R } from
  */
 
 /** The suites' inner face on the corridor. */
-const Z1 = ZO - WT / 2
+export const Z1 = ZO - WT / 2
 
-interface Suite {
+export interface Suite {
   key: string
   tenant: string
   num: string
@@ -49,7 +49,7 @@ interface Suite {
 }
 
 /** A suite's shell: its floors, ceiling, façade glass, painted walls, lamps and the switch by its door. */
-function shell(a: FA, s: Suite) {
+export function shell(a: FA, s: Suite) {
   const { h, g, f } = a
   const y = a.fl
   const C = CEIL.suite
@@ -62,7 +62,7 @@ function shell(a: FA, s: Suite) {
   paint(a, 'z', Z1, s.portal[1] + 0.06, s.x1, C, -1, s.walls)
   if (!s.outline) paint(a, 'x', s.x1, REAR, Z1, C, -1, s.walls)
   lamps(a, s.lamps, C)
-  portal(a, ZO, s.portal[0], s.portal[1], s.door, `a01_l1_${s.num}`, `Suite ${s.num} · ${s.tenant}`, s.tenant, s.num, C)
+  portal(a, ZO, s.portal[0], s.portal[1], s.door, `a01_${a.lv.tag}_${s.num}`, `Suite ${s.num} · ${s.tenant}`, s.tenant, s.num, C)
   switchBy(a, { axis: 'z', at: ZO, from: s.portal[0], to: s.portal[1], into: -1 }, 'Lights')
 }
 
@@ -70,7 +70,7 @@ function shell(a: FA, s: Suite) {
  * A glass office in a corner of a suite on the façade: glass on its open side and its front,
  * a door in the front; `side` says which side of it is open to the suite.
  */
-function cabin(a: FA, name: string, label: string, x0: number, x1: number, zf: number, open: 'x0' | 'x1', door: [number, number], hingeAtEnd: boolean) {
+export function cabin(a: FA, name: string, label: string, x0: number, x1: number, zf: number, open: 'x0' | 'x1', door: [number, number], hingeAtEnd: boolean) {
   const C = CEIL.cabin
   glazed(a, 'x', open === 'x1' ? x1 : x0, REAR, zf, C)
   glazed(a, 'z', zf, x0, x1, C, { from: door[0], to: door[1], name, label, into: -1, hingeAtEnd })
@@ -79,7 +79,7 @@ function cabin(a: FA, name: string, label: string, x0: number, x1: number, zf: n
 }
 
 /** A reception counter: a fluted walnut or stone front with a raised stone ledge, its work top behind. Faces +z. */
-function counter(a: FA, cx: number, cz: number, w: number, front: Material, ledge: Material) {
+export function counter(a: FA, cx: number, cz: number, w: number, front: Material, ledge: Material) {
   const { h, g, f } = a
   const y = a.fl
   const z1 = cz + 0.4
@@ -93,7 +93,7 @@ function counter(a: FA, cx: number, cz: number, w: number, front: Material, ledg
 }
 
 /** A freestanding screen wall to the ceiling (fluted walnut on its face, plain walnut behind) along x at z. */
-function screenWall(a: FA, x0: number, x1: number, z: number, faceMat: Material) {
+export function screenWall(a: FA, x0: number, x1: number, z: number, faceMat: Material) {
   const { h, g, f } = a
   const y = a.fl
   const C = CEIL.suite
@@ -103,7 +103,7 @@ function screenWall(a: FA, x0: number, x1: number, z: number, faceMat: Material)
 }
 
 /** A potted plant on a desk or a shelf. */
-function smallPlant(a: FA, x: number, z: number, y: number) {
+export function smallPlant(a: FA, x: number, z: number, y: number) {
   a.h.cyl(a.g, 0.07, 0.06, 0.12, a.f.ceramic, x, y + 0.06, z, 16)
   a.h.foliage(a.g, x, z, y + 0.12, 0.25)
 }

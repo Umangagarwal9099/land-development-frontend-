@@ -101,7 +101,7 @@ export function buildGallery(a: FA) {
   const xs = XG - WT / 2
   lining(a, f.walnut, 'x', xs, ZO + WT / 2, ZF + WT / 2, 0, C, -1, 0.025)
   const sctx = { k: h.k, lighting: a.lighting }
-  const lv = signLine(sctx, 'LEVEL 1', 0.16, 0.02, BRASS)
+  const lv = signLine(sctx, `${a.lv.word.toUpperCase()}`, 0.16, 0.02, BRASS)
   lv.position.set(xs - 0.03, y + 1.95, (ZO + ZF) / 2 + 0.05)
   lv.rotation.y = -PI / 2
   g.add(lv)
@@ -118,7 +118,7 @@ export function buildGallery(a: FA) {
 
   // The pantry passage's door off the corridor.
   const pd = { axis: 'z' as const, at: ZO, from: DOORS.pantry[0], to: DOORS.pantry[1], into: -1 as const, hingeAtEnd: true }
-  doorway(a, { ...pd, name: 'a01_l1_pantry', label: 'Pantry', glass: 'vision', leaf: f.walnut, sign: ['1-PN', 'Pantry & Refreshment'] })
+  doorway(a, { ...pd, name: `a01_${a.lv.tag}_pantry`, label: 'Pantry', glass: 'vision', leaf: f.walnut, sign: [`${a.lv.num}-PN`, 'Pantry & Refreshment'] })
 
   /* --- the south crescent: a lounge by the reception --- */
   const lg = new Group()
@@ -132,7 +132,7 @@ export function buildGallery(a: FA) {
   tree(a, -12.85, 3.1, 1.9, 51)
   h.books(lg, -11.75, 0.25, y + 0.41, 3)
   h.orchid(lg, -11.6, 0.55, y + 0.41, 0.7)
-  card(a, box3(-13.2, y, -0.6, -10.2, y + 1.0, 1.6), 'Lounge', 'Level 1 · Gallery', 'A place to wait for a meeting or take a call off the corridor: a bouclé sofa with moss velvet cushions, a camel wool lounge chair, a stone-topped table, under the drum\'s walnut fins.', ['Seats 4', 'Power under the sofa arm'], 'l1_lounge_s')
+  card(a, box3(-13.2, y, -0.6, -10.2, y + 1.0, 1.6), 'Lounge', `${a.lv.word} · Gallery`, 'A place to wait for a meeting or take a call off the corridor: a bouclé sofa with moss velvet cushions, a camel wool lounge chair, a stone-topped table, under the drum\'s walnut fins.', ['Seats 4', 'Power under the sofa arm'], `${a.lv.tag}_lounge_s`)
 
   /* --- the north crescent: two chairs and a table by the discussion room --- */
   rug(a, p.rugDark, -0.25, 1.85, 0.2, 1.5)
@@ -152,7 +152,7 @@ export function buildGallery(a: FA) {
   h.mound(lg, bx - 0.9, bz, y + 0.66, 0.6, 0.15, 0.35)
   h.mound(lg, bx + 0.9, bz, y + 0.66, 0.6, 0.15, 0.3)
   h.foliage(lg, bx, bz, y + 0.66, 0.8)
-  card(a, box3(bx - 1.7, y, bz - 0.5, bx + 1.7, y + 0.9, bz + 0.5), 'Bench', 'Level 1 · Hall', 'A travertine bench with oak seats either side of a bronze trough planted with ferns and grasses, under the hall\'s lit coffer: a place to sit between meetings in sight of the lifts.', ['Seats 6', 'Auto-irrigated trough'], 'l1_bench')
+  card(a, box3(bx - 1.7, y, bz - 0.5, bx + 1.7, y + 0.9, bz + 0.5), 'Bench', `${a.lv.word} · Hall`, 'A travertine bench with oak seats either side of a bronze trough planted with ferns and grasses, under the hall\'s lit coffer: a place to sit between meetings in sight of the lifts.', ['Seats 6', 'Auto-irrigated trough'], `${a.lv.tag}_bench`)
 
   extinguisher(a, 'z', ZO, 10.75, 1)
   onWall(a, a.s.exitSign, 'x', XG, (ZO + ZF) / 2 + 0.05, 2.45, 0.36, 0.14, -1, 0.06)
@@ -180,7 +180,7 @@ function buildDrumWall(a: FA) {
     const m = h.box(g, 0.036, H, 0.07, f.walnut, fx, y + 0.08 + H / 2, fz)
     m.rotation.y = t * RAD
   }
-  card(a, box3(-7.2, y, -0.95, -4.0, y + C, -0.6), 'The Drum Wall', 'Level 1 · Gallery', 'The back of the ramp drum, where it stands into the floor, clad as the floor\'s feature: 160 vertical fins of solid walnut on a dark ground, a bronze base and head, washed from a cove above. It also keeps the ramp\'s noise out of the corridor.', ['Solid walnut fins, 36 × 70 mm', 'Acoustic backing, fire-rated'], 'l1_drum')
+  card(a, box3(-7.2, y, -0.95, -4.0, y + C, -0.6), 'The Drum Wall', `${a.lv.word} · Gallery`, 'The back of the ramp drum, where it stands into the floor, clad as the floor\'s feature: 160 vertical fins of solid walnut on a dark ground, a bronze base and head, washed from a cove above. It also keeps the ramp\'s noise out of the corridor.', ['Solid walnut fins, 36 × 70 mm', 'Acoustic backing, fire-rated'], `${a.lv.tag}_drum`)
 }
 
 /* ---------- the lift lobby ---------- */
@@ -229,11 +229,11 @@ export function buildLiftLobby(a: FA) {
 
   // The stair's fire door, the landing inside it at this floor.
   const sd = { axis: 'x' as const, at: STAIR.x0 + 0.075, from: DOORS.stair[0], to: DOORS.stair[1], into: 1 as const }
-  doorway(a, { ...sd, name: 'a01_l1_stair', label: 'Stair door', glass: 'vision', leaf: f.walnut, sign: ['ST-1', 'Stair · All Floors'] })
+  doorway(a, { ...sd, name: `a01_${a.lv.tag}_stair`, label: 'Stair door', glass: 'vision', leaf: f.walnut, sign: ['ST-1', 'Stair · All Floors'] })
   onWall(a, a.s.exitSign, 'x', STAIR.x0 + 0.05, (DOORS.stair[0] + DOORS.stair[1]) / 2, 2.4, 0.36, 0.14, -1, 0.03)
   floorOf(a, a.s.terrazzoDark, LANDING)
   extinguisher(a, 'x', STAIR.x0 + 0.055, DOORS.stair[1] + 0.55, -1)
-  card(a, box3(XG, y, ZB, STAIR.x0, y + 2.9, ZB + 0.2), 'Lift Lobby', 'Level 1 · Lifts 1 & 2', 'Where the lifts arrive on the first floor: polished cream marble and an emperador band, the lifts in bronze portals on fluted walnut, the floor\'s directory facing them, the stair beside.', ['2 × 13-person lifts', 'Stair ST-1, all floors'], 'l1_lift_lobby')
+  card(a, box3(XG, y, ZB, STAIR.x0, y + 2.9, ZB + 0.2), 'Lift Lobby', `${a.lv.word} · Lifts 1 & 2`, `Where the lifts arrive on the ${a.lv.ord.toLowerCase()} floor: polished cream marble and an emperador band, the lifts in bronze portals on fluted walnut, the floor's directory facing them, the stair beside.`, ['2 × 13-person lifts', 'Stair ST-1, all floors'], `${a.lv.tag}_lift_lobby`)
   void q
 }
 
@@ -246,28 +246,26 @@ function buildDirectory(a: FA, u: number, face: number) {
   const y = a.fl
   onWall(a, f.bronze, 'z', face + WT / 2, u, 1.5, 0.66, 1.12, -1, 0.04)
   const scr = onWall(a, q.directory, 'z', face + WT / 2, u, 1.5, 0.6, 1.06, -1, 0.05)
-  const dir = card(a, box3(u - 0.33, y + 0.94, face - 0.08, u + 0.33, y + 2.06, face), 'Floor Directory', 'Level 1 · Lift lobby', 'Who is on this floor and the way to them: the four suites, the shared reception and meeting rooms, the pantry and the washrooms. Pick a name to see the way, or tap a line of the sign beside it to go there.', ['32″ touch screen', 'Kept current by building management'], 'l1_directory')
+  const dir = card(a, box3(u - 0.33, y + 0.94, face - 0.08, u + 0.33, y + 2.06, face), 'Floor Directory', `${a.lv.word} · Lift lobby`, 'Who is on this floor and the way to them: the four suites, the shared reception and meeting rooms, the pantry and the washrooms. Pick a name to see the way, or tap a line of the sign beside it to go there.', ['32″ touch screen', 'Kept current by building management'], `${a.lv.tag}_directory`)
   void scr
-  dir.userData.info.choices = { label: 'Find', options: ['101 · Halden & Rao', '102 · Studio Verde', '103 · Meridian Capital', '104 · Kinetic Labs', 'Reception', 'Conference Room'] }
+  const T = a.lv.tenants
+  dir.userData.info.choices = { label: 'Find', options: [...T.map((t) => `${t.num} · ${t.name}`), 'Reception', 'Conference Room'] }
   dir.userData.info.action = {
     label: 'Show me the way',
     run: (c: string | null) => {
-      const to = c ?? '103 · Meridian Capital'
-      if (to.startsWith('101') || to.startsWith('102') || to === 'Reception') return `${to}: turn left out of the lobby and follow the corridor past the drum to the far end — about 30 m.`
-      if (to.startsWith('103')) return `${to}: turn left, past the hall; its glass doors are on your left by the drum — about 15 m.`
-      if (to.startsWith('104')) return `${to}: turn left; its doors are across the hall from the conference room — about 7 m.`
+      const to = c ?? `${T[2].num} · ${T[2].name}`
+      if (to.startsWith(T[0].num) || to.startsWith(T[1].num) || to === 'Reception') return `${to}: turn left out of the lobby and follow the corridor past the drum to the far end — about 30 m.`
+      if (to.startsWith(T[2].num)) return `${to}: turn left, past the hall; its glass doors are on your left by the drum — about 15 m.`
+      if (to.startsWith(T[3].num)) return `${to}: turn left; its doors are across the hall from the conference room — about 7 m.`
       return `${to}: turn left; it is the second glass door on your right, off the hall — about 8 m.`
     },
   }
   // The wayfinding sign: a line per room, each a way into it.
   const rows: [string, string, string, string][] = [
-    ['101', 'Halden & Rao', '←', 'small'],
-    ['102', 'Studio Verde', '←', 'medium_w'],
-    ['103', 'Meridian Capital', '←', 'large'],
-    ['104', 'Kinetic Labs', '←', 'medium_e'],
-    ['1-RC', 'Reception', '←', 'reception'],
-    ['1-CR', 'Conference', '←', 'conference'],
-    ['1-PN', 'Pantry', '←', 'pantry'],
+    ...T.map((t) => [t.num, t.name, '←', t.key] as [string, string, string, string]),
+    [`${a.lv.num}-RC`, 'Reception', '←', 'reception'],
+    [`${a.lv.num}-CR`, 'Conference', '←', 'conference'],
+    [`${a.lv.num}-PN`, 'Pantry', '←', 'pantry'],
   ]
   const sx = u + 0.82
   const rh = 0.11
@@ -275,8 +273,8 @@ function buildDirectory(a: FA, u: number, face: number) {
   rows.forEach(([num, name, arrow, key], i) => {
     const m = onWall(a, a.q.wayRow(num, name, arrow), 'z', face + WT / 2, sx, 1.5 + ((rows.length - 1) / 2 - i) * (rh + 0.012), 0.7, rh, -1, 0.03)
     const go = new Group()
-    go.name = `goto_a01_l1_${key}`
-    go.userData.target = `room_a01_1_${key}`
+    go.name = `goto_a01_${a.lv.tag}_${key}`
+    go.userData.target = `room_a01_${a.lv.n}_${key}`
     go.userData.label = `Go to ${name}`
     g.add(go)
     m.removeFromParent()
@@ -315,33 +313,36 @@ function buildLifts(a: FA) {
     for (const sx of [-1, 1]) h.span(g, f.bronze, cx + sx * (w / 2) - (sx > 0 ? 0 : 0.12), cx + sx * (w / 2) + (sx > 0 ? 0.12 : 0), y, y + LIFT_OPENING.h + 0.12, ZB, ZB + 0.04)
     h.span(g, f.bronze, cx - w / 2 - 0.12, cx + w / 2 + 0.12, y + LIFT_OPENING.h, y + LIFT_OPENING.h + 0.12, ZB, ZB + 0.04)
     h.span(g, a.x.blackGlass, cx - 0.22, cx + 0.22, y + 2.5, y + 2.62, ZB, ZB + 0.025)
-    h.span(g, q.lift1, cx - 0.08, cx + 0.08, y + 2.51, y + 2.61, ZB + 0.025, ZB + 0.028)
+    h.span(g, q.liftAt, cx - 0.08, cx + 0.08, y + 2.51, y + 2.61, ZB + 0.025, ZB + 0.028)
     const leaves: Group[] = []
     for (const sx of [-1, 1]) {
       const leaf = new Group()
-      leaf.name = `anim_a01_l1_lift_${i}_${sx}`
+      leaf.name = `anim_a01_${a.lv.tag}_lift_${i}_${sx}`
       leaf.position.set(cx + sx * (w / 4), y, ZF + 0.02)
       g.add(leaf)
       h.box(leaf, w / 2 - 0.005, LIFT_OPENING.h - 0.01, 0.03, f.brass, 0, (LIFT_OPENING.h - 0.01) / 2, 0)
       leaves.push(leaf)
     }
     const bx = i === 0 ? cx + w / 2 + 0.3 : cx - w / 2 - 0.3
-    const btn = toggle(g, `a01_l1_lift_${i}`, `Call Lift ${i + 1}`, false, (open) => {
+    const btn = toggle(g, `a01_${a.lv.tag}_lift_${i}`, `Call Lift ${i + 1}`, false, (open) => {
       leaves.forEach((l, k) => (l.position.x = cx + (k === 0 ? -1 : 1) * (w / 4 + (open ? w / 2 - 0.05 : 0))))
     })
     btn.position.set(bx, y + 1.1, ZB + 0.04)
     h.box(btn, 0.09, 0.2, 0.014, f.brass, 0, 0, 0)
     h.box(btn, 0.035, 0.035, 0.012, a.x.indicator, 0, 0.035, 0.006).userData.front = true
     h.box(btn, 0.035, 0.035, 0.012, a.x.plasticLight, 0, -0.035, 0.006)
-    const car = card(a, box3(x0, y, c1, x1, y + 2.45, c0), `Lift ${i + 1}`, 'Level 1 · Passenger lift', 'A 13-person machine-room-less lift with a walnut car, a bronze mirror and handrail, serving the ground floor to the fourth. Call it with the button beside the doors; inside, choose a floor.', ['13 persons / 1,000 kg', '1.75 m/s', 'G · 1 · 2 · 3 · 4'], `l1_lift_${i}`)
-    car.userData.info.choices = { label: 'Floor', options: ['Ground floor', '2nd floor', '3rd floor', '4th floor'] }
+    const car = card(a, box3(x0, y, c1, x1, y + 2.45, c0), `Lift ${i + 1}`, `${a.lv.word} · Passenger lift`, 'A 13-person machine-room-less lift with a walnut car, a bronze mirror and handrail, serving the ground floor to the fourth. Call it with the button beside the doors; inside, choose a floor.', ['13 persons / 1,000 kg', '1.75 m/s', 'G · 1 · 2 · 3 · 4'], `${a.lv.tag}_lift_${i}`)
+    // Every floor but this one; the fitted ones are reached on the level rail.
+    const floors: [string, string, boolean][] = [['Ground floor', 'G', true], ['1st floor', '1', true], ['2nd floor', '2', true], ['3rd floor', '3', false], ['4th floor', '4', false]]
+    const others = floors.filter(([, n]) => n !== a.lv.num)
+    car.userData.info.choices = { label: 'Floor', options: others.map(([name]) => name) }
     car.userData.info.action = {
       label: 'Go',
       run: (c: string | null) => {
-        const to = c ?? 'Ground floor'
-        return to === 'Ground floor'
-          ? `Lift ${i + 1} to the ground floor: choose G on the level rail to step out into the office lift lobby.`
-          : `Lift ${i + 1} to the ${to}: that floor is planned and not yet fitted out.`
+        const [name, n, fitted] = others.find(([o]) => o === c) ?? others[0]
+        return fitted
+          ? `Lift ${i + 1} to the ${name.toLowerCase()}: choose ${n} on the level rail to step out into its lift lobby.`
+          : `Lift ${i + 1} to the ${name.toLowerCase()}: that floor is planned and not yet fitted out.`
       },
     }
   }

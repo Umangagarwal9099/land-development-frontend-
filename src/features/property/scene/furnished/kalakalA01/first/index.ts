@@ -15,22 +15,25 @@ import { a01FirstFinishes } from './finishes'
 import { buildConference, buildDiscussion, buildMeeting, buildReception, buildWashrooms } from './front'
 import type { FA } from './parts'
 import {
-  ALCOVE, CEIL, CONFERENCE, DISCUSSION, ELECTRICAL, FL, GENTS, HOUSEKEEPING, LADIES, LARGE, LIFT_LOBBY, MEDIUM_W, MEETING, PANTRY, PASSAGE, RECEPTION, REAR, SMALL,
-  X3, X4, XP, ZN, ZO, galleryOutline, type R,
+  ALCOVE, CEIL, CONFERENCE, DISCUSSION, ELECTRICAL, GENTS, HOUSEKEEPING, LADIES, LARGE, LIFT_LOBBY, MEDIUM_W, MEETING, PANTRY, PASSAGE, RECEPTION, REAR, SMALL,
+  LEVELS, X3, X4, XP, ZN, ZO, galleryOutline, type Lv, type R, type SuiteKey,
 } from './plan'
 import { buildElectricalRoom, buildHousekeeping, buildPantry } from './service'
 import { buildLarge, buildMediumE, buildMediumW, buildSmall } from './suites'
 
 /*
- * Terranova Square — the first floor's interior: the multi-tenant office floor, fitted within
- * the planning already made for it and walkable.
+ * Terranova Square — the office floors' interiors (the first, and the second through ../second):
+ * the multi-tenant floors, fitted within the planning already made for them and walkable.
  *
  *   the gallery (the corridor, the drum's two crescents, the hall to the lifts) in honed
  *   limestone and walnut; the lift lobby with the floor directory; the shared reception and its
  *   meeting room, the discussion room and the conference room on the front; the Gents and the
- *   Ladies; four tenant suites behind the corridor (101 Halden & Rao, 102 Studio Verde,
- *   103 Meridian Capital, 104 Kinetic Labs); the pantry and break-out; the electrical and data
- *   room and the housekeeping store in the north strip.
+ *   Ladies; four tenant suites behind the corridor; the pantry and break-out; the electrical and
+ *   data room and the housekeeping store in the north strip.
+ *
+ * The two floors are planned alike, so the core (walls, gallery, lift lobby, washrooms, pantry,
+ * service rooms) is built by the same code at each floor's height; the front rooms and the
+ * suites are each floor's own (`OfficeRooms`), as their tenants and designs differ.
  *
  * Built like the ground floor: when the browser next falls idle, or the moment the floor, one of
  * its rooms or a walk is wanted; merged a mesh a material with its doors, drawers, chairs,
@@ -39,6 +42,8 @@ import { buildLarge, buildMediumE, buildMediumW, buildSmall } from './suites'
 
 export const FIRST_LEVEL = 1
 export const ROOM_PREFIX = 'room_a01_1_'
+export const roomPrefix = (lv: Lv) => `room_a01_${lv.n}_`
+const galleryZone = (lv: Lv) => `a01_${lv.ord.toLowerCase()}_gallery`
 
 interface AreaDef {
   key: string
@@ -49,40 +54,73 @@ interface AreaDef {
   eye?: { from: number[]; to: number[] }
 }
 
-const room = (key: string, id: string, name: string, rects: R[], from: number[], to: number[], height: number): AreaDef => ({
-  key,
-  zone: `${ROOM_PREFIX}${key}`,
-  place: `First Floor · ${name} (${id})`,
-  rects,
-  height,
-  eye: { from: [from[0], FL + from[1], from[2]], to: [to[0], FL + to[1], to[2]] },
-})
+type Eye = [from: number[], to: number[]]
+type FrontKey = 'reception' | 'meeting' | 'discussion' | 'conference'
 
-/** Suite 104 without the corner it gives the pantry passage. */
+/** A floor's own rooms: the four on the front, the four suites, and where each is first seen from. */
+export interface OfficeRooms {
+  build: Record<FrontKey | SuiteKey, (a: FA) => void>
+  eyes: Record<FrontKey | SuiteKey, Eye>
+}
+
+/** Suite x04 without the corner it gives the pantry passage. */
 const MEDIUM_E_RECTS: R[] = [
   { x0: X3, x1: XP, z0: REAR, z1: ZO },
   { x0: XP, x1: X4, z0: REAR, z1: ZN },
 ]
 
-const AREAS: AreaDef[] = [
-  { key: 'gallery', zone: 'a01_first_gallery', place: 'First Floor · Gallery', rects: [], height: CEIL.gallery },
-  room('lift_lobby', '1-LL', 'Lift Lobby', [LIFT_LOBBY], [12.75, 1.65, 1.35], [16.0, 1.15, -1.3], CEIL.coffer),
-  room('reception', '1-RC', 'Reception & Waiting', [RECEPTION], [-13.75, 1.65, -0.45], [-17.4, 1.1, 0.9], CEIL.room),
-  room('meeting', '1-MR', 'Meeting Room', [MEETING], [-13.75, 1.65, 2.0], [-17.6, 1.0, 4.0], CEIL.room),
-  room('discussion', '1-DR', 'Discussion Room', [DISCUSSION], [5.4, 1.65, 1.95], [2.3, 1.0, 4.0], CEIL.room),
-  room('conference', '1-CR', 'Conference Room', [CONFERENCE], [9.2, 1.65, 1.95], [6.0, 1.0, 4.0], CEIL.room),
-  room('gents', '1-WG', 'Gents', [GENTS], [12.6, 1.65, 1.95], [9.9, 1.0, 4.2], CEIL.wet),
-  room('ladies', '1-WL', 'Ladies', [LADIES], [16.0, 1.65, 1.95], [13.2, 1.0, 4.2], CEIL.wet),
-  room('small', '101', 'Suite 101 · Halden & Rao', [SMALL], [-13.65, 1.65, -3.35], [-17.8, 1.0, -11.4], CEIL.suite),
-  room('medium_w', '102', 'Suite 102 · Studio Verde', [MEDIUM_W], [-5.95, 1.65, -3.35], [-12.6, 1.0, -11.4], CEIL.suite),
-  room('large', '103', 'Suite 103 · Meridian Capital', [LARGE], [4.45, 1.65, -3.35], [-4.6, 1.0, -11.4], CEIL.suite),
-  room('medium_e', '104', 'Suite 104 · Kinetic Labs', MEDIUM_E_RECTS, [8.35, 1.65, -3.35], [6.6, 1.0, -11.4], CEIL.suite),
-  room('pantry', '1-PN', 'Pantry & Break-out', [PANTRY, PASSAGE, ALCOVE], [16.0, 1.65, -11.7], [12.7, 1.0, -5.8], CEIL.room),
-  room('electrical', '1-ED', 'Electrical & Data Room', ELECTRICAL, [19.55, 1.65, -2.2], [17.6, 1.0, -6.5], CEIL.service),
-  room('housekeeping', '1-HK', 'Housekeeping', [HOUSEKEEPING], [19.6, 1.65, -11.75], [17.0, 1.0, -7.6], CEIL.service),
-]
+function areasFor(lv: Lv, eyes: OfficeRooms['eyes']): AreaDef[] {
+  const n = lv.num
+  const room = (key: string, id: string, name: string, rects: R[], [from, to]: Eye, height: number): AreaDef => ({
+    key,
+    zone: `${roomPrefix(lv)}${key}`,
+    place: `${lv.ord} Floor · ${name} (${id})`,
+    rects,
+    height,
+    eye: { from: [from[0], lv.fl + from[1], from[2]], to: [to[0], lv.fl + to[1], to[2]] },
+  })
+  const suite = (key: SuiteKey, rects: R[]) => {
+    const t = lv.tenants.find((x) => x.key === key)!
+    return room(key, t.num, `Suite ${t.num} · ${t.name}`, rects, eyes[key], CEIL.suite)
+  }
+  return [
+    { key: 'gallery', zone: galleryZone(lv), place: `${lv.ord} Floor · Gallery`, rects: [], height: CEIL.gallery },
+    room('lift_lobby', `${n}-LL`, 'Lift Lobby', [LIFT_LOBBY], [[12.75, 1.65, 1.35], [16.0, 1.15, -1.3]], CEIL.coffer),
+    room('reception', `${n}-RC`, 'Reception & Waiting', [RECEPTION], eyes.reception, CEIL.room),
+    room('meeting', `${n}-MR`, 'Meeting Room', [MEETING], eyes.meeting, CEIL.room),
+    room('discussion', `${n}-DR`, 'Discussion Room', [DISCUSSION], eyes.discussion, CEIL.room),
+    room('conference', `${n}-CR`, 'Conference Room', [CONFERENCE], eyes.conference, CEIL.room),
+    room('gents', `${n}-WG`, 'Gents', [GENTS], [[12.6, 1.65, 1.95], [9.9, 1.0, 4.2]], CEIL.wet),
+    room('ladies', `${n}-WL`, 'Ladies', [LADIES], [[16.0, 1.65, 1.95], [13.2, 1.0, 4.2]], CEIL.wet),
+    suite('small', [SMALL]),
+    suite('medium_w', [MEDIUM_W]),
+    suite('large', [LARGE]),
+    suite('medium_e', MEDIUM_E_RECTS),
+    room('pantry', `${n}-PN`, 'Pantry & Break-out', [PANTRY, PASSAGE, ALCOVE], [[16.0, 1.65, -11.7], [12.7, 1.0, -5.8]], CEIL.room),
+    room('electrical', `${n}-ED`, 'Electrical & Data Room', ELECTRICAL, [[19.55, 1.65, -2.2], [17.6, 1.0, -6.5]], CEIL.service),
+    room('housekeeping', `${n}-HK`, 'Housekeeping', [HOUSEKEEPING], [[19.6, 1.65, -11.75], [17.0, 1.0, -7.6]], CEIL.service),
+  ]
+}
 
-export interface FirstFloor {
+/** The first floor's own rooms. */
+export const FIRST_ROOMS_BUILT: OfficeRooms = {
+  build: {
+    reception: buildReception, meeting: buildMeeting, discussion: buildDiscussion, conference: buildConference,
+    small: buildSmall, medium_w: buildMediumW, large: buildLarge, medium_e: buildMediumE,
+  },
+  eyes: {
+    reception: [[-13.75, 1.65, -0.45], [-17.4, 1.1, 0.9]],
+    meeting: [[-13.75, 1.65, 2.0], [-17.6, 1.0, 4.0]],
+    discussion: [[5.4, 1.65, 1.95], [2.3, 1.0, 4.0]],
+    conference: [[9.2, 1.65, 1.95], [6.0, 1.0, 4.0]],
+    small: [[-13.65, 1.65, -3.35], [-17.8, 1.0, -11.4]],
+    medium_w: [[-5.95, 1.65, -3.35], [-12.6, 1.0, -11.4]],
+    large: [[4.45, 1.65, -3.35], [-4.6, 1.0, -11.4]],
+    medium_e: [[8.35, 1.65, -3.35], [6.6, 1.0, -11.4]],
+  },
+}
+
+export interface OfficeFloor {
   group: Group
   highlights: Map<string, MeshBasicMaterial>
   setSky: (env: { day: Texture; dusk: Texture }, day: boolean) => void
@@ -94,21 +132,30 @@ export interface FirstFloor {
   link: (pool: LightPool) => void
 }
 
-export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Object3D): FirstFloor {
+export type FirstFloor = OfficeFloor
+
+export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Object3D): OfficeFloor {
+  return buildOfficeFloor(ctx, parent, LEVELS[1], FIRST_ROOMS_BUILT)
+}
+
+export function buildOfficeFloor(ctx: { k: Kit; lighting: Lighting }, parent: Object3D, lv: Lv, own: OfficeRooms): OfficeFloor {
+  const FL = lv.fl
+  const AREAS = areasFor(lv, own.eyes)
+  const GALLERY = galleryZone(lv)
   const group = new Group()
-  group.name = 'a01_first_floor'
+  group.name = `a01_${lv.ord.toLowerCase()}_floor`
   parent.add(group)
   const k = new Kit(group, ctx.k, 3.0)
   const f = lobbyFinishes(k, ctx.lighting)
   const x = groundFinishes(k, ctx.lighting)
   const s = schoolFinishes(k, ctx.lighting)
   const p = a01GroundFinishes(k, ctx.lighting)
-  const q = a01FirstFinishes(k, ctx.lighting)
+  const q = a01FirstFinishes(k, ctx.lighting, lv)
   for (const m of [f.clearGlass, f.sheer, x.glassPartition, x.water, p.facadeGlass, p.tinted, q.frosted]) m.userData.mergeable = true
   const shade = () => {}
   const areas = new Map<string, FA>()
   for (const d of AREAS) {
-    const a = { ...makeArea(k, f, x, group, d.zone, d.place, ctx.lighting, shade, FL), s, p, q } as FA
+    const a = { ...makeArea(k, f, x, group, d.zone, d.place, ctx.lighting, shade, FL), s, p, q, lv } as FA
     a.panel = onCircuit(a, s.ledPanel)
     areas.set(d.key, a)
   }
@@ -118,16 +165,10 @@ export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Obj
   buildWalls(c)
   buildGallery(c)
   buildLiftLobby(A('lift_lobby'))
-  buildReception(A('reception'))
-  buildMeeting(A('meeting'))
-  buildDiscussion(A('discussion'))
-  buildConference(A('conference'))
+  for (const key of ['reception', 'meeting', 'discussion', 'conference'] as const) own.build[key](A(key))
   buildWashrooms(A('gents'), 'gents')
   buildWashrooms(A('ladies'), 'ladies')
-  buildSmall(A('small'))
-  buildMediumW(A('medium_w'))
-  buildLarge(A('large'))
-  buildMediumE(A('medium_e'))
+  for (const key of ['small', 'medium_w', 'large', 'medium_e'] as const) own.build[key](A(key))
   buildPantry(A('pantry'))
   buildElectricalRoom(A('electrical'))
   buildHousekeeping(A('housekeeping'))
@@ -185,15 +226,15 @@ export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Obj
   const zoneAt = (px: number, py: number, pz: number) => {
     if (py < FL - 0.5 || py > FL + 3) return null
     for (const d of AREAS) if (d.rects.some((r) => inside(r, px, pz))) return d.zone
-    return inGallery(px, pz) ? 'a01_first_gallery' : null
+    return inGallery(px, pz) ? GALLERY : null
   }
-  const Z = (key: string) => `${ROOM_PREFIX}${key}`
+  const Z = (key: string) => `${roomPrefix(lv)}${key}`
   const link = (pool: LightPool) => {
     // The glass fronts let the gallery's light into the rooms and theirs out.
-    for (const r of ['reception', 'discussion', 'conference', 'small', 'medium_w', 'large', 'medium_e']) pool.link(Z(r), 'a01_first_gallery', new Vector3(0, FL + 2.3, -1.5), 1)
-    for (const r of ['meeting', 'gents', 'ladies', 'pantry']) pool.link(Z(r), 'a01_first_gallery', new Vector3(9, FL + 2.3, 0.4), 1)
-    pool.link(Z('lift_lobby'), 'a01_first_gallery', new Vector3(10, FL + 2.3, 0.4), 2)
-    pool.link('a01_first_gallery', Z('lift_lobby'), new Vector3(14, FL + 2.3, 0), 1)
+    for (const r of ['reception', 'discussion', 'conference', 'small', 'medium_w', 'large', 'medium_e']) pool.link(Z(r), GALLERY, new Vector3(0, FL + 2.3, -1.5), 1)
+    for (const r of ['meeting', 'gents', 'ladies', 'pantry']) pool.link(Z(r), GALLERY, new Vector3(9, FL + 2.3, 0.4), 1)
+    pool.link(Z('lift_lobby'), GALLERY, new Vector3(10, FL + 2.3, 0.4), 2)
+    pool.link(GALLERY, Z('lift_lobby'), new Vector3(14, FL + 2.3, 0), 1)
     pool.link(Z('meeting'), Z('reception'), new Vector3(-15, FL + 2.3, 0.4), 1)
     for (const r of ['electrical', 'housekeeping']) pool.link(Z(r), Z('pantry'), new Vector3(15, FL + 2.3, -8), 1)
   }
@@ -208,5 +249,6 @@ export function buildFirstFloor(ctx: { k: Kit; lighting: Lighting }, parent: Obj
   }
 }
 
-/** The rooms, for the property's room list (zone, name, the plan id). */
-export const FIRST_ROOMS = AREAS.filter((d) => d.eye).map((d) => ({ zone: d.zone, place: d.place }))
+/** A floor's rooms, for the property's room list (zone, name, the plan id). */
+export const officeRoomList = (lv: Lv, own: OfficeRooms) => areasFor(lv, own.eyes).filter((d) => d.eye).map((d) => ({ zone: d.zone, place: d.place }))
+export const FIRST_ROOMS = officeRoomList(LEVELS[1], FIRST_ROOMS_BUILT)

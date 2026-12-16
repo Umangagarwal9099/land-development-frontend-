@@ -44,6 +44,54 @@ export const WT = 0.15
 /** Full height from the floor to the slab over it (the level-1 cut is 2.585 m over the floor). */
 export const TOP = SOFFIT - FL
 
+/**
+ * The office floors fitted from this module: the first and the second, planned alike
+ * (`officeFloor(1)`, `officeFloor(2)`), 3.2 m apart, so one geometry serves both; what differs
+ * is the floor's height, its numbering and its tenants.
+ */
+export type SuiteKey = 'small' | 'medium_w' | 'large' | 'medium_e'
+export interface Tenant {
+  key: SuiteKey
+  /** The suite's number (101, 201 …). */
+  num: string
+  /** Its name, and its trade, as on the directory. */
+  name: string
+  trade: string
+}
+export interface Lv {
+  n: 1 | 2
+  /** For names: l1, l2. */
+  tag: string
+  /** For room codes (1-PN, 2-PN) and the lift indicator. */
+  num: string
+  /** Level 1, Level 2. */
+  word: string
+  /** First, Second. */
+  ord: string
+  fl: number
+  tenants: Tenant[]
+}
+export const LEVELS: Record<1 | 2, Lv> = {
+  1: {
+    n: 1, tag: 'l1', num: '1', word: 'Level 1', ord: 'First', fl: L1 + 0.065,
+    tenants: [
+      { key: 'small', num: '101', name: 'Halden & Rao', trade: 'Advocates' },
+      { key: 'medium_w', num: '102', name: 'Studio Verde', trade: 'Architects' },
+      { key: 'large', num: '103', name: 'Meridian Capital', trade: 'Wealth advisory' },
+      { key: 'medium_e', num: '104', name: 'Kinetic Labs', trade: 'Software' },
+    ],
+  },
+  2: {
+    n: 2, tag: 'l2', num: '2', word: 'Level 2', ord: 'Second', fl: L2 + 0.065,
+    tenants: [
+      { key: 'small', num: '201', name: 'Iyer & Menon', trade: 'Chartered accountants' },
+      { key: 'medium_w', num: '202', name: 'Kestrel Films', trade: 'Film & media' },
+      { key: 'large', num: '203', name: 'Arcadia Infra', trade: 'Real estate & infrastructure' },
+      { key: 'medium_e', num: '204', name: 'Maison Sutra', trade: 'Fashion house' },
+    ],
+  },
+}
+
 /** The façades' inner faces (the glass, behind the timber screen). */
 export const SOUTH = BLOCK.x0 + 0.25
 export const NORTH = BLOCK.x1 - 0.25

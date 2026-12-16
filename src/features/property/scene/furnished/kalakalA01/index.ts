@@ -11,6 +11,7 @@ import { a01Materials } from './materials'
 import { buildA01Planning } from './planning'
 import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from './ground'
 import { buildFirstFloor, FIRST_LEVEL, ROOM_PREFIX as FIRST_PREFIX, type FirstFloor } from './first'
+import { buildSecondFloor, SECOND_LEVEL, SECOND_PREFIX, type SecondFloor } from './second'
 import { whenIdle } from '../../../../../lib/idle'
 import { prepareRaycastGradually } from '../optimize'
 import { BLOCK, COURT_REAR, DRIVE, DRUM, EXIT, GL, LAWNS, LIFT, MEET_X, PLAN_CENTRE_Z, PLOT, PORTALS, RETURN } from './plan'
@@ -63,8 +64,8 @@ export function buildKalakalA01(context = true): FurnishedModel {
   const ctx = { k, c, lighting, onPlan: !context, plant: new Planting(c.plants), shade: new Contact(), openings: context ? openingsOf(A01_BASEMENT) : undefined }
 
   buildBuilding(ctx, building)
-  // In the property view the ground and first floors are fitted out (ground/, first/) in place of their planning zones.
-  const floors = buildA01Planning(building, context ? [GROUND_LEVEL, FIRST_LEVEL] : [])
+  // In the property view the ground, first and second floors are fitted out (ground/, first/, second/) in place of their planning zones.
+  const floors = buildA01Planning(building, context ? [GROUND_LEVEL, FIRST_LEVEL, SECOND_LEVEL] : [])
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -111,7 +112,18 @@ export function buildKalakalA01(context = true): FurnishedModel {
     first.setSky(c.env, daylight)
     prepareRaycastGradually(first.group)
   }
-  if (context) whenIdle(() => (fitGround(), whenIdle(fitFirst)))
+  // The second floor's (second/), after the first.
+  let second: SecondFloor | undefined
+  const fitSecond = () => {
+    if (second || !context) return
+    second = buildSecondFloor(ctx, floors.get(SECOND_LEVEL)!)
+    for (const [name, mat] of second.highlights) highlights.set(name, mat)
+    for (const { zone, part } of second.lamps) pool.adopt(zone, part)
+    second.link(pool)
+    second.setSky(c.env, daylight)
+    prepareRaycastGradually(second.group)
+  }
+  if (context) whenIdle(() => (fitGround(), whenIdle(() => (fitFirst(), whenIdle(fitSecond)))))
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, A01_BASEMENT, SITE, highlights) : undefined
   // On foot from the road: up the entrance walk towards the drum's doors.
@@ -121,7 +133,7 @@ export function buildKalakalA01(context = true): FurnishedModel {
     bounds: { ...PLOT },
     zoneAt: (x, y, z) => {
       const below = basement?.zoneAt(y)
-      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? 'exterior')
+      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? second?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
@@ -135,6 +147,7 @@ export function buildKalakalA01(context = true): FurnishedModel {
     daylight = day
     ground?.setSky(c.env, day)
     first?.setSky(c.env, day)
+    second?.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
@@ -154,8 +167,9 @@ export function buildKalakalA01(context = true): FurnishedModel {
       // The ground floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
       if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()
       if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(FIRST_PREFIX)) fitFirst()
+      if (v.walking || v.level === SECOND_LEVEL || v.room?.startsWith(SECOND_PREFIX)) fitSecond()
     },
     // For the render harness: build the ground floor now.
-    ...(context ? { fitGround: () => (fitGround(), ground), fitFirst: () => (fitFirst(), first) } : {}),
+    ...(context ? { fitGround: () => (fitGround(), ground), fitFirst: () => (fitFirst(), first), fitSecond: () => (fitSecond(), second) } : {}),
   }
 }

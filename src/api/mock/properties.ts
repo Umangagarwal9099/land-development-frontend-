@@ -1042,7 +1042,7 @@ function kalakalA01(): Property {
     basementArea(a01Levels.B2, -2, [159, 119], 31,
       'The lower basement, reached by the ramp along the back wall and laid out like B1, with its green level band; where the ramps from the ground stand on B1, B2 has a lane and a row of parallel bays. The fire pump room is in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'Two lifts and a stair to the drum lobby']),
-    ...a01PlannedRooms(plannedFloors, [0, 1]),
+    ...a01PlannedRooms(plannedFloors, [0, 1, 2]),
   ]
   /*
    * The ground floor's interior (kalakalA01/ground), fitted out and walkable: each room opens in
@@ -1162,13 +1162,66 @@ function kalakalA01(): Property {
       'The floor\'s cleaning store off the pantry: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the trolley and a vacuum.',
       ['Mop sink', 'Supplies shelving'], ['Staff only']),
   )
+  /*
+   * The second floor's interior (kalakalA01/second): planned as the first is, its core built the
+   * same way, its shared rooms and four suites its own.
+   */
+  const second = plannedFloors.find((f) => f.level === 2)!
+  const a01Second = (name: string, key: string, [lengthM, widthM]: [number, number], description: string, specs: string[], amenities: string[]): Room => ({
+    id: id('room'), name, kind: 'room', meshName: `room_a01_2_${key}`, floorId: second.id,
+    dimensions: { length: Math.round(lengthM * 32.808) / 10, width: Math.round(widthM * 32.808) / 10, unit: 'ft' }, areaSqft: Math.round(lengthM * widthM * 10.7639), description, specs, amenities, media: [],
+  })
+  rooms.push(
+    a01Second('Lift Lobby (2-LL)', 'lift_lobby', [4.6, 3.2],
+      'Out of the lifts onto polished cream marble with an emperador band and brass lines, under a lit coffer: fluted walnut and travertine round the bronze lift portals, the second floor\'s directory on its touch screen with a wayfinding sign to every room, the fire door to the stair beside it.',
+      ['Two passenger lifts, call buttons and car controls', 'Touch-screen floor directory', 'Stair to every floor'], ['Lifts', 'Directory and wayfinding']),
+    a01Second('Reception & Waiting (2-RC)', 'reception', [5.05, 2.35],
+      'The floor\'s shared reception behind glass doors off the gallery: a single travertine block desk facing the doors with a bronze shadow gap lit at its foot, a travertine wall ribbed in bronze and lettered TERRANOVA SQUARE, a bouclé sofa, a leather lounge chair and a stone table on the south glass.',
+      ['Travertine floor, 2.72 m ceiling with a cove', 'Visitor sign-in with QR passes', 'Shared by all four suites'], ['Reception', 'Waiting']),
+    a01Second('Meeting Room (2-MR)', 'meeting', [5.05, 2.9],
+      'A seven-seat room off the reception: a racetrack table in light oak with a taupe leather inlay on bronze pedestals, a navy felt wall with an oak-framed 65″ screen, glass on two façades with blinds, a booking panel at the door.',
+      ['Seats 7', '65″ screen, camera, speakerphone', 'Corner glazing, blinds'], ['Bookable']),
+    a01Second('Discussion Room (2-DR)', 'discussion', [3.75, 2.9],
+      'A stand-up room for short meetings: a high oak table with six leather stools, a whiteboard the width of the room with pens on a bronze ledge, a screen on a sage felt wall, glass to the gallery, a blind on the façade.',
+      ['6 standing or perched', '2.5 m whiteboard, 50″ screen'], ['Bookable by 15 or 30 minutes']),
+    a01Second('Conference Room (2-CR)', 'conference', [3.8, 2.9],
+      'An eight-seat conference room: a light oak table with a taupe leather inlay under an oak slatted raft lit at its edge, a navy fabric wall with a 75″ screen and camera, oak acoustic slats on the opposite wall, blinds on the façade.',
+      ['Seats 8', '75″ screen, camera, ceiling mics', 'Oak acoustic slats and raft'], ['Bookable', 'Video conferencing']),
+    a01Second('Gents (2-WG)', 'gents', [3.4, 2.9],
+      'Book-matched marble to the ceiling, walnut cubicles whose doors open, two urinals, a quartz vanity with sensor taps under backlit mirrors, hand dryer, frosted glass to the street.',
+      ['2 WCs, 2 urinals, 2 basins'], ['Washroom']),
+    a01Second('Ladies (2-WL)', 'ladies', [3.4, 2.9],
+      'Book-matched marble to the ceiling, three walnut cubicles whose doors open, a quartz vanity with sensor taps under backlit mirrors, hand dryer, frosted glass to the street.',
+      ['3 WCs, 2 basins'], ['Washroom']),
+    a01Second('Suite 201 · Iyer & Menon (201)', 'small', [5.05, 9.15],
+      'A chartered accountants\' practice: a sage front-office counter beside the firm\'s name on oak, the partner\'s glass office in the north corner, four audit desks by the south glass, a wall of oak records cupboards, a client table for four under a pendant.',
+      ['About 46 m²', 'Partner\'s office, 4 desks, client table', 'Records wall'], ['Reception', 'Private office', 'Meeting table']),
+    a01Second('Suite 202 · Kestrel Films (202)', 'medium_w', [7.7, 9.15],
+      'A film and media studio: a screening room in glass with its blinds down, a 98″ screen and a velvet sofa; three edit bays on black acoustic panels with twin screens of the timeline; a production table for six under the shoot board; a lounge of camera cases, a tripod and film posters by the door.',
+      ['About 70 m²', 'Screening room, 3 edit bays', 'Production table for 6'], ['Screening room', 'Edit suites', 'Lounge']),
+    a01Second('Suite 203 · Arcadia Infra (203)', 'large', [10.4, 9.15],
+      'A developer\'s office: a travertine reception counter before a travertine wall lettered in bronze, a 1:1000 model of the masterplan under acrylic, a glass boardroom for nine, the managing director\'s corner office, a project bench of six with twin screens, plan chests, files and a phone booth.',
+      ['About 95 m²', 'Boardroom for 9, MD\'s office, 6 desks', 'Masterplan model, phone booth'], ['Reception', 'Boardroom', 'Private office']),
+    a01Second('Suite 204 · Maison Sutra (204)', 'medium_e', [7.0, 9.15],
+      'A fashion house: a showroom on the corridor with the season on two bronze rails, a full-height mirror and a bouclé pouf; the atelier behind it with a white cutting table, dress forms, a fabric library of sixteen bolts, three designers\' desks and the creative director\'s glass office with the moodboard.',
+      ['About 62 m²', 'Showroom, atelier, 3 + 1 desks', 'Cutting table, fabric library'], ['Showroom', 'Atelier', 'Private office']),
+    a01Second('Pantry & Break-out (2-PN)', 'pantry', [4.5, 7.2],
+      'The tenants\' shared pantry off the gallery: a walnut and white quartz kitchen with a bean-to-cup coffee machine, a sink, an oven and microwave, a full-height fridge and cupboards that open; an island with stools, two oak tables for four under pendants and a counter along the rear glass.',
+      ['Seats 17', 'Coffee, filtered water, fridge', 'Shared by all four suites'], ['Pantry', 'Dining']),
+    a01Second('Electrical & Data Room (2-ED)', 'electrical', [3.65, 5.4],
+      'The floor\'s power and network off the pantry: a sub-metered distribution board for each suite, two network racks on a UPS, cable ladders overhead.',
+      ['4 tenant DBs, smart sub-meters', '2 × 42U racks, UPS 10 kVA'], ['Restricted access']),
+    a01Second('Housekeeping (2-HK)', 'housekeeping', [3.65, 5.15],
+      'The floor\'s cleaning store off the pantry: a mop sink with hot and cold water, shelves of supplies and colour-coded cloths, the trolley and a vacuum.',
+      ['Mop sink', 'Supplies shelving'], ['Staff only']),
+  )
   return {
     id: 'p_kalakal_a01', slug: 'kalakal-a01', name: 'Terranova Square', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A proposed G+4 commercial office and food-court plan on Plot A-01',
     thumbnailUrl: placeholderImage('Terranova Square', 160, 800, 500),
     stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 4 (proposed)' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked; the floors above show functional room allocation and circulation only.',
+      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked. The second floor is fitted out the same way for its own four tenants — a chartered accountants\' practice, a film studio with a screening room and edit bays, a developer\'s office with a masterplan model and boardroom, and a fashion house\'s showroom and atelier — with its own reception, meeting, stand-up discussion and conference rooms; the floors above show functional room allocation and circulation only.',
     highlights: {
       Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: 'Existing 2 basements + G+3; one upper floor proposed',
       'Proposed programme': 'Ground lobby · multi-tenant offices on 1–2 · Company A on 3 · food court on 4',
