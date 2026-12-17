@@ -27,9 +27,10 @@ export const LUXURY_LEVELS = new Set(LUXURY_SPACES.filter((s) => LUXURY_SPACE_ID
 function placement(id: string) {
   const room = LUXURY_ROOMS.find((r) => r.id === id)!
   const sp = LUXURY_SPACES.find((s) => s.id === id)!
-  const m = new Matrix4()
-    .makeTranslation(room.at[0], sp.y + LFLOOR_LIFT, room.at[1])
-    .multiply(new Matrix4().makeRotationY((room.turn * Math.PI) / 2))
+  // A suite laid by `axes`: local u and v along the plan directions given (a mirror, for some).
+  const ax = room.axes
+  const turn = ax ? new Matrix4().set(ax[0][0], 0, ax[1][0], 0, 0, 1, 0, 0, ax[0][1], 0, ax[1][1], 0, 0, 0, 0, 1) : new Matrix4().makeRotationY((room.turn * Math.PI) / 2)
+  const m = new Matrix4().makeTranslation(room.at[0], sp.y + LFLOOR_LIFT + (room.lift ?? 0), room.at[1]).multiply(turn)
   return { sp, L: room.layout, m }
 }
 

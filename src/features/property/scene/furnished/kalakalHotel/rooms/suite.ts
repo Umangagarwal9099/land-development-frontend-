@@ -35,6 +35,17 @@ function placement(id: string) {
 
 function lampsOf(L: SuiteLayout): [number, number, number, number, number, string][] {
   const S = L.S
+  if (L.curved) {
+    const C = L.curved
+    return [
+      [L.chandelier.u, S.tray - 0.5, L.chandelier.v, 5.5, 7.0, '#fff0da'],        // the chandelier
+      [C.bedU, S.tray - 0.5, S.v0 + 1.1, 4.0, 5.0, '#ffeeda'],                    // over the bed
+      [L.sofa.u, S.tray - 0.5, S.v1 - 1.2, 4.2, 5.5, '#fff4e6'],                  // the windows and the sofa
+      [(L.bath.u0 + L.bath.u1) / 2, 2.15, (L.bath.v0 + L.bath.v1) / 2, 4.4, 5.2, '#fff2e2'], // the bathroom
+      [1.2, S.tray - 0.6, L.door.a1, 2.6, 4.2, '#ffeeda'],                        // the entry
+      [C.bedU + 0.6, S.tray - 0.5, 3.6, 3.4, 4.5, '#fff4e6'],                     // the corner glass
+    ]
+  }
   return [
     [L.chandelier.u, S.tray - 0.5, L.chandelier.v, 5.5, 7.0, '#fff0da'],        // the chandelier
     [S.u1 - 1.1, S.tray - 0.5, L.vc, 4.0, 5.0, '#ffeeda'],                       // over the bed
@@ -97,8 +108,9 @@ export function buildSuiteRooms(ctx: HotelCtx, parent: Object3D, level: number):
     // walls away (it did: 1.25 m off each side, straight through the bed wall).
     // It also sits just under the floor finish: the room viewer clips to this box, and a hotspot
     // floating above the floor clipped the parquet away and sliced the foot off every piece.
-    const s = new Mesh(new BoxGeometry(L.depth, 0.01, L.width), mat)
-    s.position.set(L.depth / 2, -0.065, L.width / 2)
+    const bx = L.curved?.box ?? { u0: 0, u1: L.depth, v0: 0, v1: L.width }
+    const s = new Mesh(new BoxGeometry(bx.u1 - bx.u0, 0.01, bx.v1 - bx.v0), mat)
+    s.position.set((bx.u0 + bx.u1) / 2, -0.065, (bx.v0 + bx.v1) / 2)
     s.applyMatrix4(m)
     s.renderOrder = 2
     g.add(s)

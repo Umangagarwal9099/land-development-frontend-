@@ -101,6 +101,7 @@ function alcove(r: Room, f: F, g: Object3D, l: L) {
 }
 
 function shell(r: Room, f: F, g: Object3D, l: L) {
+  if (l.curved) return curvedShell(r, f, g, l)
   const S = l.S
   const b = l.bath
   const t = l.wallT
@@ -177,6 +178,112 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   chandelier(r, f, g, l)
 }
 
+/**
+ * The bed's own frame turned onto the party wall: everything set out against the bed wall at
+ * u = S.u1 (the bed, its alcove, the olive) lands on v = S.v0 with its centre line at u = bedU,
+ * and the glass side of it towards the curve. See makeTowerCurved in ./suitePlan.ts.
+ */
+function bedFrame(g: Object3D, l: L) {
+  return l.curved ? group(g, l.curved.bedU - l.vc, 0, l.S.u1 + l.S.v0, PI / 2) : g
+}
+
+/** The shell of a suite laid to the tower's curve: straight walls where they are, glass on the curve. */
+function curvedShell(r: Room, f: F, g: Object3D, l: L) {
+  const S = l.S
+  const C = l.curved!
+  const out = C.outline
+  const b = l.bath
+  const t = l.wallT
+  const door = l.door
+  const top = S.ceiling
+  const bf = b.v1 + t
+  const bs = b.u1 + t
+  const [uP] = out[0]
+  const vE = out[out.length - 1][1]
+  const room: [number, number][] = [[0, 0], ...out]
+  const bathPoly = rectPts(b.u0, b.u1, b.v0, b.v1)
+
+  // Cream marble to the bedroom, round the bathroom; the bathroom lays its own.
+  r.plate(g, room, [bathPoly], 0, f.floor, true)
+  r.plate(g, room, [], -0.03, f.d.stoneDark, true)
+
+  // The entrance wall round the door, the party wall.
+  r.span(g, f.wall, 0, S.u0, 0, top, 0, door.a0)
+  r.span(g, f.wall, 0, S.u0, 0, top, door.a1, vE + 0.3)
+  r.span(g, f.wall, 0, S.u0, door.h, top, door.a0, door.a1)
+  r.span(g, f.wall, 0, uP + 0.3, 0, top, 0, S.v0)
+
+  // The bathroom block, as in the rectangular suites.
+  const bd = l.bathDoor
+  r.span(g, f.wall, S.u0, b.u1 + t, 0, top, b.v1, bf)
+  r.span(g, f.wall, b.u1, bs, 0, top, S.v0, bd.v0)
+  r.span(g, f.wall, b.u1, bs, 0, top, bd.v1, b.v1)
+  r.span(g, f.wall, b.u1, bs, bd.h, top, bd.v0, bd.v1)
+  r.plate(g, bathPoly, [], 2.45, f.ceiling)
+
+  const W = {
+    v0: { along: 'u', at: S.v0, into: 1 } as Wall,
+    u0: { along: 'v', at: S.u0, into: 1 } as Wall,
+    bathSide: { along: 'u', at: bf, into: 1 } as Wall,
+    bathEnd: { along: 'v', at: bs, into: 1 } as Wall,
+  }
+  const half = l.alcove.half + 0.06
+  mouldings(r, f, g, W.v0, bs, uP - 0.05, l)
+  mouldings(r, f, g, W.u0, bf, vE - 0.05, l)
+  mouldings(r, f, g, W.bathSide, S.u0, bs, l)
+  mouldings(r, f, g, W.bathEnd, S.v0, bf, l)
+  panels(r, f, g, W.v0, bs + 0.1, C.bedU - half - 0.3, l)
+  if (uP - 0.3 - (C.bedU + half + 0.3) > 0.5) panels(r, f, g, W.v0, C.bedU + half + 0.3, uP - 0.3, l)
+  panels(r, f, g, W.u0, bf + 0.1, door.a0 - 0.3, l)
+  panels(r, f, g, W.bathSide, S.u0 + 0.1, bs - 0.1, l)
+  panels(r, f, g, W.bathEnd, S.v0 + 0.1, bf - 0.1, l)
+  doorway(r, f, g, W.u0, door.a0, door.a1, door.h, 2)
+  doorway(r, f, g, W.bathEnd, bd.v0, bd.v1, bd.h, 1)
+
+  // The ceiling: a flat field over the whole curve, the cove opening following it.
+  const H = S.tray
+  const cove = C.cove
+  r.plate(g, room, [cove], H, f.ceiling)
+  r.ribbon(g, [...cove, cove[0]], H, H + 0.14, f.ceilingFace)
+  r.plate(g, cove, [], H + 0.14, f.ceiling)
+  for (const [u, v] of [[C.bedU - 2.0, S.v0 + 0.3], [C.bedU + 1.9, S.v0 + 0.3], [S.u0 + 0.3, S.v1 - 0.8], [bs + 0.3, bf + 0.3]]) {
+    r.cyl(g, 0.034, 0.034, 0.01, f.downlight, u, H - 0.008, v, 12)
+    r.cyl(g, 0.046, 0.046, 0.012, f.gold, u, H - 0.004, v, 12)
+  }
+
+  alcove(r, f, bedFrame(g, l), l)
+  chandelier(r, f, g, l)
+}
+
+/** The curtain wall laid along the curve, a straight run of it to each chord of about 1.5 m. */
+function curvedGlass(r: Room, f: F, g: Object3D, l: L) {
+  const out = l.curved!.outline
+  const cum = [0]
+  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]))
+  const total = cum[cum.length - 1]
+  const pointAt = (d: number): [number, number] => {
+    let i = 1
+    while (i < out.length - 1 && cum[i] < d) i++
+    const k = (d - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1])
+    return [out[i - 1][0] + k * (out[i][0] - out[i - 1][0]), out[i - 1][1] + k * (out[i][1] - out[i - 1][1])]
+  }
+  const n = Math.max(1, Math.round(total / 1.5))
+  const pts = Array.from({ length: n + 1 }, (_, i) => pointAt((total * i) / n))
+  const ref: [number, number] = [3.0, 2.0]
+  for (let i = 1; i < pts.length; i++) {
+    let [p1, p2] = [pts[i - 1], pts[i]]
+    const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2]
+    // Local u along the chord, local +v out through the glass: a proper turn, so the chord is
+    // taken whichever way round puts the room on its −v side.
+    if (-(p2[1] - p1[1]) * (mid[0] - ref[0]) + (p2[0] - p1[0]) * (mid[1] - ref[1]) < 0) [p1, p2] = [p2, p1]
+    const fw = Math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+    const tu = (p2[0] - p1[0]) / fw
+    const tv = (p2[1] - p1[1]) / fw
+    const fl: L = { ...l, key: `${l.key}${i}`, curved: undefined, S: { ...l.S, u0: 0, u1: fw, v1: 0 } }
+    glassWall(r, f, group(g, p1[0], 0, p1[1], Math.atan2(-tv, tu)), fl)
+  }
+}
+
 /** A doorway: a cream panelled leaf in a slim architrave, with a gold lever. */
 function doorway(r: Room, f: F, g: Object3D, w: Wall, a0: number, a1: number, h: number, leaves: number) {
   const lw = (a1 - a0) / leaves
@@ -239,6 +346,7 @@ function chandelier(r: Room, f: F, g: Object3D, l: L) {
 /* ---------- the glass wall ---------- */
 
 function glassWall(r: Room, f: F, g: Object3D, l: L) {
+  if (l.curved) return curvedGlass(r, f, g, l)
   const S = l.S
   const v = S.v1
   const u0 = S.u0
@@ -452,9 +560,10 @@ function sitting(r: Room, f: F, g: Object3D, l: L) {
 
   // The olive tree in its pale planter, beside the bed and outside its footprint.
   const o = l.olive
-  lathe(g, `sPlanter${o.potR}`, [[0, 0], [o.potR * 0.74, 0], [o.potR * 0.92, o.potH * 0.26], [o.potR, o.potH * 0.72], [o.potR * 0.97, o.potH], [o.potR * 0.9, o.potH], [o.potR * 0.88, o.potH * 0.94], [0, o.potH * 0.94]], f.lacquer, o.u, 0, o.v, 32)
-  r.cyl(g, o.potR * 0.86, o.potR * 0.86, 0.01, f.d.soil, o.u, o.potH * 0.95, o.v, 20)
-  contact(g, f.contact, o.u, o.v, o.potR * 3, o.potR * 3)
+  const og = bedFrame(g, l)
+  lathe(og, `sPlanter${o.potR}`, [[0, 0], [o.potR * 0.74, 0], [o.potR * 0.92, o.potH * 0.26], [o.potR, o.potH * 0.72], [o.potR * 0.97, o.potH], [o.potR * 0.9, o.potH], [o.potR * 0.88, o.potH * 0.94], [0, o.potH * 0.94]], f.lacquer, o.u, 0, o.v, 32)
+  r.cyl(og, o.potR * 0.86, o.potR * 0.86, 0.01, f.d.soil, o.u, o.potH * 0.95, o.v, 20)
+  contact(og, f.contact, o.u, o.v, o.potR * 3, o.potR * 3)
   const rand = seeded(13)
   for (const [lean, az, len] of [[0.2, 0.7, 0.86], [-0.16, 2.7, 1.0], [0.07, 4.5, 1.1]] as const) {
     let pu = o.u
@@ -466,7 +575,7 @@ function sitting(r: Room, f: F, g: Object3D, l: L) {
       const du = Math.sin(tilt) * Math.cos(az) * ln
       const dv = Math.sin(tilt) * Math.sin(az) * ln
       const dy = Math.cos(tilt) * ln
-      const seg = r.cyl(g, q ? 0.013 : 0.019, q ? 0.019 : 0.027, ln, f.bark, pu + du / 2, py + dy / 2, pv + dv / 2, 7)
+      const seg = r.cyl(og, q ? 0.013 : 0.019, q ? 0.019 : 0.027, ln, f.bark, pu + du / 2, py + dy / 2, pv + dv / 2, 7)
       seg.rotation.set(Math.sin(tilt) * Math.sin(az), 0, -Math.sin(tilt) * Math.cos(az))
       pu += du
       pv += dv
@@ -479,7 +588,7 @@ function sitting(r: Room, f: F, g: Object3D, l: L) {
     const t2 = Math.sqrt(rand())
     const yy = base + (o.h - base) * t2
     const rr = 0.54 * Math.sin(PI * (0.15 + 0.8 * t2)) * (0.45 + rand() * 0.55)
-    spray(g, f.lx.p, (i % 2) as 0 | 1, 0.28, 0.4, o.u + Math.cos(a) * rr, yy - 0.17, o.v + Math.sin(a) * rr, a + PI / 2 + (rand() - 0.5), 0.25 + rand() * 1.0)
+    spray(og, f.lx.p, (i % 2) as 0 | 1, 0.28, 0.4, o.u + Math.cos(a) * rr, yy - 0.17, o.v + Math.sin(a) * rr, a + PI / 2 + (rand() - 0.5), 0.25 + rand() * 1.0)
   }
 
   // A low cream commode against the wall opposite the windows, reeded, with flowers on it.
@@ -599,7 +708,8 @@ function bathroom(r: Room, f: F, g: Object3D, l: L) {
 /** Builds the whole suite — bedroom and bathroom — into `g`. */
 export function buildSuiteRoom(r: Room, f: F, g: Object3D, l: L) {
   shell(r, f, g, l)
-  const tvAtBedFoot = l.S.u1 - l.bed.length / 2
+  // On a curved suite the bed has the party wall, so the screen stands on it short of the alcove.
+  const tvAtBedFoot = l.curved ? 5.0 : l.S.u1 - l.bed.length / 2
   buildWallTv(r, g, f.silver, f.d.stoneDark, l.doorOn === 'u0'
     ? { axis: 'v', at: l.S.v0, center: tvAtBedFoot, y: 1.58, width: 1.3, height: 0.74 }
     : { axis: 'u', at: l.S.u0, center: l.vc, y: 1.58, width: 1.3, height: 0.74 })
@@ -607,7 +717,7 @@ export function buildSuiteRoom(r: Room, f: F, g: Object3D, l: L) {
     u: l.bath.u1 + l.wallT + 0.24, v: l.S.v0 + 0.02, width: 0.48, height: 0.68, depth: 0.44,
   })
   glassWall(r, f, g, l)
-  bed(r, f, g, l)
+  bed(r, f, bedFrame(g, l), l)
   sitting(r, f, g, l)
   bathroom(r, f, g, l)
 }

@@ -68,6 +68,34 @@ function buildTemplate(ctx: HotelCtx, L: PremiumLayout) {
 
 const keyOf = (mat: Material, geo: BufferGeometry) => `${mat.uuid}|${geo.index ? 'i' : 'n'}|${Object.keys(geo.attributes).sort().join(',')}`
 
+/** Reverses each triangle's winding (after a reflection), so its front faces the right way again. */
+function flipWinding(geo: BufferGeometry) {
+  if (geo.index) {
+    const ix = geo.index.array
+    for (let i = 0; i < ix.length; i += 3) {
+      const t = ix[i + 1]
+      ix[i + 1] = ix[i + 2]
+      ix[i + 2] = t
+    }
+    geo.index.needsUpdate = true
+    return
+  }
+  for (const attr of Object.values(geo.attributes)) {
+    const n = attr.itemSize
+    const arr = attr.array
+    for (let i = 0; i < attr.count; i += 3) {
+      for (let k = 0; k < n; k++) {
+        const a = (i + 1) * n + k
+        const b = (i + 2) * n + k
+        const t = arr[a]
+        arr[a] = arr[b]
+        arr[b] = t
+      }
+    }
+    attr.needsUpdate = true
+  }
+}
+
 export function layOut(sets: { template: Group; matrices: Matrix4[] }[], parent: Group) {
   const buckets = new Map<string, { mat: Material; geos: BufferGeometry[] }>()
   for (const { template, matrices } of sets) {
@@ -81,7 +109,13 @@ export function layOut(sets: { template: Group; matrices: Matrix4[] }[], parent:
     const key = keyOf(mat, m.geometry)
     let b = buckets.get(key)
     if (!b) buckets.set(key, (b = { mat, geos: [] }))
-    for (const at of matrices) b.geos.push(m.geometry.clone().applyMatrix4(at.clone().multiply(local)))
+    for (const at of matrices) {
+      const mm = at.clone().multiply(local)
+      const geo = m.geometry.clone().applyMatrix4(mm)
+      // A mirrored placement turns every face inside out: wind them back.
+      if (mm.determinant() < 0) flipWinding(geo)
+      b.geos.push(geo)
+    }
   })
   }
   let meshes = 0

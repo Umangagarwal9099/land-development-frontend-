@@ -1,4 +1,6 @@
+import { BACK_BLOCK, superellipse } from '../plan'
 import { LEVELS, type Rect } from '../program'
+import { localOutline, TOWER_FACE } from './luxuryPlan'
 
 /*
  * Terranova Hotel — the Luxury Suite WITHOUT Jacuzzi, measured plans. Plain data, no three.js.
@@ -158,13 +160,65 @@ function makeSuite({ key, depth, width, tray = 3.30, doorOn = 'u0' }: Shape) {
       : { from: [doorC, 1.68, 0.6] as [number, number, number], to: [S.u1, 1.25, S.v1] as [number, number, number] },
   }
 }
-export type SuiteLayout = ReturnType<typeof makeSuite>
+type P2 = [number, number]
+/** A suite laid to the tower's curve (see makeTowerCurved). */
+export interface CurvedSuite {
+  /** The glass line, party wall (v = 0) round to the entrance wall (u = 0). */
+  outline: P2[]
+  /** The cove's opening in the ceiling, inset from the walls and the glass. */
+  cove: P2[]
+  /** Where the bed's centre line meets the party wall, in u. */
+  bedU: number
+  /** The room viewer's box. */
+  box: { u0: number; u1: number; v0: number; v1: number }
+}
+export type SuiteLayout = ReturnType<typeof makeSuite> & { curved?: CurvedSuite }
+
+/**
+ * The tower's east suites, laid to the block's rounded corner rather than the rectangle inside it:
+ * the glass follows the façade from the party wall round to core A. The approved design is kept
+ * piece for piece, only turned so that the arched bed wall is the one straight wall long enough
+ * for it, the party wall, and meets the curved glass in a corner as the photograph has it. The
+ * bathroom keeps its corner by the door; the sitting group stands at the east glass.
+ *
+ * bed(), alcove() and the olive are built in their own (rectangular) frame and turned onto the
+ * party wall (see suiteRoom.ts), so their setting-out below stays in that frame.
+ */
+function makeTowerCurved(): SuiteLayout {
+  const base = makeSuite({ key: 'towerCurved', depth: 8.90, width: 5.90, tray: 2.80 })
+  const S = base.S
+  const toLocal = (x: number, z: number): P2 => [19.4 - z, x + 2.7]
+  const outline = localOutline(TOWER_FACE, toLocal, 0, 0)
+  const inner = superellipse(BACK_BLOCK.x, BACK_BLOCK.z, BACK_BLOCK.hx - 0.8, BACK_BLOCK.hz - 0.8, 3.2, 720) as P2[]
+  const cove: P2[] = [[S.u0 + 0.5, S.v0 + 0.5], ...localOutline(inner, toLocal, S.u0 + 0.5, S.v0 + 0.5)]
+  const maxU = Math.max(...outline.map((q) => q[0]))
+  const maxV = Math.max(...outline.map((q) => q[1]))
+  const bedU = 8.3
+  // The bed's frame (u to the bed wall, v across) → the room's: u' = v − vc + bedU, v' = S.u1 + S.v0 − u.
+  const back = (u2: number, v2: number): P2 => [S.u1 + S.v0 - v2, u2 - bedU + base.vc]
+  const [ra, rb] = [back(bedU - 2.7, 0.7), back(bedU + 1.3, 4.0)]
+  const su = 5.2
+  return {
+    ...base,
+    sofa: { u: su, v: S.v1 - 0.8, r0: 0.78, r1: 1.42, half: 0.64 },
+    table: { u: su, v: S.v1 - 0.65, r: 0.38, h: 0.37 },
+    chair: { u: su - 0.9, v: S.v1 - 1.0 },
+    side: { u: su + 1.25, v: S.v1 - 0.9, r: 0.26, h: 0.56 },
+    rug: { u0: rb[0], u1: ra[0], v0: ra[1], v1: rb[1] },
+    // No commode: its wall is the bed's now.
+    commode: { ...base.commode, v1: 99 },
+    chandelier: { u: 6.8, v: 3.1, y: base.chandelier.y },
+    view: { from: [3.3, 1.7, 5.2], to: [bedU, 1.0, 0.8] },
+    curved: { outline, cove, bedU, box: { u0: 0, u1: maxU + 0.1, v0: 0, v1: maxV + 0.1 } },
+  }
+}
 
 /** The three shapes the five suites give, each the largest rectangle inside its own shell. */
 export const SSHAPES = {
-  lobby: makeSuite({ key: 'lobby', depth: 7.50, width: 7.75, doorOn: 'v0' }),
-  cup: makeSuite({ key: 'cup', depth: 10.90, width: 5.15, doorOn: 'v0' }),
-  tower: makeSuite({ key: 'tower', depth: 8.90, width: 5.10, tray: 2.80 }),
+  lobby: makeSuite({ key: 'lobby', depth: 7.50, width: 7.75, doorOn: 'v0' }) as SuiteLayout,
+  cup: makeSuite({ key: 'cup', depth: 10.90, width: 5.15, doorOn: 'v0' }) as SuiteLayout,
+  tower: makeSuite({ key: 'tower', depth: 8.90, width: 5.10, tray: 2.80 }) as SuiteLayout,
+  towerCurved: makeTowerCurved(),
 }
 
 /**
@@ -175,8 +229,8 @@ export const SUITE_ROOMS: { id: string; layout: SuiteLayout; at: [x: number, z: 
   // Second floor, over the lobby: u along +x from x0, v along +z from the corridor at z = 25.
   { id: '2-38', layout: SSHAPES.lobby, at: [-4.00, 25.00], turn: 0 },
   { id: '2-39', layout: SSHAPES.cup, at: [3.50, 25.00], turn: 0 },
-  // The tower block's east suites: u along −z from core A, v along +x towards the glass.
-  { id: '4-09', layout: SSHAPES.tower, at: [-2.70, 19.40], turn: 1 },
-  { id: '5-05', layout: SSHAPES.tower, at: [-2.70, 19.40], turn: 1 },
-  { id: '6-03', layout: SSHAPES.tower, at: [-2.70, 19.40], turn: 1 },
+  // The tower block's east suites, laid to its curve: u along −z from core A, v along +x.
+  { id: '4-09', layout: SSHAPES.towerCurved, at: [-2.70, 19.40], turn: 1 },
+  { id: '5-05', layout: SSHAPES.towerCurved, at: [-2.70, 19.40], turn: 1 },
+  { id: '6-03', layout: SSHAPES.towerCurved, at: [-2.70, 19.40], turn: 1 },
 ]

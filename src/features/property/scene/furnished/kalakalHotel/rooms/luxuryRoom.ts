@@ -1179,6 +1179,149 @@ function roundShell(r: Room, f: F, g: Object3D, l: L) {
   ceiling(r, f, g, l, room, lights)
 }
 
+/**
+ * A suite laid to its shell's curve against a straight party wall (the drum's halves, the tower
+ * block's suites): the party wall on v = S.v0 carries the bed, the great painting and the console
+ * between pilasters; the entrance wall and the bathroom block stand straight against the core;
+ * the curve, as the layout samples it, is divided into bays of about 2.1 m, each built square to
+ * its own chord: an arched French window in boiserie, or plain inside the bathroom.
+ */
+function curvedShell(r: Room, f: F, g: Object3D, l: L) {
+  const S = l.S
+  const rs = l.round!
+  const out = rs.outline!
+  const t = l.wallT
+  const b = l.bath
+  const door = l.door
+  const bd = l.bathDoor
+  const top = S.ceiling
+  const bf = rs.bf
+  const bs = b.v0 - t
+  const cum = [0]
+  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]))
+  const total = cum[cum.length - 1]
+  const pointAt = (d: number): [number, number] => {
+    let i = 1
+    while (i < out.length - 1 && cum[i] < d) i++
+    const k = (d - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1])
+    return [out[i - 1][0] + k * (out[i][0] - out[i - 1][0]), out[i - 1][1] + k * (out[i][1] - out[i - 1][1])]
+  }
+  // Where the bathroom block's front wall meets the curve (its last crossing of u = bf).
+  let sB = total
+  for (let i = out.length - 1; i > 0; i--) {
+    const ua = out[i - 1][0]
+    const ub = out[i][0]
+    if ((ua - bf) * (ub - bf) <= 0 && ua !== ub) {
+      sB = cum[i - 1] + ((bf - ua) / (ub - ua)) * (cum[i] - cum[i - 1])
+      break
+    }
+  }
+  const stations = (s0: number, s1: number, target: number) => {
+    const n = Math.max(1, Math.round((s1 - s0) / target))
+    return Array.from({ length: n + 1 }, (_, i) => pointAt(s0 + ((s1 - s0) * i) / n))
+  }
+  const win = stations(0, sB, 2.1)
+  const bathPts = stations(sB, total, 2.2)
+  const [uP] = win[0]
+  const vB = win[win.length - 1][1]
+  const vEnd = bathPts[bathPts.length - 1][1]
+
+  const room: [number, number][] = [[S.u0, S.v0], ...win, [bf, bs], [S.u0, bs]]
+  const bath: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, vB], ...bathPts]
+  r.plate(g, room, [], 0, f.floor, true)
+  r.plate(g, bath, [], -0.002, f.d.stoneDark, true)
+  r.plate(g, bath, [], 2.62, f.ceiling)
+
+  // The straight walls: the entrance wall, the party wall, the bathroom block's.
+  r.span(g, f.wall, 0, S.u0, 0, top, 0, door.v0)
+  r.span(g, f.wall, 0, S.u0, 0, top, door.v1, vEnd + 0.3)
+  r.span(g, f.wall, 0, S.u0, door.h, top, door.v0, door.v1)
+  r.span(g, f.wall, 0, uP + 0.3, 0, top, 0, S.v0)
+  r.span(g, f.wall, S.u0, bf, 0, top, bs, b.v0)
+  r.span(g, f.wall, b.u1, bf, 0, top, b.v0, bd.v0)
+  r.span(g, f.wall, b.u1, bf, 0, top, bd.v1, vB + 0.1)
+  r.span(g, f.wall, b.u1, bf, bd.h, top, bd.v0, bd.v1)
+  const W = {
+    u0: { along: 'v', at: S.u0, into: 1 } as Wall,
+    v0: { along: 'u', at: S.v0, into: 1 } as Wall,
+    bath: { along: 'v', at: bf, into: 1 } as Wall,
+    side: { along: 'u', at: bs, into: -1 } as Wall,
+  }
+  const v1 = vB - 0.04
+  const end = uP - 0.05
+  lowerMouldings(r, f, g, W.u0, S.v0, door.v0 - 0.11, l)
+  lowerMouldings(r, f, g, W.u0, door.v1 + 0.11, bs, l)
+  lowerMouldings(r, f, g, W.bath, bs, bd.v0 - 0.11, l)
+  lowerMouldings(r, f, g, W.bath, bd.v1 + 0.11, v1, l)
+  lowerMouldings(r, f, g, W.side, S.u0, bf, l)
+  lowerMouldings(r, f, g, W.v0, S.u0, end, l)
+  upperMouldings(r, f, g, W.u0, S.v0, bs, l)
+  upperMouldings(r, f, g, W.bath, bs, v1, l)
+  upperMouldings(r, f, g, W.side, S.u0, bf, l)
+  upperMouldings(r, f, g, W.v0, S.u0, end, l)
+  doorway(r, f, g, W.u0, door.v0, door.v1, door.h, 2)
+  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 1)
+  const pv0 = l.pilasters.v0
+  for (const a of pv0) pilaster(r, f, g, W.v0, a, l)
+  const pil = (a: number): [number, number] => [a - 0.25, a + 0.25]
+  const bedSpan: [number, number] = [l.uc - 2.12, l.uc + 2.12]
+  const pSpan: [number, number] = [0.15, 2.15]
+  const cSpan: [number, number] = [l.console.u0 - 0.15, l.console.u1 + 0.15]
+  const comSpan: [number, number] = [l.commode.u0 - 0.15, l.commode.u1 + 0.15]
+  panels(r, f, g, W.v0, S.u0, end, [...pv0.map(pil), bedSpan, pSpan, cSpan], l)
+  for (const sp of [bedSpan, pSpan, cSpan]) panels(r, f, g, W.v0, sp[0], sp[1], pv0.map(pil), l, false)
+  panels(r, f, g, W.u0, S.v0, door.v0 - 0.3, [], l)
+  panels(r, f, g, W.u0, door.v1 + 0.3, bs, [], l)
+  panels(r, f, g, W.side, S.u0, bf, [], l)
+  panels(r, f, g, W.bath, bs, bd.v0 - 0.3, [], l)
+  panels(r, f, g, W.bath, bd.v1 + 0.3, v1, [comSpan], l)
+  panels(r, f, g, W.bath, comSpan[0], comSpan[1], [], l, false)
+
+  // The bays: each square to its chord, local u out through it, local v along it, room on −u.
+  const ref: [number, number] = [room.reduce((a, q) => a + q[0], 0) / room.length, room.reduce((a, q) => a + q[1], 0) / room.length]
+  const bay = (p1: [number, number], p2: [number, number], kind: 'window' | 'bath') => {
+    const fw = Math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+    if (fw < 0.05) return
+    const tu = (p2[0] - p1[0]) / fw
+    const tvv = (p2[1] - p1[1]) / fw
+    let n: [number, number] = [tvv, -tu]
+    if (n[0] * ((p1[0] + p2[0]) / 2 - ref[0]) + n[1] * ((p1[1] + p2[1]) / 2 - ref[1]) < 0) n = [-n[0], -n[1]]
+    const ry = Math.atan2(-n[1], n[0])
+    const o = Math.sin(ry) * tu + Math.cos(ry) * tvv > 0 ? p1 : p2
+    const fg = group(g, o[0], 0, o[1], ry)
+    if (kind === 'window') {
+      const ww = fw > 2.3 ? 1.30 : fw > 1.7 ? 1.15 : 0.95
+      const fl: L = { ...l, key: `${l.key}${fw.toFixed(2)}`, depth: 0.22, width: fw, S: { ...S, u1: 0, v0: 0, v1: fw }, windows: [{ v: fw / 2, w: ww, top: Math.min(2.72, S.frieze - 0.1) }] }
+      glassWall(r, f, fg, fl, false)
+    } else r.span(fg, f.wall, 0, 0.22, 0, top, 0, fw)
+  }
+  for (let i = 1; i < win.length; i++) bay(win[i - 1], win[i], 'window')
+  for (let i = 1; i < bathPts.length; i++) bay(bathPts[i - 1], bathPts[i], 'bath')
+
+  // The ceiling over the bedroom; downlights on a grid, clear of the dome and the bathroom.
+  const inPoly = (q: [number, number]) => {
+    let c = false
+    for (let i = 0, j = room.length - 1; i < room.length; j = i++) {
+      const [ui, vi] = room[i]
+      const [uj, vj] = room[j]
+      if (vi > q[1] !== vj > q[1] && q[0] < ((uj - ui) * (q[1] - vi)) / (vj - vi) + ui) c = !c
+    }
+    return c
+  }
+  const dm = l.dome
+  const lights: [number, number][] = []
+  for (let u = 1.2; u < uP; u += 2.2) {
+    for (let v = 1.0; v < 12; v += 2.2) {
+      const q: [number, number] = [u, v]
+      if (!inPoly(q) || !inPoly([u + 0.6, v]) || !inPoly([u - 0.6, v]) || !inPoly([u, v + 0.6]) || !inPoly([u, v - 0.6])) continue
+      if (Math.hypot(u - dm.u, v - dm.v) < dm.r + 0.7) continue
+      if (u < bf + 0.4 && v > bs - 0.4) continue
+      lights.push(q)
+    }
+  }
+  ceiling(r, f, g, l, room, lights)
+}
+
 function roundFurnishings(r: Room, f: F, g: Object3D, l: L) {
   const S = l.S
   const bf = l.round!.bf
@@ -1192,9 +1335,14 @@ function roundFurnishings(r: Room, f: F, g: Object3D, l: L) {
     pilasters: { v0: [], v1: [] },
     S: { ...S, u1: 99 },
   }
-  const entrance = wallFrame(g, S.u0, 0, [1, 0], 1)
-  pictureSet(r, f, entrance, ew, 0)
-  consoleSet(r, f, entrance, ew, 0)
+  if (l.round!.party) {
+    pictureSet(r, f, g, l, S.v0)
+    consoleSet(r, f, g, l, S.v0)
+  } else {
+    const entrance = wallFrame(g, S.u0, 0, [1, 0], 1)
+    pictureSet(r, f, entrance, ew, 0)
+    consoleSet(r, f, entrance, ew, 0)
+  }
   // On the bathroom block's front (facing +u): local u runs along +v.
   commodeSet(r, f, wallFrame(g, bf, 0, [1, 0], -1), l, 0)
 }
@@ -1202,7 +1350,8 @@ function roundFurnishings(r: Room, f: F, g: Object3D, l: L) {
 /** Builds the whole bedroom (and the reserved bathroom shell) into `g`. */
 export function buildLuxuryRoom(r: Room, f: F, g: Object3D, l: L) {
   if (l.round) {
-    roundShell(r, f, g, l)
+    if (l.round.outline) curvedShell(r, f, g, l)
+    else roundShell(r, f, g, l)
     bed(r, f, g, l)
     roundFurnishings(r, f, g, l)
     seating(r, f, g, l)

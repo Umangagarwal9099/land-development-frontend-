@@ -1,4 +1,4 @@
-import { DRUM } from '../plan'
+import { BACK_BLOCK, DRUM, superellipse } from '../plan'
 import { LEVELS, type Rect } from '../program'
 
 /*
@@ -110,6 +110,13 @@ export interface RoundSpec {
   R: number
   bedHalf: number
   bf: number
+  /** A room against a straight party wall on v = S.v0 (the bed on it): the drum's halves, the tower's suites. */
+  party?: boolean
+  /**
+   * For those: the curved outer wall's inner face in the local frame, sampled finely, from the
+   * party wall's far end round to the entrance wall.
+   */
+  outline?: [u: number, v: number][]
   box: { u0: number; u1: number; v0: number; v1: number }
   lamps: [u: number, y: number, v: number, intensity: number, distance: number, colour: string][]
 }
@@ -304,15 +311,124 @@ function makeRound(): LuxuryLayout {
   }
 }
 
+type P2 = [number, number]
+
+/**
+ * A closed plan curve in a suite's local frame: the run of it with u ≥ u0 and v ≥ v0 (inside the
+ * entrance wall and the party wall), ordered from the party wall round to the entrance wall.
+ */
+export function localOutline(curve: P2[], toLocal: (x: number, z: number) => P2, u0: number, v0: number): P2[] {
+  const pts = curve.map(([x, z]) => toLocal(x, z))
+  const n = pts.length
+  const inside = pts.map(([u, v]) => u >= u0 && v >= v0)
+  const s0 = inside.findIndex((k, i) => k && !inside[(i - 1 + n) % n])
+  const run: P2[] = []
+  for (let i = 0; i < n; i++) {
+    const j = (s0 + i) % n
+    if (!inside[j]) break
+    run.push(pts[j])
+  }
+  if (Math.abs(run[0][1] - v0) > Math.abs(run[run.length - 1][1] - v0)) run.reverse()
+  run[0] = [run[0][0], v0]
+  run[run.length - 1] = [u0, run[run.length - 1][1]]
+  return run
+}
+
+/** The drum's inner face, and the tower block's, sampled finely in plan. */
+const DRUM_FACE: P2[] = Array.from({ length: 1440 }, (_, i) => {
+  const a = (i / 1440) * Math.PI * 2
+  return [DRUM.x + (DRUM.r - 0.25) * Math.cos(a), DRUM.z + (DRUM.r - 0.25) * Math.sin(a)]
+})
+export const TOWER_FACE = superellipse(BACK_BLOCK.x, BACK_BLOCK.z, BACK_BLOCK.hx - 0.3, BACK_BLOCK.hz - 0.3, 3.2, 1440) as P2[]
+
+/**
+ * A suite laid to its shell's curve: a straight party wall on v = S.v0 (the bed, the great
+ * painting and the console on it), the straight entrance wall against the core with the bathroom
+ * block in its far corner, and the shell's curve for the rest in windowed bays. The drum's two
+ * halves (4-04, 4-05) and the tower block's suites (3-10, 3-11, 4-08, 5-04, the penthouse 6-02).
+ */
+function makeCurved(key: string, curve: P2[], toLocal: (x: number, z: number) => P2): LuxuryLayout {
+  const base = makeLayout({ key, depth: 9.20, width: 5.80, tray: 2.80 })
+  const S = base.S
+  const outline = localOutline(curve, toLocal, S.u0, S.v0)
+  const maxU = Math.max(...outline.map((q) => q[0]))
+  const maxV = Math.max(...outline.map((q) => q[1]))
+  // Where the bathroom block's front meets the curve.
+  const bath = { u0: S.u0, u1: 3.0, v0: 2.60, v1: maxV }
+  const bf = bath.u1 + base.wallT
+  let vB = maxV
+  for (let i = outline.length - 1; i > 0; i--) {
+    const [ua, va] = outline[i - 1]
+    const [ub, vb] = outline[i]
+    if ((ua - bf) * (ub - bf) <= 0 && ua !== ub) {
+      vB = va + ((bf - ua) / (ub - ua)) * (vb - va)
+      break
+    }
+  }
+  const strip1 = bath.v0 - base.wallT
+  const doorW = Math.min(1.5, (strip1 - S.v0) * 0.6)
+  const doorC = (S.v0 + strip1) / 2
+  const uc = bf + 1.35
+  const tv = Math.min(4.2, Math.max(2.6, maxV / 2 - 0.3))
+  const um = Math.min(8.9, maxU - 2.0)
+  const table = { u: um, v: tv, r: 0.38, h: 0.68 }
+  const chairs = [{ u: um - 0.6, v: tv - 1.2 }, { u: um - 0.6, v: tv + 1.2 }]
+  const chairFace: [number, number] = [um - 2.9, tv]
+  const fu = chairFace[0] - chairs[0].u
+  const fv = chairFace[1] - chairs[0].v
+  const fl = Math.hypot(fu, fv)
+  const dome = { u: 6.6, v: tv + 0.3, r: maxV > 7.5 ? 2.0 : 1.7 }
+  return {
+    ...base,
+    bath,
+    door: { v0: doorC - doorW / 2, v1: doorC + doorW / 2, h: 2.62 },
+    bathDoor: { v0: 2.90, v1: 3.85, h: 2.45 },
+    uc,
+    stands: [-1, 1].map((k) => ({ uc: uc + k * 1.70, w: 0.72, d: 0.48, h: 0.70 })),
+    pilasters: { v0: [Math.max(0.5, uc - 2.35), 9.6], v1: [] },
+    painting: { u: 1.2, y: 2.02, w: 1.10, h: 1.38 },
+    sconces: [0.35, 2.05],
+    console: { u0: 7.0, u1: 7.9, d: 0.40, h: 0.80 },
+    smallPainting: { u: 7.45, y: 1.88, w: 0.52, h: 0.70 },
+    // Along the bathroom block's front wall, in v.
+    commode: { u0: 4.0, u1: Math.min(5.7, vB - 0.35), d: 0.54, h: 0.98 },
+    chairs,
+    chairFace,
+    ottoman: { u: chairs[0].u + (fu / fl) * 0.85, v: chairs[0].v + (fv / fl) * 0.85 },
+    table,
+    rug: { u0: 3.3, u1: 7.0, v0: 0.7, v1: Math.min(4.2, maxV - 1.0) },
+    rug2: { u0: um - 1.4, u1: um + 0.6, v0: tv - 1.6, v1: tv + 1.6 },
+    dome,
+    // From the window end behind the table, looking back at the bed: the door stands too close to
+    // the bed's side to show the room.
+    view: { from: [um + 0.5, 1.75, tv + 0.4], to: [uc, 0.95, 1.1] },
+    round: {
+      c: [0, 0], R: 0, bedHalf: 0, bf, party: true, outline,
+      box: { u0: 0, u1: maxU + 0.4, v0: 0, v1: maxV + 0.4 },
+      lamps: [
+        [dome.u, 2.2, dome.v, 6.0, 8.0, '#ffe6c4'],
+        [uc, 2.2, 1.6, 4.0, 5.5, '#ffe2bc'],
+        [table.u - 0.4, 2.3, table.v, 4.0, 6.0, '#fff0dc'],
+        [1.2, 2.3, 1.3, 3.0, 5.0, '#ffe4c4'],
+        [bf + 1.2, 2.2, 5.0, 3.0, 5.0, '#ffe4c4'],
+        [maxU - 1.5, 2.3, maxV - 1.2, 3.0, 5.5, '#fff0dc'],
+      ],
+    },
+  }
+}
+
 /** The shapes the other ten suites give, each the largest rectangle inside its own shell. */
 export const LSHAPES = {
   front: makeLayout({ key: 'front', depth: 7.90, width: 7.20 }),
   // The tower block and the drum are 3.5 m floor to floor (BACK_BLOCK.floor, DRUM.floor), against
   // the podium's 4.0: their ceilings have to come down or the dome breaks through the slab above.
-  tower: makeLayout({ key: 'tower', depth: 8.90, width: 5.10, tray: 2.80 }),
-  penthouse: makeLayout({ key: 'penthouse', depth: 9.55, width: 7.25, tray: 2.80 }),
-  drumWest: makeLayout({ key: 'drumWest', depth: 9.20, width: 5.00, tray: 2.80 }),
-  drumEast: makeLayout({ key: 'drumEast', depth: 9.20, width: 5.80, tray: 2.80 }),
+  // The tower block's suites, each from its corridor (or, on the top floor, its party) wall.
+  towerWest: makeCurved('towerWest', TOWER_FACE, (x, z) => [19.4 - z, -5.3 - x]),
+  towerEast: makeCurved('towerEast', TOWER_FACE, (x, z) => [19.4 - z, x + 2.7]),
+  penthouse: makeCurved('penthouse', TOWER_FACE, (x, z) => [19.4 - z, -2.7 - x]),
+  // The drum's two halves, each from the party wall between them (x −4.0).
+  drumWest: makeCurved('drumWest', DRUM_FACE, (x, z) => [z - 25.0, -4.0 - x]),
+  drumEast: makeCurved('drumEast', DRUM_FACE, (x, z) => [z - 25.0, x + 4.0]),
   presidential: makeRound(),
   sky: makeLayout({ key: 'sky', depth: 10.00, width: 6.40, tray: 3.10 }),
 }
@@ -322,19 +438,24 @@ export const LSHAPES = {
  * `corner` is the plan corner the room's own origin sits at, and `turn` the quarter turns that
  * take the local (u, v) frame onto the plan: local u runs from the corridor towards the glass.
  */
-export const LUXURY_ROOMS: { id: string; layout: LuxuryLayout; at: [x: number, z: number]; turn: 1 | 3 }[] = [
+export const LUXURY_ROOMS: { id: string; layout: LuxuryLayout; at: [x: number, z: number]; turn: 1 | 3; axes?: [u: [number, number], v: [number, number]]; lift?: number }[] = [
   // Second floor: the master, and the south-east front corner under the drum.
   { id: '2-11', layout: LX, at: [-6.10, -17.00], turn: 1 },
   { id: '2-37', layout: LSHAPES.front, at: [-4.00, 25.00], turn: 3 },
   // The tower block, four suites of one shape, each entered from core A at z = 19.4.
-  { id: '3-10', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
-  { id: '3-11', layout: LSHAPES.tower, at: [-2.70, 19.40], turn: 1 },
-  { id: '4-08', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
-  { id: '5-04', layout: LSHAPES.tower, at: [-10.40, 19.40], turn: 1 },
-  { id: '6-02', layout: LSHAPES.penthouse, at: [-9.95, 19.40], turn: 1 },
+  // The west ones are the east one mirrored about the corridor: `axes` give plan directions of
+  // local u and v where a suite is laid mirrored (layOut turns its faces back).
+  // The tower's third-level floor stands 0.4 m up, clear of the podium roof it rises through
+  // (the blocking plan lifts the back shell the same).
+  { id: '3-10', layout: LSHAPES.towerWest, at: [-5.30, 19.40], turn: 1, axes: [[0, -1], [-1, 0]], lift: 0.4 },
+  { id: '3-11', layout: LSHAPES.towerEast, at: [-2.70, 19.40], turn: 1, lift: 0.4 },
+  { id: '4-08', layout: LSHAPES.towerWest, at: [-5.30, 19.40], turn: 1, axes: [[0, -1], [-1, 0]] },
+  { id: '5-04', layout: LSHAPES.towerWest, at: [-5.30, 19.40], turn: 1, axes: [[0, -1], [-1, 0]] },
+  { id: '6-02', layout: LSHAPES.penthouse, at: [-2.70, 19.40], turn: 1, axes: [[0, -1], [-1, 0]] },
   // The drum, entered from core A at z = 25.
   { id: '4-04', layout: LSHAPES.drumWest, at: [-4.00, 25.00], turn: 3 },
-  { id: '4-05', layout: LSHAPES.drumEast, at: [1.80, 25.00], turn: 3 },
+  // 4-05 is 4-04 mirrored about their party wall (x −4.0): local v runs east from it.
+  { id: '4-05', layout: LSHAPES.drumEast, at: [-4.00, 25.00], turn: 3, axes: [[0, 1], [1, 0]] },
   { id: '5-01', layout: LSHAPES.presidential, at: [1.80, 25.00], turn: 3 },
   // The sky suite, under the rising shell.
   { id: '4-03', layout: LSHAPES.sky, at: [14.40, 15.00], turn: 3 },
