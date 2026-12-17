@@ -34,6 +34,7 @@ function placement(id: string) {
 }
 
 function lampsOf(L: LuxuryLayout): [number, number, number, number, number, string][] {
+  if (L.round) return L.round.lamps
   return [
     [L.dome.u, 2.2, L.dome.v, 6.0, 8.0, '#ffe6c4'],                       // the crystal chandelier
     [L.uc, 2.2, 1.6, 4.0, 5.5, '#ffe2bc'],                                 // over the bed
@@ -95,8 +96,9 @@ export function buildLuxuryRooms(ctx: HotelCtx, parent: Object3D, level: number)
     // walls away (it did: 1.25 m off each side, straight through the bed wall).
     // It also sits just under the floor finish: the room viewer clips to this box, and a hotspot
     // floating above the floor clipped the parquet away and sliced the foot off every piece.
-    const s = new Mesh(new BoxGeometry(L.depth, 0.01, L.width), mat)
-    s.position.set(L.depth / 2, -0.065, L.width / 2)
+    const bx = L.round?.box ?? { u0: 0, u1: L.depth, v0: 0, v1: L.width }
+    const s = new Mesh(new BoxGeometry(bx.u1 - bx.u0, 0.01, bx.v1 - bx.v0), mat)
+    s.position.set((bx.u0 + bx.u1) / 2, -0.065, (bx.v0 + bx.v1) / 2)
     s.applyMatrix4(m)
     s.renderOrder = 2
     g.add(s)

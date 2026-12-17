@@ -1,3 +1,4 @@
+import { DRUM } from '../plan'
 import { LEVELS, type Rect } from '../program'
 
 /*
@@ -98,7 +99,21 @@ export const LX = (() => {
     view: { from: [0.55, 1.75, 7.15] as [number, number, number], to: [8.8, 1.45, 4.3] as [number, number, number] },
   }
 })()
-export type LuxuryLayout = typeof LX
+/**
+ * A suite laid out round, to its shell's circle (5-01, the drum's top floor): the circle's centre
+ * and the radius of the room's inner face in the local frame, the half-width of the flat bay the
+ * bed stands against, where the bathroom block's front wall stands, the box the room viewer clips
+ * to, and the room's lamps.
+ */
+export interface RoundSpec {
+  c: [u: number, v: number]
+  R: number
+  bedHalf: number
+  bf: number
+  box: { u0: number; u1: number; v0: number; v1: number }
+  lamps: [u: number, y: number, v: number, intensity: number, distance: number, colour: string][]
+}
+export type LuxuryLayout = typeof LX & { round?: RoundSpec }
 
 /* ----------------------------------------------------------------------------------------------
  * The same room, set out to another shell.
@@ -222,6 +237,73 @@ function makeLayout({ key, depth, width, tray = 3.30 }: Shape): LuxuryLayout {
   }
 }
 
+/**
+ * 5-01, the presidential suite: the whole of the drum's top floor, so it is laid out round, to the
+ * drum, not in the rectangle inside it. Its outer wall follows the circle in faceted bays of
+ * boiserie, each with an arched French window onto the drum's glass; the bed stands against one
+ * wider, solid bay on the south side; the entrance wall and the bathroom block stay straight
+ * against the core. The dome is over the middle of the room, under the drum's own axis as near as
+ * the bathroom block allows. Laid at turn 3 from (1.80, 25.00): plan x = 1.80 − v, z = 25.00 + u.
+ */
+function makeRound(): LuxuryLayout {
+  const base = makeLayout({ key: 'presidentialRound', depth: 9.20, width: 10.80, tray: 2.80 })
+  const c: [number, number] = [DRUM.z - 25.0, 1.80 - DRUM.x]
+  const R = DRUM.r - 0.25
+  const bedHalf = 2.30
+  const bedline = c[1] - Math.sqrt(R * R - bedHalf * bedHalf)
+  const S = { ...base.S, v0: bedline }
+  const shift = bedline - base.S.v0
+  const bath = { u0: S.u0, u1: 3.0, v0: 6.80, v1: c[1] + R }
+  const bf = bath.u1 + base.wallT
+  const uc = c[0]
+  const table = { u: 10.30, v: c[1], r: 0.38, h: 0.68 }
+  const chairs = [{ u: 10.0, v: c[1] - 1.33 }, { u: 10.0, v: c[1] + 1.33 }]
+  const chairFace: [number, number] = [7.0, c[1]]
+  const fu = chairFace[0] - chairs[0].u
+  const fv = chairFace[1] - chairs[0].v
+  const fl = Math.hypot(fu, fv)
+  const commode = { u0: 9.45, u1: 11.15, d: 0.54, h: 0.98 }
+  const dome = { u: 5.30, v: 5.00, r: 2.0 }
+  return {
+    ...base,
+    S,
+    bath,
+    bathDoor: { v0: 7.95, v1: 8.90, h: 2.45 },
+    uc,
+    bench: { ...base.bench, v0: base.bench.v0 + shift, v1: base.bench.v1 + shift },
+    stands: [-1, 1].map((k) => ({ uc: uc + k * 1.70, w: 0.72, d: 0.48, h: 0.70 })),
+    pilasters: { v0: [], v1: [] },
+    // Along the entrance wall, in plan v: the great painting left of the door, the console right.
+    painting: { u: 1.35, y: 2.02, w: 1.10, h: 1.38 },
+    sconces: [0.50, 2.20],
+    console: { u0: 5.0, u1: 5.9, d: 0.40, h: 0.80 },
+    smallPainting: { u: 5.45, y: 1.88, w: 0.52, h: 0.70 },
+    // Along the bathroom block's front wall, in plan v.
+    commode,
+    chairs,
+    chairFace,
+    ottoman: { u: chairs[0].u + (fu / fl) * 0.85, v: chairs[0].v + (fv / fl) * 0.85 },
+    table,
+    rug: { u0: 2.0, u1: 7.2, v0: bedline + 0.55, v1: 4.4 },
+    rug2: { u0: 8.5, u1: 11.0, v0: 3.4, v1: 7.4 },
+    dome,
+    view: { from: [0.70, 1.75, (base.door.v0 + base.door.v1) / 2], to: [11.0, 1.30, c[1]] },
+    round: {
+      c, R, bedHalf, bf,
+      box: { u0: 0, u1: c[0] + R + 0.35, v0: c[1] - R - 0.35, v1: c[1] + R + 0.35 },
+      lamps: [
+        [dome.u, 2.2, dome.v, 6.5, 9.0, '#ffe6c4'],          // the crystal chandelier
+        [uc, 2.2, bedline + 1.4, 4.0, 5.5, '#ffe2bc'],        // over the bed
+        [table.u - 0.4, 2.3, table.v, 4.0, 6.0, '#fff0dc'],   // the far windows and the bergères
+        [1.4, 2.3, 3.4, 3.0, 5.0, '#ffe4c4'],                 // the door, the painting, the console
+        [bf + 1.2, 2.2, 10.3, 3.0, 5.0, '#ffe4c4'],           // the commode
+        [7.2, 2.3, 9.8, 3.0, 5.5, '#fff0dc'],                 // the north windows
+        [7.6, 2.3, 0.4, 3.0, 5.5, '#fff0dc'],                 // the south windows
+      ],
+    },
+  }
+}
+
 /** The shapes the other ten suites give, each the largest rectangle inside its own shell. */
 export const LSHAPES = {
   front: makeLayout({ key: 'front', depth: 7.90, width: 7.20 }),
@@ -231,7 +313,7 @@ export const LSHAPES = {
   penthouse: makeLayout({ key: 'penthouse', depth: 9.55, width: 7.25, tray: 2.80 }),
   drumWest: makeLayout({ key: 'drumWest', depth: 9.20, width: 5.00, tray: 2.80 }),
   drumEast: makeLayout({ key: 'drumEast', depth: 9.20, width: 5.80, tray: 2.80 }),
-  presidential: makeLayout({ key: 'presidential', depth: 9.20, width: 10.80, tray: 2.80 }),
+  presidential: makeRound(),
   sky: makeLayout({ key: 'sky', depth: 10.00, width: 6.40, tray: 3.10 }),
 }
 

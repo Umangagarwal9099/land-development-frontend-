@@ -468,7 +468,7 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
 }
 
 /** The ceiling: the field at the cornice, a lit, carved dome, a medallion, the chandelier. */
-function ceiling(r: Room, f: F, g: Object3D, l: L) {
+function ceiling(r: Room, f: F, g: Object3D, l: L, outline?: [number, number][], lights?: [number, number][]) {
   const S = l.S
   const H = S.tray
   const kk = l.key
@@ -480,7 +480,7 @@ function ceiling(r: Room, f: F, g: Object3D, l: L) {
   const b = l.bath
   const bf = b.u1 + l.wallT
   const bs = b.v0 - l.wallT
-  r.plate(g, [[bf, S.v0], [S.u1, S.v0], [S.u1, S.v1], [bf, S.v1], [bf, bs], [S.u0, bs], [S.u0, S.v0]], [ring(dm.r)], H, f.ceiling)
+  r.plate(g, outline ?? [[bf, S.v0], [S.u1, S.v0], [S.u1, S.v1], [bf, S.v1], [bf, bs], [S.u0, bs], [S.u0, S.v0]], [ring(dm.r)], H, f.ceiling)
   // The rim: a carved ring, the lit cove behind it, the carved border band, then the dome.
   const rimY = H + 0.07
   r.ribbon(g, ring(dm.r), H, rimY, f.domeFace)
@@ -517,7 +517,7 @@ function ceiling(r: Room, f: F, g: Object3D, l: L) {
   add(g, cached(`dome${kk}${capR}`, () => new LatheGeometry(prof, 96)), f.domeFace, dm.u, 0, dm.v)
   add(g, cached('medallion', () => new PlaneGeometry(1.3, 1.3).rotateX(PI / 2)), f.medallion, dm.u, S.ceiling - 0.012, dm.v)
   torus(g, 0.66, 0.025, f.moulding, dm.u, S.ceiling - 0.02, dm.v, 96).rotation.x = PI / 2
-  for (const [u, v] of [[1.3, 1.1], [1.3, 6.6], [7.9, 1.1], [7.9, 10.5], [5.6, 10.5], [8.1, 3.0], [8.1, 8.5], [5.2, 8.6], [2.2, 3.6]]) {
+  for (const [u, v] of lights ?? [[1.3, 1.1], [1.3, 6.6], [7.9, 1.1], [7.9, 10.5], [5.6, 10.5], [8.1, 3.0], [8.1, 8.5], [5.2, 8.6], [2.2, 3.6]]) {
     r.cyl(g, 0.034, 0.034, 0.01, f.downlight, u, H - 0.008, v, 12)
     r.cyl(g, 0.046, 0.046, 0.012, f.gilt, u, H - 0.004, v, 12)
   }
@@ -639,12 +639,12 @@ export function fullDrape(p: Object3D, mat: Material, x: number, vOuter: number,
   return add(p, geo, mat, x, 0, 0)
 }
 
-function glassWall(r: Room, f: F, g: Object3D, l: L) {
+function glassWall(r: Room, f: F, g: Object3D, l: L, backdrop = true) {
   const S = l.S
   const u = S.u1
   const deep = l.depth
   const W: Wall = { along: 'v', at: u, into: -1 }
-  r.panel(g, f.terrace, u + 0.12, u + 0.14, -0.3, S.tray + 0.4, -0.3, l.width + 0.3)
+  if (backdrop) r.panel(g, f.terrace, u + 0.12, u + 0.14, -0.3, S.tray + 0.4, -0.3, l.width + 0.3)
   let w0 = 0
   const gaps: [number, number][] = []
   for (const w of l.windows) {
@@ -917,35 +917,50 @@ function sconce(r: Room, f: F, g: Object3D, u: number, y: number, face: number, 
 }
 
 function furnishings(r: Room, f: F, g: Object3D, l: L) {
-  const S = l.S
+  pictureSet(r, f, g, l, l.S.v0)
+  consoleSet(r, f, g, l, l.S.v0)
+  commodeSet(r, f, g, l, l.S.v1)
+}
+
+/** The great painting between its sconces, on a wall at v = wv facing +v. */
+function pictureSet(r: Room, f: F, g: Object3D, l: L, wv: number) {
   const p = l.painting
-  giltFrame(r, f, group(g, 0, 0, S.v0), p.u, p.y, p.w, p.h, f.paintingGroup)
-  for (const su of l.sconces) sconce(r, f, g, su, p.y - 0.1, S.v0)
+  giltFrame(r, f, group(g, 0, 0, wv), p.u, p.y, p.w, p.h, f.paintingGroup)
+  for (const su of l.sconces) sconce(r, f, g, su, p.y - 0.1, wv)
+}
+
+/** The console, its lamp and books, the portrait and its sconce, on a wall at v = wv facing +v. */
+function consoleSet(r: Room, f: F, g: Object3D, l: L, wv: number) {
+  const S = l.S
   // The console by the glass, its lamp, and the portrait over it.
   const c = l.console
   const cu = (c.u0 + c.u1) / 2
-  r.span(g, f.marbleTop, c.u0, c.u1, c.h - 0.03, c.h, S.v0, S.v0 + c.d)
-  r.span(g, f.giltCarved, c.u0 + 0.02, c.u1 - 0.02, c.h - 0.14, c.h - 0.03, S.v0 + c.d - 0.03, S.v0 + c.d - 0.01)
-  for (const x of [c.u0 + 0.07, c.u1 - 0.07]) cabriole(g, f, x, S.v0 + c.d - 0.08, c.h - 0.05, x < cu ? -1 : 1, 1, 1.4)
-  contact(g, f.contact, cu, S.v0 + c.d / 2, c.u1 - c.u0 + 0.3, c.d + 0.3)
-  lathe(g, 'clamp', [[0, 0], [0.07, 0], [0.09, 0.1], [0.07, 0.24], [0.035, 0.3], [0, 0.3]], f.porcelain, cu - 0.24, c.h, S.v0 + 0.2, 24)
-  lathe(g, 'cneck', [[0, 0], [0.02, 0], [0.012, 0.12], [0, 0.12]], f.gilt, cu - 0.24, c.h + 0.3, S.v0 + 0.2, 10)
-  pleatedShade(g, f, cu - 0.24, c.h + 0.4, S.v0 + 0.2).scale.set(0.75, 0.75, 0.75)
-  r.books(g, cu + 0.18, S.v0 + 0.2, c.h, 3)
+  r.span(g, f.marbleTop, c.u0, c.u1, c.h - 0.03, c.h, wv, wv + c.d)
+  r.span(g, f.giltCarved, c.u0 + 0.02, c.u1 - 0.02, c.h - 0.14, c.h - 0.03, wv + c.d - 0.03, wv + c.d - 0.01)
+  for (const x of [c.u0 + 0.07, c.u1 - 0.07]) cabriole(g, f, x, wv + c.d - 0.08, c.h - 0.05, x < cu ? -1 : 1, 1, 1.4)
+  contact(g, f.contact, cu, wv + c.d / 2, c.u1 - c.u0 + 0.3, c.d + 0.3)
+  lathe(g, 'clamp', [[0, 0], [0.07, 0], [0.09, 0.1], [0.07, 0.24], [0.035, 0.3], [0, 0.3]], f.porcelain, cu - 0.24, c.h, wv + 0.2, 24)
+  lathe(g, 'cneck', [[0, 0], [0.02, 0], [0.012, 0.12], [0, 0.12]], f.gilt, cu - 0.24, c.h + 0.3, wv + 0.2, 10)
+  pleatedShade(g, f, cu - 0.24, c.h + 0.4, wv + 0.2).scale.set(0.75, 0.75, 0.75)
+  r.books(g, cu + 0.18, wv + 0.2, c.h, 3)
   const sp = l.smallPainting
-  giltFrame(r, f, group(g, 0, 0, S.v0), sp.u, sp.y, sp.w, sp.h, f.paintingPortrait, 0.06)
+  giltFrame(r, f, group(g, 0, 0, wv), sp.u, sp.y, sp.w, sp.h, f.paintingPortrait, 0.06)
   const sconceOffset = sp.w / 2 + 0.35
   const rightSconceU = sp.u + sconceOffset
   const sconceU = l.pilasters.v0.some((u) => Math.abs(u - rightSconceU) < 0.4) || S.u1 - rightSconceU < 0.38
     ? sp.u - sconceOffset
     : rightSconceU
-  sconce(r, f, g, sconceU, sp.y - 0.1, S.v0)
+  sconce(r, f, g, sconceU, sp.y - 0.1, wv)
 
+}
+
+/** The commode and its arrangement, against a wall at v = wv facing −v. */
+function commodeSet(r: Room, f: F, g: Object3D, l: L, wv: number) {
   // The commode: black lacquer, carved gilt mounts and apron, a marble top, a great arrangement.
   const cm = l.commode
   const mu = (cm.u0 + cm.u1) / 2
-  const front = S.v1 - cm.d
-  r.soft(g, cm.u1 - cm.u0, cm.h - 0.16, cm.d, 0.05, f.lacquer, mu, 0.16 + (cm.h - 0.16) / 2, S.v1 - cm.d / 2)
+  const front = wv - cm.d
+  r.soft(g, cm.u1 - cm.u0, cm.h - 0.16, cm.d, 0.05, f.lacquer, mu, 0.16 + (cm.h - 0.16) / 2, wv - cm.d / 2)
   for (let k = 0; k < 3; k++) {
     const y = 0.3 + k * 0.22
     r.span(g, f.gilt, cm.u0 + 0.06, cm.u1 - 0.06, y - 0.095, y - 0.088, front - 0.006, front)
@@ -956,10 +971,10 @@ function furnishings(r: Room, f: F, g: Object3D, l: L) {
   }
   r.span(g, f.giltCarved, cm.u0, cm.u1, 0.14, 0.22, front - 0.012, front + 0.002)
   for (const x of [cm.u0 + 0.02, cm.u1 - 0.035]) r.span(g, f.giltCarved, x, x + 0.015, 0.16, cm.h - 0.04, front - 0.015, front + 0.002)
-  r.span(g, f.marbleTop, cm.u0 - 0.03, cm.u1 + 0.03, cm.h, cm.h + 0.035, front - 0.035, S.v1)
-  for (const x of [cm.u0 + 0.07, cm.u1 - 0.07]) for (const z of [front + 0.07, S.v1 - 0.07]) cabriole(g, f, x, z, 0.16, x < mu ? -1 : 1, z < S.v1 - 0.2 ? -1 : 1)
-  contact(g, f.contact, mu, S.v1 - cm.d / 2, cm.u1 - cm.u0 + 0.35, cm.d + 0.35)
-  bouquet(r, f, g, mu - 0.1, cm.h + 0.035, S.v1 - cm.d / 2, 1.5, 11)
+  r.span(g, f.marbleTop, cm.u0 - 0.03, cm.u1 + 0.03, cm.h, cm.h + 0.035, front - 0.035, wv)
+  for (const x of [cm.u0 + 0.07, cm.u1 - 0.07]) for (const z of [front + 0.07, wv - 0.07]) cabriole(g, f, x, z, 0.16, x < mu ? -1 : 1, z < wv - 0.2 ? -1 : 1)
+  contact(g, f.contact, mu, wv - cm.d / 2, cm.u1 - cm.u0 + 0.35, cm.d + 0.35)
+  bouquet(r, f, g, mu - 0.1, cm.h + 0.035, wv - cm.d / 2, 1.5, 11)
 }
 
 /* ---------- the bergères, the ottoman, the pedestal table ---------- */
@@ -1030,8 +1045,169 @@ function seating(r: Room, f: F, g: Object3D, l: L) {
   bouquet(r, f, g, t.u, t.h, t.v, 0.8, 31)
 }
 
+/* ---------- the round suite (5-01, the drum's top floor) ---------- */
+
+/**
+ * A frame on a wall: a group whose local v = 0 is the wall's face at (u, v) with the room on its
+ * +v side (`facing` 1) or its −v side (`facing` −1), `n` the direction into the room. The sets
+ * above, written against the bedroom's long walls, are stood on other walls through it.
+ */
+function wallFrame(g: Object3D, u: number, v: number, n: [number, number], facing: 1 | -1) {
+  const ry = facing === 1 ? Math.atan2(n[0], n[1]) : Math.atan2(-n[0], -n[1])
+  return group(g, u, 0, v, ry)
+}
+
+/**
+ * The round shell: the entrance wall and the bathroom block straight against the core, and the
+ * rest of the room's edge the drum's circle in faceted bays — one wide, solid bay for the bed, the
+ * others each an arched French window in boiserie onto the drum's glass, and plain bays inside
+ * the bathroom. Floor and ceiling follow the bays.
+ */
+function roundShell(r: Room, f: F, g: Object3D, l: L) {
+  const S = l.S
+  const rs = l.round!
+  const [cu, cv] = rs.c
+  const R = rs.R
+  const t = l.wallT
+  const b = l.bath
+  const door = l.door
+  const bd = l.bathDoor
+  const top = S.ceiling
+  const bf = rs.bf
+  const bs = b.v0 - t
+  const at = (th: number): [number, number] => [cu + R * Math.cos(th), cv + R * Math.sin(th)]
+  const thA = -Math.acos((S.u0 - cu) / R)
+  const thZ = -thA
+  const thB = Math.acos((bf - cu) / R)
+  const bedD = Math.asin(rs.bedHalf / R)
+  type Bay = { a0: number; a1: number; kind: 'window' | 'bed' | 'bath' }
+  const bays: Bay[] = []
+  const split = (a0: number, a1: number, kind: Bay['kind'], target: number) => {
+    const n = Math.max(1, Math.round((R * (a1 - a0)) / target))
+    for (let i = 0; i < n; i++) bays.push({ a0: a0 + ((a1 - a0) * i) / n, a1: a0 + ((a1 - a0) * (i + 1)) / n, kind })
+  }
+  split(thA, -PI / 2 - bedD, 'window', 2.1)
+  bays.push({ a0: -PI / 2 - bedD, a1: -PI / 2 + bedD, kind: 'bed' })
+  split(-PI / 2 + bedD, thB, 'window', 2.1)
+  split(thB, thZ, 'bath', 2.2)
+  const [, vA] = at(thA)
+  const [, vB] = at(thB)
+  const [, vZ] = at(thZ)
+
+  // The bedroom's outline (the bathroom block left out) and the bathroom's.
+  const room: [number, number][] = [at(thA)]
+  for (const bay of bays) if (bay.kind !== 'bath') room.push(at(bay.a1))
+  room.push([bf, bs], [S.u0, bs])
+  const bath: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, vB]]
+  for (const bay of bays) if (bay.kind === 'bath') bath.push(at(bay.a1))
+  r.plate(g, room, [], 0, f.floor, true)
+  r.plate(g, bath, [], -0.002, f.d.stoneDark, true)
+  r.plate(g, bath, [], 2.62, f.ceiling)
+
+  // The entrance wall, the bathroom block's walls.
+  r.span(g, f.wall, 0, S.u0, 0, top, vA - 0.3, door.v0)
+  r.span(g, f.wall, 0, S.u0, 0, top, door.v1, vZ + 0.3)
+  r.span(g, f.wall, 0, S.u0, door.h, top, door.v0, door.v1)
+  r.span(g, f.wall, S.u0, bf, 0, top, bs, b.v0)
+  r.span(g, f.wall, b.u1, bf, 0, top, b.v0, bd.v0)
+  r.span(g, f.wall, b.u1, bf, 0, top, bd.v1, vB + 0.1)
+  r.span(g, f.wall, b.u1, bf, bd.h, top, bd.v0, bd.v1)
+  const W = {
+    u0: { along: 'v', at: S.u0, into: 1 } as Wall,
+    bath: { along: 'v', at: bf, into: 1 } as Wall,
+    side: { along: 'u', at: bs, into: -1 } as Wall,
+  }
+  const v0 = vA + 0.04
+  const v1 = vB - 0.04
+  lowerMouldings(r, f, g, W.u0, v0, door.v0 - 0.11, l)
+  lowerMouldings(r, f, g, W.u0, door.v1 + 0.11, bs, l)
+  lowerMouldings(r, f, g, W.bath, bs, bd.v0 - 0.11, l)
+  lowerMouldings(r, f, g, W.bath, bd.v1 + 0.11, v1, l)
+  lowerMouldings(r, f, g, W.side, S.u0, bf, l)
+  upperMouldings(r, f, g, W.u0, v0, bs, l)
+  upperMouldings(r, f, g, W.bath, bs, v1, l)
+  upperMouldings(r, f, g, W.side, S.u0, bf, l)
+  doorway(r, f, g, W.u0, door.v0, door.v1, door.h, 2)
+  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 1)
+  const p = l.painting
+  const pictSpan: [number, number] = [p.u - 1.0, p.u + 1.0]
+  const consSpan: [number, number] = [l.console.u0 - 0.15, l.console.u1 + 0.15]
+  const comSpan: [number, number] = [l.commode.u0 - 0.15, l.commode.u1 + 0.15]
+  panels(r, f, g, W.u0, v0, door.v0 - 0.3, [pictSpan], l)
+  panels(r, f, g, W.u0, door.v1 + 0.3, bs, [consSpan], l)
+  for (const sp of [pictSpan, consSpan]) panels(r, f, g, W.u0, sp[0], sp[1], [], l, false)
+  panels(r, f, g, W.side, S.u0, bf, [], l)
+  panels(r, f, g, W.bath, bs, bd.v0 - 0.3, [], l)
+  panels(r, f, g, W.bath, bd.v1 + 0.3, v1, [comSpan], l)
+  panels(r, f, g, W.bath, comSpan[0], comSpan[1], [], l, false)
+
+  // The bays round the circle, each built square to itself: local u out through the bay, local v
+  // along it from its first corner, the room on local −u.
+  for (const bay of bays) {
+    const th = (bay.a0 + bay.a1) / 2
+    const fw = 2 * R * Math.sin((bay.a1 - bay.a0) / 2)
+    const [pu, pv] = at(bay.a0)
+    const fg = group(g, pu, 0, pv, -th)
+    const BW: Wall = { along: 'v', at: 0, into: -1 }
+    if (bay.kind === 'window') {
+      const ww = fw > 2.3 ? 1.30 : 1.15
+      const fl: L = { ...l, key: `${l.key}${fw.toFixed(2)}`, depth: 0.22, width: fw, S: { ...S, u1: 0, v0: 0, v1: fw }, windows: [{ v: fw / 2, w: ww, top: Math.min(2.72, S.frieze - 0.1) }] }
+      glassWall(r, f, fg, fl, false)
+    } else if (bay.kind === 'bed') {
+      r.span(fg, f.wall, 0, 0.22, 0, top, 0, fw)
+      lowerMouldings(r, f, fg, BW, 0, fw, l)
+      upperMouldings(r, f, fg, BW, 0, fw, l)
+      const bedSpan: [number, number] = [fw / 2 - 2.12, fw / 2 + 2.12]
+      panels(r, f, fg, BW, 0, fw, [bedSpan], l)
+      panels(r, f, fg, BW, bedSpan[0], bedSpan[1], [], l, false)
+      for (const a of [0.12, fw - 0.12]) pilaster(r, f, fg, BW, a, l)
+    } else {
+      r.span(fg, f.wall, 0, 0.22, 0, top, 0, fw)
+    }
+  }
+
+  // The ceiling over the bedroom; downlights in a ring round the dome, clear of the bathroom.
+  const dm = l.dome
+  const lights: [number, number][] = []
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2 + 0.26
+    const q: [number, number] = [dm.u + Math.cos(a) * 3.7, dm.v + Math.sin(a) * 3.7]
+    if (Math.hypot(q[0] - cu, q[1] - cv) > R - 0.6) continue
+    if (q[0] < bf + 0.4 && q[1] > bs - 0.4) continue
+    lights.push(q)
+  }
+  ceiling(r, f, g, l, room, lights)
+}
+
+function roundFurnishings(r: Room, f: F, g: Object3D, l: L) {
+  const S = l.S
+  const bf = l.round!.bf
+  // On the entrance wall (facing +u): local u runs towards −v, so its positions are negated.
+  const ew: L = {
+    ...l,
+    painting: { ...l.painting, u: -l.painting.u },
+    sconces: l.sconces.map((x) => -x),
+    console: { ...l.console, u0: -l.console.u1, u1: -l.console.u0 },
+    smallPainting: { ...l.smallPainting, u: -l.smallPainting.u },
+    pilasters: { v0: [], v1: [] },
+    S: { ...S, u1: 99 },
+  }
+  const entrance = wallFrame(g, S.u0, 0, [1, 0], 1)
+  pictureSet(r, f, entrance, ew, 0)
+  consoleSet(r, f, entrance, ew, 0)
+  // On the bathroom block's front (facing +u): local u runs along +v.
+  commodeSet(r, f, wallFrame(g, bf, 0, [1, 0], -1), l, 0)
+}
+
 /** Builds the whole bedroom (and the reserved bathroom shell) into `g`. */
 export function buildLuxuryRoom(r: Room, f: F, g: Object3D, l: L) {
+  if (l.round) {
+    roundShell(r, f, g, l)
+    bed(r, f, g, l)
+    roundFurnishings(r, f, g, l)
+    seating(r, f, g, l)
+    return
+  }
   shell(r, f, g, l)
   glassWall(r, f, g, l)
   bed(r, f, g, l)
