@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial } from 'three'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from 'three'
 import { GOLD } from '../../../../../lib/palette'
 import { Basement, openingsOf } from '../basement'
 import { Kit } from '../kit'
@@ -8,10 +8,12 @@ import { Planting } from '../kalakalMall/foliage'
 import { HOTEL_BASEMENT } from './basement'
 import type { HotelCtx } from './ctx'
 import { terranovaMaterials } from './finishes'
-import { CUP, DECK, DRIVE, FORECOURT, GL, LOBBY, MAIN, PLAN_CENTRE_Z, PLOT, RAMP, SERVICE, canopyFrontZ } from './plan'
+import { CUP, CUP_FLOOR, DECK, DRIVE, FORECOURT, GL, LOBBY, MAIN, PLAN_CENTRE_Z, PLOT, RAMP, SERVICE, canopyFrontZ } from './plan'
 import { buildPodium } from './podium'
 import { buildContext, buildSite, SITE } from './site'
 import { buildStarbucks } from './starbucks'
+import { buildCupInterior, CUP_ZONE_1, CUP_ZONE_G, type CupInterior } from './cup'
+import { cafeTick } from '../kalakalMall/interior/shops/cafe'
 import { buildBackBlock } from './annex'
 import { buildBlocking } from './blocking'
 import { buildLiftOverrun } from './liftOverrun'
@@ -60,7 +62,8 @@ const HOTSPOTS: Record<string, { y: number; height: number; zones: Zone[]; eye?:
       [LOUNGE_BAY.south, LOUNGE_BAY.north, LOUNGE_BAY.back, LOUNGE_BAY.front],
     ],
   },
-  amenity_starbucks: { y: GL, height: 5, zones: [[CUP.x - 4.4, CUP.x + 4.4, CUP.z - 1.5, CUP.z + 4.4]] },
+  // The cup from the forecourt; its two floors inside are hotspots of their own (cup/).
+  amenity_starbucks: { y: GL, height: 13.6, eye: { from: [CUP.x + 3.5, GL + 3.2, CUP.z + 17.5], to: [CUP.x, GL + 6.2, CUP.z] }, zones: [[CUP.x - 3.2, CUP.x + 3.2, CUP.z + 4.9, CUP.z + 6.6]] },
   amenity_pool: { y: GL, height: 3, zones: [[DECK.x0, DECK.x1, DECK.z0, DECK.z1]] },
   amenity_parking: { y: 0.03, height: 3.2, zones: [[DRIVE.x0, DRIVE.x1, RAMP.top - 22.9, FORECOURT.z0]] },
   amenity_service: { y: 0.03, height: 3, zones: [[SERVICE.x0, SERVICE.x1, DECK.z1, FORECOURT.z0]] },
@@ -135,6 +138,25 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     prepareRaycastGradually(first.group)
   }
   if (context) whenIdle(fitFirst)
+  /*
+   * The Starbucks in the cup (cup/): the coffee bar and the lounge over it. Seen from outside only
+   * through the glass, so built as the first floor is — when the browser falls idle, or the moment
+   * a walk starts or one of its floors is chosen — and then joined to the light pool and the sky.
+   */
+  let cup: CupInterior | undefined
+  const fitCup = () => {
+    if (cup || !context) return
+    cup = buildCupInterior(ctx, building)
+    for (const [name, mat] of cup.highlights) highlights.set(name, mat)
+    fitted.push(cup)
+    for (const { zone, part } of cup.lamps) pool?.adopt(zone, part)
+    // From either floor a little of the other's light is seen, through the stair's opening.
+    pool?.link(CUP_ZONE_G, CUP_ZONE_1, new Vector3(CUP.x, CUP_FLOOR + 2, CUP.z), 2)
+    pool?.link(CUP_ZONE_1, CUP_ZONE_G, new Vector3(CUP.x, GL + 2, CUP.z), 2)
+    cup.setSky(c.env, daylight)
+    prepareRaycastGradually(cup.group)
+  }
+  if (context) whenIdle(fitCup)
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -176,7 +198,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     zoneAt: (x, y, z) => {
       const zone = basement?.zoneAt(y) ?? 'exterior'
       if (zone !== 'exterior') return zone
-      return inLobby(x, y, z) ? LOBBY_ZONE : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? 'exterior')
+      return inLobby(x, y, z) ? LOBBY_ZONE : (cup?.zoneAt(x, y, z) ?? ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts). The fitted
@@ -236,10 +258,11 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     basement,
     lifts,
     // For the render harness: build the first floor now.
-    ...(context ? { fitFirst: () => (fitFirst(), first) } : {}),
+    ...(context ? { fitFirst: () => (fitFirst(), first), fitCup: () => (fitCup(), cup) } : {}),
     setView: (v) => {
       // The first floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
       if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(`room_hotel_${FIRST_LEVEL}_`)) fitFirst()
+      if (v.walking || v.room?.includes('starbucks')) fitCup()
       blocking?.setView(v)
     },
     // The viewer drives `floor_*` groups itself (floors at or below the one chosen); the space
@@ -249,7 +272,8 @@ export function buildKalakalHotel(context = true): FurnishedModel {
       const now = performance.now()
       const dt = Math.min(0.1, (now - clock) / 1000)
       clock = now
-      const moved = first?.tick(dt) ?? false
+      // The café's machines (the mall's kit) run on their own clock.
+      const moved = (first?.tick(dt) ?? false) || (cup ? cafeTick(dt) : false)
       return blocking.frame() || moved
     }),
   }

@@ -203,7 +203,8 @@ export function buildStarbucks(ctx: HotelCtx, parent: Object3D) {
     k.box(b, 0.08, 0.08, 0.34, c.bronze, 0, 0, 0)
   }
 
-  buildInterior(ctx, g)
+  // The master plan keeps the simple café; the property view fits the real one (cup/) after the model.
+  if (ctx.onPlan) buildInterior(ctx, g)
   buildNotch(ctx, g)
 
   ctx.shade.pool(CX, GL + 0.004, CZ, 5.2, 5.2, 0.35)

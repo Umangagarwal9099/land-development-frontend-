@@ -3,6 +3,10 @@ import {
   HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Plane, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { buildKalakalHotel } from './features/property/scene/furnished/kalakalHotel'
+import { prepareRaycast } from './features/property/scene/furnished/optimize'
+import { Collider } from './features/property/scene/walk/collider'
+import { Walker } from './features/property/scene/walk/walker'
+import { cafeTick } from './features/property/scene/furnished/kalakalMall/interior/shops/cafe'
 
 /*
  * A render harness for the Grand Lobby (kalakalHotel/lobby): builds the whole hotel as the
@@ -35,7 +39,11 @@ const ms = performance.now() - t0
 const t1 = performance.now()
 const firstFloor = (model as unknown as { fitFirst?: () => { group: import("three").Object3D; stats: { meshes: number; triangles: number }; tick: (dt: number) => boolean } | undefined }).fitFirst?.()
 const msFirst = performance.now() - t1
-document.title = `build ${Math.round(ms)} ms · first floor ${Math.round(msFirst)} ms · ${firstFloor?.stats.meshes} meshes · ${firstFloor?.stats.triangles} tris`
+// And the Starbucks in the cup, likewise.
+const t2 = performance.now()
+const cupFit = (model as unknown as { fitCup?: () => { group: import("three").Object3D; stats: { meshes: number; triangles: number } } | undefined }).fitCup?.()
+const msCup = performance.now() - t2
+document.title = `build ${Math.round(ms)} ms · first floor ${Math.round(msFirst)} ms · ${firstFloor?.stats.meshes} meshes · ${firstFloor?.stats.triangles} tris · cup ${Math.round(msCup)} ms ${cupFit?.stats.meshes} meshes ${cupFit?.stats.triangles} tris`
 scene.add(model.root)
 
 // The stage's own lighting (src/stage/environment.tsx), at the hotel's scale.
@@ -224,6 +232,15 @@ const VIEWS: Record<string, View> = {
   firstPlanN: { from: [9.9, 30.0, -9.5], to: [9.9, 4.2, -9.51], fov: 50, cut: 4.15 + 2.9 },
   firstPlanS: { from: [-9.5, 30.0, -6.5], to: [-9.5, 4.2, -6.51], fov: 50, cut: 4.15 + 2.9 },
   firstPlanF: { from: [1.0, 26.0, 14.6], to: [1.0, 4.2, 14.59], fov: 50, cut: 4.15 + 2.9 },
+  // The Starbucks in the cup (kalakalHotel/cup): each floor's opening view, plans, and the stair.
+  cupG: { from: [7.6, 1.77, 38.6], to: [11.6, 1.37, 33.3], fov: 74, room: false, zone: 'room_hotel_0_starbucks' },
+  cupG2: { from: [6.7, 1.75, 36.4], to: [12.6, 1.2, 37.2], fov: 74, room: false, zone: 'room_hotel_0_starbucks' },
+  cupStair: { from: [11.2, 1.75, 37.6], to: [7.0, 2.7, 32.6], fov: 74, room: false, zone: 'room_hotel_0_starbucks' },
+  cupU: { from: [9.1, 6.67, 39.2], to: [9.8, 7.22, 32.3], fov: 74, room: false, zone: 'room_hotel_1_starbucks_upper' },
+  cupU2: { from: [10.2, 6.7, 32.9], to: [9.4, 6.4, 39.6], fov: 74, room: false, zone: 'room_hotel_1_starbucks_upper' },
+  cupPlanG: { from: [9.8, 22.0, 35.41], to: [9.8, 0.2, 35.4], fov: 30, cut: 3.0, zone: 'room_hotel_0_starbucks' },
+  cupPlanU: { from: [9.8, 26.0, 35.41], to: [9.8, 5.0, 35.4], fov: 30, cut: 7.4, zone: 'room_hotel_1_starbucks_upper' },
+  cupExt: { from: [13.3, 3.4, 52.9], to: [9.8, 6.4, 35.4], fov: 50, room: false },
   // And the whole room from above, cut at the level rail's section.
   plan: { from: [-3.60, 26.00, 29.60], to: [-3.60, 0.20, 29.55], fov: 48, cut: 3.05 },
 }
@@ -279,7 +296,7 @@ const shoot = (name: string) => {
 const w = window as unknown as Record<string, unknown>
 w.shoot = shoot
 w.views = () => Object.keys(VIEWS)
-w.stats = () => ({ ms: Math.round(ms), msFirst: Math.round(msFirst), first: firstFloor?.stats, views: Object.keys(VIEWS) })
+w.stats = () => ({ ms: Math.round(ms), msFirst: Math.round(msFirst), first: firstFloor?.stats, msCup: Math.round(msCup), cup: cupFit?.stats, views: Object.keys(VIEWS) })
 w.tick = (secs: number) => { for (let t = 0; t < secs; t += 1 / 30) firstFloor?.tick(1 / 30) }
 
 /**
@@ -298,8 +315,86 @@ function play(hash: string) {
   ;(w.tick as (s: number) => void)(Number(m[3]))
 }
 
+/**
+ * A walk through the cup's café, `#cupWalk`: the real walker and collider, steered from waypoint
+ * to waypoint, from inside the doors up the stair, round the lounge and back down. The title
+ * reports each leg: reached or where it stuck, and the height it stood at.
+ */
+function walkCup() {
+  if (!location.hash.includes('cupWalk')) return
+  prepareRaycast(model.root)
+  const collider = new Collider(model.root)
+  const CX = 9.8
+  const CZ = 35.4
+  const P = (a: number, r: number): [number, number] => [CX + r * Math.sin(a), CZ + r * Math.cos(a)]
+  const up: [number, number][] = [P(0, 2.4), [CX, CZ], P(3.55, 2.35), P(3.6, 3.8)]
+  for (let a = 3.8; a < 5.95; a += 0.12) up.push(P(a, 3.85))
+  const lounge: [number, number][] = [P(6.05, 3.5), P(0.0, 2.3), [11.4, 37.2], [11.9, 34.6], [9.95, 34.6], [12.17, 33.0], P(1.75, 3.0), P(0.0, 2.3), P(6.1, 3.3)]
+  const down: [number, number][] = []
+  for (let a = 5.95; a > 3.75; a -= 0.12) down.push(P(a, 3.85))
+  down.push(P(3.6, 3.7), P(3.5, 2.3), [CX, CZ], P(0, 3.0))
+  const route = [...up, ...lounge, ...down]
+  const start = route[0]
+  const walker = new Walker(collider, new Vector3(start[0], 0.6, start[1]), 0, { x0: -60, x1: 60, z0: -60, z1: 80 })
+  const log: string[] = []
+  let maxY = 0
+  for (let i = 1; i < route.length; i++) {
+    const [tx, tz] = route[i]
+    let t = 0
+    let best = Infinity
+    let stale = 0
+    for (; t < 20; t += 1 / 60) {
+      const dx = tx - walker.position.x
+      const dz = tz - walker.position.z
+      const d = Math.hypot(dx, dz)
+      if (d < 0.2) break
+      if (d < best - 0.01) { best = d; stale = 0 } else if ((stale += 1 / 60) > 2.5) break
+      walker.yaw = Math.atan2(-dx, -dz)
+      walker.step(1 / 60, 0, 1, false)
+      maxY = Math.max(maxY, walker.position.y)
+    }
+    const d = Math.hypot(tx - walker.position.x, tz - walker.position.z)
+    if (d >= 0.2) log.push(`STUCK leg ${i} → (${tx.toFixed(2)}, ${tz.toFixed(2)}) at (${walker.position.x.toFixed(2)}, ${walker.position.y.toFixed(2)}, ${walker.position.z.toFixed(2)}) d=${d.toFixed(2)}`)
+    if (i === up.length - 1 || i === up.length + lounge.length - 1 || i === route.length - 1) log.push(`leg ${i} y=${walker.position.y.toFixed(2)}`)
+  }
+  document.title = `WALK ${log.length ? log.join(' | ') : 'ok'} | maxY ${maxY.toFixed(2)}`
+  console.log(document.title)
+}
+
+/** `#cupPoke`: works every operable part of the café once, then runs its machines on. */
+function pokeCup() {
+  if (!location.hash.includes('cupPoke') || !cupFit) return
+  const n: Record<string, number> = { info: 0, action: 0, toggle: 0, press: 0, door: 0, drawer: 0, autoleaf: 0 }
+  const errors: string[] = []
+  let message = ''
+  const order: import('three').Object3D[] = []
+  cupFit.group.traverse((o) => {
+    try {
+      const u = o.userData
+      if (o.name.startsWith('info_')) {
+        n.info++
+        if (u.info?.action) {
+          n.action++
+          const out = u.info.action.run(u.info.choices?.options?.[0] ?? null)
+          if (o.name.includes('_order_')) message = out
+        }
+      } else if (o.name.startsWith('switch_') && u.toggle) { n.toggle++; u.on = !u.on; u.toggle(u.on) }
+      else if (o.name.startsWith('button_') && u.press) { n.press++; u.press() }
+      else if (o.name.startsWith('door_')) n.door++
+      else if (o.name.startsWith('drawer_')) n.drawer++
+      else if (o.name.startsWith('autoleaf_')) n.autoleaf++
+      if (o.name.startsWith('live_sbux_order')) order.push(o)
+    } catch (e) { errors.push(`${o.name}: ${(e as Error).message}`) }
+  })
+  const before = order.map((o) => o.visible).join()
+  for (let t = 0; t < 12; t += 1 / 30) cafeTick(1 / 30)
+  document.title = `POKE ${JSON.stringify(n)} errors=${errors.length} ${errors.slice(0, 3).join(' ; ')} | order visible ${before} → ${order.map((o) => o.visible).join()} | ${message}`
+}
+
 const wanted = location.hash.replace('#', '').replace('-dusk', '').split('&')[0]
 play(location.hash)
+walkCup()
+pokeCup()
 aim(VIEWS[wanted] ?? VIEWS.entry)
 renderer.render(scene, cam)
 addEventListener('hashchange', () => {
