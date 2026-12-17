@@ -213,8 +213,8 @@ function screen(parts: Parts, f: Face, s0: number, s1: number, seed: number, fit
   const r = rng(seed)
   // The first deck's edge goes with the ground floor below it (see buildFaces).
   for (const lv of [L2, L3, L4, ROOF]) fbox(parts.slab, f, [s0, s1], [lv - SLAB, lv + 0.05], [DECK_D, 0.02])
-  // Where the first, second and third floors are fitted out (first/, second/, third/), their rooms stand behind the screen instead of a dark deck.
-  for (const [y0, y1] of ([[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]).slice(fitted ? 3 : 0)) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
+  // Where the first to fourth floors are fitted out (first/ … fourth/), their rooms stand behind the screen instead of a dark deck.
+  for (const [y0, y1] of ([[L1, L2 - SLAB], [L2, L3 - SLAB], [L3, L4 - SLAB], [L4, ROOF - SLAB]] as R[]).slice(fitted ? 4 : 0)) fplane(parts.deck, f, [s0, s1], [y0, y1], DECK_D, (s, y) => [s + seed, (y - y0) / (y1 - y0)])
   // The parapet behind the top tier, and its black coping over the panels.
   fbox(parts.charcoal, f, [s0, s1], [ROOF + 0.05, PARAPET], [-0.35, -0.1])
   fbox(parts.black, f, [s0, s1], [PARAPET, PARAPET + 0.08], [-0.4, PROUD.deep + SLAT.d + 0.08])
@@ -679,7 +679,8 @@ function buildStair(ctx: A01Ctx, parent: Object3D) {
     box(wall, [x0, x0 + T], [FL + 2.25, FL1], [d0, d1])
     box(wall, [x0, x0 + T], [FL1 + 2.25, LEVELS[2].fl], [d0, d1])
     box(wall, [x0, x0 + T], [LEVELS[2].fl + 2.25, LEVELS[3].fl], [d0, d1])
-    box(wall, [x0, x0 + T], [LEVELS[3].fl + 2.25, top], [d0, d1])
+    box(wall, [x0, x0 + T], [LEVELS[3].fl + 2.25, LEVELS[4].fl], [d0, d1])
+    box(wall, [x0, x0 + T], [LEVELS[4].fl + 2.25, top], [d0, d1])
     box(wall, [x0, x0 + T], [GL, top], [d1, z1])
   }
   box(wall, [x1 - T, x1], [GL, top], [z0, z0 + 0.4])

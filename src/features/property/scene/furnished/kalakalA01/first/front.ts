@@ -244,7 +244,7 @@ export function buildConference(a: FA) {
 
 /* ---------- the washrooms ---------- */
 
-interface Wash {
+export interface Wash {
   key: string
   label: string
   num: string
@@ -255,7 +255,7 @@ interface Wash {
   urinals?: number
 }
 
-function washroom(a: FA, w: Wash) {
+export function washroom(a: FA, w: Wash) {
   const { h, g, f, q } = a
   const y = a.fl
   const x0 = w.x0 + WT / 2

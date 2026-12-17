@@ -13,6 +13,7 @@ import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from '.
 import { buildFirstFloor, FIRST_LEVEL, ROOM_PREFIX as FIRST_PREFIX, type FirstFloor } from './first'
 import { buildSecondFloor, SECOND_LEVEL, SECOND_PREFIX, type SecondFloor } from './second'
 import { buildThirdFloor, THIRD_LEVEL, THIRD_PREFIX, type ThirdFloor } from './third'
+import { buildFourthFloor, FOURTH_LEVEL, FOURTH_PREFIX, type FourthFloor } from './fourth'
 import { whenIdle } from '../../../../../lib/idle'
 import { prepareRaycastGradually } from '../optimize'
 import { BLOCK, COURT_REAR, DRIVE, DRUM, EXIT, GL, LAWNS, LIFT, MEET_X, PLAN_CENTRE_Z, PLOT, PORTALS, RETURN } from './plan'
@@ -65,8 +66,8 @@ export function buildKalakalA01(context = true): FurnishedModel {
   const ctx = { k, c, lighting, onPlan: !context, plant: new Planting(c.plants), shade: new Contact(), openings: context ? openingsOf(A01_BASEMENT) : undefined }
 
   buildBuilding(ctx, building)
-  // In the property view the ground, first and second floors are fitted out (ground/, first/, second/) in place of their planning zones.
-  const floors = buildA01Planning(building, context ? [GROUND_LEVEL, FIRST_LEVEL, SECOND_LEVEL, THIRD_LEVEL] : [])
+  // In the property view the ground to fourth floors are fitted out (ground/, first/ … fourth/) in place of their planning zones.
+  const floors = buildA01Planning(building, context ? [GROUND_LEVEL, FIRST_LEVEL, SECOND_LEVEL, THIRD_LEVEL, FOURTH_LEVEL] : [])
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z
@@ -135,7 +136,18 @@ export function buildKalakalA01(context = true): FurnishedModel {
     third.setSky(c.env, daylight)
     prepareRaycastGradually(third.group)
   }
-  if (context) whenIdle(() => (fitGround(), whenIdle(() => (fitFirst(), whenIdle(() => (fitSecond(), whenIdle(fitThird)))))))
+  // The fourth floor's (fourth/), the food hall, after the third.
+  let fourth: FourthFloor | undefined
+  const fitFourth = () => {
+    if (fourth || !context) return
+    fourth = buildFourthFloor(ctx, floors.get(FOURTH_LEVEL)!)
+    for (const [name, mat] of fourth.highlights) highlights.set(name, mat)
+    for (const { zone, part } of fourth.lamps) pool.adopt(zone, part)
+    fourth.link(pool)
+    fourth.setSky(c.env, daylight)
+    prepareRaycastGradually(fourth.group)
+  }
+  if (context) whenIdle(() => (fitGround(), whenIdle(() => (fitFirst(), whenIdle(() => (fitSecond(), whenIdle(() => (fitThird(), whenIdle(fitFourth)))))))))
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, A01_BASEMENT, SITE, highlights) : undefined
   // On foot from the road: up the entrance walk towards the drum's doors.
@@ -145,7 +157,7 @@ export function buildKalakalA01(context = true): FurnishedModel {
     bounds: { ...PLOT },
     zoneAt: (x, y, z) => {
       const below = basement?.zoneAt(y)
-      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? second?.zoneAt(x, y, z) ?? third?.zoneAt(x, y, z) ?? 'exterior')
+      return below && below !== 'exterior' ? below : (ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? second?.zoneAt(x, y, z) ?? third?.zoneAt(x, y, z) ?? fourth?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts).
@@ -161,6 +173,7 @@ export function buildKalakalA01(context = true): FurnishedModel {
     first?.setSky(c.env, day)
     second?.setSky(c.env, day)
     third?.setSky(c.env, day)
+    fourth?.setSky(c.env, day)
     for (const m of reflective) {
       m.envMap = day ? c.env.day : c.env.dusk
       m.envMapIntensity = day ? 0.9 : 0.45
@@ -182,8 +195,9 @@ export function buildKalakalA01(context = true): FurnishedModel {
       if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(FIRST_PREFIX)) fitFirst()
       if (v.walking || v.level === SECOND_LEVEL || v.room?.startsWith(SECOND_PREFIX)) fitSecond()
       if (v.walking || v.level === THIRD_LEVEL || v.room?.startsWith(THIRD_PREFIX)) fitThird()
+      if (v.walking || v.level === FOURTH_LEVEL || v.room?.startsWith(FOURTH_PREFIX)) fitFourth()
     },
     // For the render harness: build the ground floor now.
-    ...(context ? { fitGround: () => (fitGround(), ground), fitFirst: () => (fitFirst(), first), fitSecond: () => (fitSecond(), second), fitThird: () => (fitThird(), third) } : {}),
+    ...(context ? { fitGround: () => (fitGround(), ground), fitFirst: () => (fitFirst(), first), fitSecond: () => (fitSecond(), second), fitThird: () => (fitThird(), third), fitFourth: () => (fitFourth(), fourth) } : {}),
   }
 }

@@ -1042,7 +1042,7 @@ function kalakalA01(): Property {
     basementArea(a01Levels.B2, -2, [159, 119], 31,
       'The lower basement, reached by the ramp along the back wall and laid out like B1, with its green level band; where the ramps from the ground stand on B1, B2 has a lane and a row of parallel bays. The fire pump room is in the north-west corner.',
       ['Two-way ramp up to B1', 'Fire pump room', 'Two lifts and a stair to the drum lobby']),
-    ...a01PlannedRooms(plannedFloors, [0, 1, 2, 3]),
+    ...a01PlannedRooms(plannedFloors, [0, 1, 2, 3, 4]),
   ]
   /*
    * The ground floor's interior (kalakalA01/ground), fitted out and walkable: each room opens in
@@ -1274,13 +1274,81 @@ function kalakalA01(): Property {
       'The floor\'s cleaning store off the pantry: a mop sink, shelves of supplies, the trolley and a vacuum.',
       ['Mop sink', 'Supplies shelving'], ['Staff only']),
   )
+  /*
+   * The fourth floor's interior (kalakalA01/fourth): the food court, fitted as the Terranova Food
+   * Hall within the space plan made for it.
+   */
+  const fourth = plannedFloors.find((f) => f.level === 4)!
+  const a01Fourth = (name: string, key: string, [lengthM, widthM]: [number, number], description: string, specs: string[], amenities: string[]): Room => ({
+    id: id('room'), name, kind: 'room', meshName: `room_a01_4_${key}`, floorId: fourth.id,
+    dimensions: { length: Math.round(lengthM * 32.808) / 10, width: Math.round(widthM * 32.808) / 10, unit: 'ft' }, areaSqft: Math.round(lengthM * widthM * 10.7639), description, specs, amenities, media: [],
+  })
+  rooms.push(
+    a01Fourth('Lift Lobby (4-LL)', 'lift_lobby', [4.6, 3.2],
+      'Out of the lifts into the Terranova Food Hall: cream marble under a lit coffer, the bronze lift portals, the floor directory with every kitchen on its touch screen, open onto the dining and the window bar.',
+      ['Two passenger lifts', 'Touch-screen directory and wayfinding'], ['Lifts', 'Directory']),
+    a01Fourth('Sarhad Grill (4-01)', 'outlet_1', [7.05, 4.25],
+      'Frontier grills and breads: two clay tandoors and a curry line under a stainless canopy, tiled in oxblood; the pass with its heat lamps, a walnut-and-stone counter with its menu lit over it. Order at the counter and take a number.',
+      ['Two charcoal tandoors', 'Order & pay at the counter'], ['North Indian', 'Grills']),
+    a01Fourth('Kaveri Mess (4-02)', 'outlet_2', [7.0, 4.25],
+      'South Indian tiffin: dosas off a 1.7 m tawa, idli from a four-tier steamer, filter coffee from a brass urn, in a kitchen tiled in deep green.',
+      ['1.7 m dosa tawa, idli steamer', 'Order & pay at the counter'], ['South Indian', 'Vegetarian']),
+    a01Fourth("Nizam's Deg (4-03)", 'outlet_3', [7.0, 4.25],
+      'Hyderabadi dum biryani from copper degs sealed on a charcoal dum range, kebabs off the char grill, the degs opened at a navy-and-brass counter.',
+      ['Three copper degs on dum', 'Char grill'], ['Hyderabadi', 'Biryani']),
+    a01Fourth('Paper Lantern (4-04)', 'outlet_4', [7.0, 4.25],
+      'A pan-Asian kitchen round a three-burner wok range and a five-tier bamboo steamer, red lanterns hung over a black counter.',
+      ['Three-burner wok range', 'Dim sum steamers'], ['Pan-Asian', 'Wok & dim sum']),
+    a01Fourth('Ember & Crust (4-05)', 'outlet_5', [6.6, 4.25],
+      'Neapolitan-style pizza from a tiled wood-fired dome in ninety seconds, fresh pasta, a chilled topping rail and espresso at the counter.',
+      ['Wood-fired dome oven', 'Two-group espresso machine'], ['Italian', 'Pizza & pasta']),
+    a01Fourth('Service Concourse (4-SC)', 'concourse', [34.65, 1.9],
+      'The ordering frontage along the five kitchens, in dark terrazzo between brass lines, with the "now serving" screens hung over its edge; staff use it to the dishwash room, the dry store and the waste room.',
+      ['1.9 m clear', 'Two now-serving screens'], ['Ordering', 'Service route']),
+    a01Fourth('Dining Hall (4-DH)', 'dining_main', [16.35, 5.2],
+      'The common dining area: two high-backed teal velvet booths on the south glass, eight oak-and-stone four-tops, and a ten-seat communal oak table under brass ring pendants, oak slat rafts overhead.',
+      ['Seats 50', 'Power at the communal table'], ['Dining', 'Group seating']),
+    a01Fourth('Dining & Flexible Seating (4-DS)', 'dining_east', [11.7, 5.2],
+      'Three four-tops and four tables for two under an oak raft, and a lounge against the oak wall — a terracotta leather sofa and two velvet chairs round a low table.',
+      ['Seats 25', 'Lounge for 5'], ['Dining', 'Lounge']),
+    a01Fourth('Front Dining & Lounge (4-DF)', 'dining_front', [5.05, 5.35],
+      'The south-east corner of the glass: an L-shaped terracotta banquette with three tables, and a pair of lounge chairs by the drum\'s return.',
+      ['Seats 9 + 2 lounge', 'Views south and east'], ['Dining', 'Lounge']),
+    a01Fourth('Flexible Seating (4-FS)', 'dining_front_east', [5.6, 2.9],
+      'Beside the lifts: a green-stone bar on the road glass with six stools, and two tables for two.',
+      ['Seats 10', 'Power under the ledge'], ['Window bar']),
+    a01Fourth('Corridor (4-CR)', 'corridor', [10.45, 2.45],
+      'From the lifts to the dining in pale terrazzo with a brass line, the washrooms\' doors in travertine on one side and the water station on the other.',
+      ['2.45 m wide'], ['Circulation']),
+    a01Fourth('Water & Tray Return (4-WS)', 'water', [2.7, 2.2],
+      'Filtered still and sparkling water on tap with glasses, waste sorting, and the tray-return hatch straight into the dishwashing room.',
+      ['Still and sparkling taps', 'Tray-return hatch'], ['Drinking water', 'Tray return']),
+    a01Fourth('Dishwash (4-DW)', 'dishwash', [2.7, 3.0],
+      'The shared dishwashing room: a landing table under the hatch, a pre-rinse sink, a hood dishwasher whose hood lifts, a clean table and racks, white tile to two metres.',
+      ['Hood dishwasher, 60 racks/h', 'Pre-rinse spray'], ['Staff only']),
+    a01Fourth('Dry Store (4-ST)', 'storage', [3.35, 1.05],
+      'The shared dry store behind the lift shafts: five-tier steel shelving of sacks, tins, takeaway boxes, cups and napkins.',
+      ['Five-tier shelving'], ['Staff only']),
+    a01Fourth('Gents (4-WG)', 'gents', [4.35, 2.9],
+      'Book-matched marble to the ceiling, three walnut cubicles whose doors open, two urinals behind walnut screens, a quartz vanity with two basins under a backlit mirror, frosted glass to the road.',
+      ['3 WCs, 2 urinals, 2 basins'], ['Washroom']),
+    a01Fourth('Ladies (4-WL)', 'ladies', [4.4, 2.9],
+      'Marble to the ceiling, four walnut cubicles whose doors open, a quartz vanity with two basins under a backlit mirror, frosted glass to the road.',
+      ['4 WCs, 2 basins'], ['Washroom']),
+    a01Fourth('Waste Room (4-WR)', 'waste', [3.65, 5.2],
+      'Off the north end of the concourse: wheeled bins sorted wet, dry, recycling and glass, a chilled wet-waste store, the used-oil drum, a weighing platform and a wash-down point.',
+      ['Sorted at source, weighed per outlet', 'Chilled wet-waste store'], ['Staff only']),
+    a01Fourth('Electrical & Data Room (4-ED)', 'electrical', [3.65, 1.9],
+      'The floor\'s power and network: a sub-metered board for each part of the food hall, network racks on a UPS, cable ladders overhead.',
+      ['4 area DBs, smart sub-meters', '2 × 42U racks, UPS 10 kVA'], ['Restricted access']),
+  )
   return {
     id: 'p_kalakal_a01', slug: 'kalakal-a01', name: 'Terranova Square', type: 'commercial', location: 'Kallakal, NH-44',
     tagline: 'A proposed G+4 commercial office and food-court plan on Plot A-01',
     thumbnailUrl: placeholderImage('Terranova Square', 160, 800, 500),
     stats: [{ label: 'Plot', value: '3,022 sq yd' }, { label: 'Floors', value: 'B2 + G + 4 (proposed)' }, { label: 'Facing', value: 'East' }],
     description:
-      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked. The second floor is fitted out the same way for its own four tenants — a chartered accountants\' practice, a film studio with a screening room and edit bays, a developer\'s office with a masterplan model and boardroom, and a fashion house\'s showroom and atelier — with its own reception, meeting, stand-up discussion and conference rooms; the third floor is fitted out as Company A\'s head office (shown as Halcyon Group) — a reception before a backlit onyx wall, a boardroom, the managing director\'s and two executive cabins, a team room, finance, projects and operations, strategy and legal, and HR offices, washrooms and the company\'s own pantry; the fourth floor shows functional room allocation and circulation only.',
+      'Terranova Square, Plot A-01, is planned as a ground-floor entrance and shared-facilities level, two multi-tenant office floors, one dedicated floor for Company A, and a fourth-floor food court. The Company B floor has been removed. The existing exterior, footprint, glazed ramp drum, stair and lift core, plot circulation and site layout are retained. One upper level is a conceptual addition: the building structure, foundations, lifts, services, fire strategy, accessible routes, egress and permitted height have not been verified for G+4. The ground floor is designed and fitted out — a grand lobby and reception in the drum, Café Brew, a visitor lounge, security and speed gates, the office lift lobby, washrooms, a meeting room and boardroom, the building management office and the back of house — and can be walked. The first floor is designed and fitted out too — four tenant suites (an advocates\' practice, an architects\' studio, a wealth-advisory office and a software team), a shared reception, meeting, discussion and conference rooms, washrooms, the lift lobby with its directory, a pantry and break-out, and the service rooms — and can be walked. The second floor is fitted out the same way for its own four tenants — a chartered accountants\' practice, a film studio with a screening room and edit bays, a developer\'s office with a masterplan model and boardroom, and a fashion house\'s showroom and atelier — with its own reception, meeting, stand-up discussion and conference rooms; the third floor is fitted out as Company A\'s head office (shown as Halcyon Group) — a reception before a backlit onyx wall, a boardroom, the managing director\'s and two executive cabins, a team room, finance, projects and operations, strategy and legal, and HR offices, washrooms and the company\'s own pantry; and the fourth floor is fitted out as the Terranova Food Hall — five kitchens (Sarhad Grill, Kaveri Mess, Nizam\'s Deg, Paper Lantern and Ember & Crust) ordered from a concourse along their counters, about a hundred seats in booths, four-tops, a communal table, a corner banquette, a lounge and a window bar, a water station and tray return, the dishwashing room, a dry store, washrooms and a waste room.',
     highlights: {
       Plot: 'A-01 · 166′1″ × 165′5″ (3,022 sq yd)', Facing: 'East, onto the 250 ft HMDA road', Structure: 'Existing 2 basements + G+3; one upper floor proposed',
       'Proposed programme': 'Ground lobby · multi-tenant offices on 1–2 · Company A on 3 · food court on 4',

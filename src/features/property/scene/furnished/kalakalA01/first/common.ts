@@ -198,7 +198,7 @@ export interface Spot {
  * lifts, the directory and its sign beside it); `doors` gives that wall's other doors, `screen`
  * and `sign` where the directory and the wayfinding sign hang.
  */
-export function buildLiftLobby(a: FA, o: { doors?: [number, number][]; screen?: Spot; sign?: Spot } = {}) {
+export function buildLiftLobby(a: FA, o: { doors?: [number, number][]; screen?: Spot; sign?: Spot; facing?: boolean } = {}) {
   const { h, g, f, q } = a
   const y = a.fl
   const L = LIFT_LOBBY
@@ -232,15 +232,18 @@ export function buildLiftLobby(a: FA, o: { doors?: [number, number][]; screen?: 
   lining(a, f.walnut, 'x', LIFT.x0, LIFT.z0, ZG, 0, CEIL.gallery, -1, 0.02)
   lining(a, f.walnut, 'z', LIFT.z0, LIFT.x0 - 0.02, STAIR.x0, 0, CEIL.gallery, -1, 0.02)
   // The wall facing the lifts: travertine round its doors, the directory on it.
-  const gaps = (o.doors ?? [DOORS.ladies]).map(([u0, u1]) => [u0 - 0.06, u1 + 0.06] as [number, number]).sort((m, n) => m[0] - n[0])
-  let gu = XG
-  for (const [g0, g1] of gaps) {
-    lining(a, f.travertine, 'z', ZG, gu, g0, 0, CEIL.gallery, -1, 0.02)
-    lining(a, f.travertine, 'z', ZG, g0, g1, 2.3, CEIL.gallery, -1, 0.02)
-    gu = g1
+  // (The food-court floor has no wall there: the lobby opens onto its dining.)
+  if (o.facing !== false) {
+    const gaps = (o.doors ?? [DOORS.ladies]).map(([u0, u1]) => [u0 - 0.06, u1 + 0.06] as [number, number]).sort((m, n) => m[0] - n[0])
+    let gu = XG
+    for (const [g0, g1] of gaps) {
+      lining(a, f.travertine, 'z', ZG, gu, g0, 0, CEIL.gallery, -1, 0.02)
+      lining(a, f.travertine, 'z', ZG, g0, g1, 2.3, CEIL.gallery, -1, 0.02)
+      gu = g1
+    }
+    lining(a, f.travertine, 'z', ZG, gu, LIFT.x0, 0, CEIL.gallery, -1, 0.02)
+    skirt(a, f.bronze, 'z', ZG - 0.02, XG, LIFT.x0, -1, gaps)
   }
-  lining(a, f.travertine, 'z', ZG, gu, LIFT.x0, 0, CEIL.gallery, -1, 0.02)
-  skirt(a, f.bronze, 'z', ZG - 0.02, XG, LIFT.x0, -1, gaps)
   const screen = o.screen ?? { axis: 'z', face: ZG - 0.02, u: 13.85, n: -1 }
   buildDirectory(a, screen, o.sign ?? { ...screen, u: screen.u + 0.82 })
 
@@ -272,7 +275,7 @@ function buildDirectory(a: FA, at: Spot, signAt: Spot) {
   const d1 = Math.max(at.face, at.face + at.n * 0.08)
   const box = at.axis === 'z' ? box3(at.u - 0.33, y + 0.94, d0, at.u + 0.33, y + 2.06, d1) : box3(d0, y + 0.94, at.u - 0.33, d1, y + 2.06, at.u + 0.33)
   const P = a.lv.places
-  const dir = card(a, box, 'Floor Directory', `${a.lv.word} · Lift lobby`, P ? `Who is where on ${a.lv.company!.name}'s floor: its reception and boardroom, its departments, the pantry and the washrooms. Pick one to see the way, or tap a line of the sign beside it to go there.` : 'Who is on this floor and the way to them: the four suites, the shared reception and meeting rooms, the pantry and the washrooms. Pick a name to see the way, or tap a line of the sign beside it to go there.', ['32″ touch screen', 'Kept current by building management'], `${a.lv.tag}_directory`)
+  const dir = card(a, box, 'Floor Directory', `${a.lv.word} · Lift lobby`, P ? (a.lv.n === 4 ? `What is where in ${a.lv.company!.name}: its five kitchens, the dining hall, the water station and the washrooms. Pick one to see the way, or tap a line of the sign beside it to go there.` : `Who is where on ${a.lv.company!.name}'s floor: its reception and boardroom, its departments, the pantry and the washrooms. Pick one to see the way, or tap a line of the sign beside it to go there.`) : 'Who is on this floor and the way to them: the four suites, the shared reception and meeting rooms, the pantry and the washrooms. Pick a name to see the way, or tap a line of the sign beside it to go there.', ['32″ touch screen', 'Kept current by building management'], `${a.lv.tag}_directory`)
   const T = a.lv.tenants
   if (P) {
     dir.userData.info.choices = { label: 'Find', options: P.map((p) => `${p.num} · ${p.name}`) }
@@ -369,7 +372,7 @@ function buildLifts(a: FA) {
     h.box(btn, 0.035, 0.035, 0.012, a.x.plasticLight, 0, -0.035, 0.006)
     const car = card(a, box3(x0, y, c1, x1, y + 2.45, c0), `Lift ${i + 1}`, `${a.lv.word} · Passenger lift`, 'A 13-person machine-room-less lift with a walnut car, a bronze mirror and handrail, serving the ground floor to the fourth. Call it with the button beside the doors; inside, choose a floor.', ['13 persons / 1,000 kg', '1.75 m/s', 'G · 1 · 2 · 3 · 4'], `${a.lv.tag}_lift_${i}`)
     // Every floor but this one; the fitted ones are reached on the level rail.
-    const floors: [string, string, boolean][] = [['Ground floor', 'G', true], ['1st floor', '1', true], ['2nd floor', '2', true], ['3rd floor', '3', true], ['4th floor', '4', false]]
+    const floors: [string, string, boolean][] = [['Ground floor', 'G', true], ['1st floor', '1', true], ['2nd floor', '2', true], ['3rd floor', '3', true], ['4th floor', '4', true]]
     const others = floors.filter(([, n]) => n !== a.lv.num)
     car.userData.info.choices = { label: 'Floor', options: others.map(([name]) => name) }
     car.userData.info.action = {

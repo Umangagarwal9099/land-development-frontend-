@@ -299,7 +299,7 @@ const directory = (lv: Lv): Paint => (g, w, h) => {
   g.fillStyle = '#8d949b'
   g.font = `500 ${Math.round(w * 0.032)}px ${FONT}`
   g.fillText(lv.company ? `${lv.company.name} · Terranova Square` : 'Multi-tenant offices · Terranova Square', w * 0.08, h * 0.115)
-  const rows: [string, string, string][] = lv.places ? [...lv.places.map((p) => [p.num, p.name, '←'] as [string, string, string]), ['WC', 'Washrooms', '←']] : [
+  const rows: [string, string, string][] = lv.places ? [...lv.places.map((p) => [p.num, p.name, '←'] as [string, string, string]), ...(lv.places.some((p) => p.key === 'gents') ? [] : [['WC', 'Washrooms', '←'] as [string, string, string]])] : [
     ...lv.tenants.map((t) => [t.num, t.name.length > 16 ? t.name : `${t.name} · ${t.trade.split(' ')[0]}`, '←'] as [string, string, string]),
     [`${lv.num}-RC`, 'Reception & Waiting', '←'],
     [`${lv.num}-MR`, 'Meeting Room', '←'],
@@ -648,7 +648,7 @@ export function a01FirstFinishes(k: Kit, lighting: Lighting, lv: Lv) {
   }
   // A tenant's own signs and screens are painted only on its floor; elsewhere a plain stand-in.
   const none = std({ color: '#222222' })
-  const on = <M,>(n: 1 | 2 | 3, make: () => M): M => (lv.n === n ? make() : (none as M))
+  const on = <M,>(n: 1 | 2 | 3 | 4, make: () => M): M => (lv.n === n ? make() : (none as M))
   const l2 = lv.n === 2
   const l3 = lv.n === 3
   return {

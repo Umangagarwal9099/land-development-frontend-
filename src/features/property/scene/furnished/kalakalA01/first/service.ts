@@ -19,7 +19,7 @@ import { ALCOVE, CEIL, DOORS, ELECTRICAL, HOUSEKEEPING, NORTH, PANTRY, PASSAGE, 
  */
 
 /** A service room's linear battens, on its circuit. */
-function battens(a: FA, pts: [number, number][], ceil: number, along: 'x' | 'z' = 'x') {
+export function battens(a: FA, pts: [number, number][], ceil: number, along: 'x' | 'z' = 'x') {
   const { h, g } = a
   const y = a.fl + ceil
   for (const [lx, lz] of pts) {
@@ -194,6 +194,8 @@ export interface NorthStrip {
   housekeeping: [number, number]
   /** Who each of the four distribution boards serves. */
   boards?: string[]
+  /** Where the room's ceiling battens go, when the strip's split leaves the defaults outside it. */
+  lights?: [number, number][]
 }
 const STRIP: NorthStrip = { ze: ZE, electrical: DOORS.electrical, housekeeping: DOORS.housekeeping }
 
@@ -208,7 +210,7 @@ export function buildElectricalRoom(a: FA, ns: NorthStrip = STRIP) {
   const ez1 = STAIR.z0 - 0.1
   floorOf(a, p.epoxy, ...(ns === STRIP ? ELECTRICAL : [{ ...ELECTRICAL[0], z0: ns.ze }, ELECTRICAL[1]]))
   h.plate(g, [[ex0, ez0], [NORTH, ez0], [NORTH, ez1], [nx, ez1], [nx, kz], [ex0, kz]], [], y + C, p.concrete)
-  const bl: [number, number][] = ns === STRIP ? [[18.2, -6.0], [18.4, -3.3]] : [[18.2, -7.9], [18.2, -5.6], [18.4, -3.3]]
+  const bl: [number, number][] = ns.lights ?? (ns === STRIP ? [[18.2, -6.0], [18.4, -3.3]] : [[18.2, -7.9], [18.2, -5.6], [18.4, -3.3]])
   battens(a, bl, C)
   lamps(a, bl, C, 5, 8)
   facade(a, 'x', NORTH, ez0, ez1, C, -1)

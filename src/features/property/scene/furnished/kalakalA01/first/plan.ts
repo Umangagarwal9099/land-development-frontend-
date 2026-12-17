@@ -1,5 +1,5 @@
 import type { Point2 } from '../../../../../../api/types'
-import { BLOCK, DRUM, L1, L2, L3, SLAB, STAIR } from '../plan'
+import { BLOCK, DRUM, L1, L2, L3, L4, SLAB, STAIR } from '../plan'
 import { XAB, XG, XN, ZF, ZR1, type Op, type R } from '../ground/plan'
 
 /*
@@ -66,7 +66,7 @@ export interface Place {
   way: string
 }
 export interface Lv {
-  n: 1 | 2 | 3
+  n: 1 | 2 | 3 | 4
   /** For names: l1, l2. */
   tag: string
   /** For room codes (1-PN, 2-PN) and the lift indicator. */
@@ -81,7 +81,7 @@ export interface Lv {
   company?: { name: string; line: string }
   places?: Place[]
 }
-export const LEVELS: Record<1 | 2 | 3, Lv> = {
+export const LEVELS: Record<1 | 2 | 3 | 4, Lv> = {
   1: {
     n: 1, tag: 'l1', num: '1', word: 'Level 1', ord: 'First', fl: L1 + 0.065,
     tenants: [
@@ -114,6 +114,20 @@ export const LEVELS: Record<1 | 2 | 3, Lv> = {
       { num: '3-HR', name: 'HR & Administration', key: 'hr', way: 'through Strategy & Legal (3-DO); HR\'s door is at the back on its right — about 14 m.' },
       { num: '3-TR', name: 'Team Room', key: 'team_room', way: 'turn left and follow the corridor past the drum to the far end; it is on your right — about 30 m.' },
       { num: '3-PN', name: 'Pantry', key: 'pantry', way: 'turn left; take the passage on your left by the lift shafts and go to its end — about 9 m.' },
+    ],
+  },
+  4: {
+    n: 4, tag: 'l4', num: '4', word: 'Level 4', ord: 'Fourth', fl: L4 + 0.065, tenants: [],
+    company: { name: 'Terranova Food Hall', line: 'Five kitchens · one dining hall · about 100 seats' },
+    places: [
+      { num: '4-01', name: 'Sarhad Grill', key: 'outlet_1', way: 'turn left along the corridor and cross the dining hall to the kitchens on the far side; it is the last on the left — about 33 m.' },
+      { num: '4-02', name: 'Kaveri Mess', key: 'outlet_2', way: 'turn left, cross the dining hall to the kitchens; second from the far end — about 26 m.' },
+      { num: '4-03', name: "Nizam's Deg", key: 'outlet_3', way: 'turn left, cross the dining hall; the middle kitchen of the five — about 19 m.' },
+      { num: '4-04', name: 'Paper Lantern', key: 'outlet_4', way: 'turn left past the water station; the second kitchen across the hall — about 12 m.' },
+      { num: '4-05', name: 'Ember & Crust', key: 'outlet_5', way: 'turn left past the water station; the first kitchen across the hall, by the service doors — about 9 m.' },
+      { num: '4-DH', name: 'Dining Hall', key: 'dining_main', way: 'turn left along the corridor; the hall opens on your right — about 12 m.' },
+      { num: '4-WC', name: 'Washrooms', key: 'gents', way: 'turn left; the gents\' and ladies\' doors are on your left along the corridor — about 6 m.' },
+      { num: '4-WS', name: 'Water & Tray Return', key: 'water', way: 'turn left; the water station is on your right beside the lift shafts — about 3 m.' },
     ],
   },
 }
