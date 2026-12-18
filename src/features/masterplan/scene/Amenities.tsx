@@ -8,6 +8,7 @@ import { usePlotModel } from './usePlotModel'
 import { bounds, centroid } from '../../../lib/geometry'
 import { GOLD, IVORY } from '../../../lib/palette'
 import { groundMaterial, outdoorTextures } from '../../../stage/outdoor/textures'
+import { buildEntrance, ENTRANCE_FOOTPRINT } from './entrance/build'
 
 const TAP_TOLERANCE_PX = 8
 
@@ -96,7 +97,7 @@ function AmenityModel({ amenity, w, d, outdoor }: { amenity: Amenity; w: number;
     case 'sports':
       return <Courts w={w} d={d} />
     case 'entrance':
-      return <Gateway w={w} d={d} h={amenity.height || 6} />
+      return amenity.id === 'am_gate' ? <KallakalEntrance /> : <Gateway w={w} d={d} h={amenity.height || 6} />
     case 'utility':
       return <Utility w={w} d={d} h={amenity.height || 3} />
   }
@@ -209,6 +210,21 @@ function Courts({ w, d }: { w: number; d: number }) {
       <Box size={[w * 0.18, 4, 5]} pos={[0, 2, -d / 2 + 2.5]}>
         <Wall />
       </Box>
+    </group>
+  )
+}
+
+/**
+ * Kallakal's main gate, modelled from the architect's render (see entrance/build). Its frame looks
+ * out along +z; turned to look east down the HMDA road, its gate line where the amenity's
+ * footprint puts it.
+ */
+function KallakalEntrance() {
+  const root = useMemo(() => buildEntrance(), [])
+  const centre = (ENTRANCE_FOOTPRINT.z0 + ENTRANCE_FOOTPRINT.z1) / 2
+  return (
+    <group position-x={-centre} rotation-y={Math.PI / 2}>
+      <primitive object={root} />
     </group>
   )
 }

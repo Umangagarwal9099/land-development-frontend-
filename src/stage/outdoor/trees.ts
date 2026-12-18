@@ -110,7 +110,7 @@ export function treeMaterial() {
 /** A point in the texture's solid half, for bark and the inner mass. */
 const SOLID_UV: [number, number] = [0.5, 0.25]
 
-function solid(g: BufferGeometry, color: (p: Vector3) => Color) {
+export function solid(g: BufferGeometry, color: (p: Vector3) => Color) {
   const n = g.index ? g.toNonIndexed() : g
   const pos = n.getAttribute('position')
   const uv = new Float32Array(pos.count * 2)
@@ -128,7 +128,7 @@ function solid(g: BufferGeometry, color: (p: Vector3) => Color) {
 }
 
 /** A tapered cylinder from `a` to `b`. */
-function limb(a: Vector3, b: Vector3, r0: number, r1: number, segments = 6) {
+export function limb(a: Vector3, b: Vector3, r0: number, r1: number, segments = 6) {
   const dir = b.clone().sub(a)
   const g = new CylinderGeometry(r1, r0, dir.length(), segments, 1, true)
   g.translate(0, dir.length() / 2, 0)
@@ -137,7 +137,7 @@ function limb(a: Vector3, b: Vector3, r0: number, r1: number, segments = 6) {
   return solid(g, (p) => BARK.clone().multiplyScalar(0.7 + 0.04 * p.y))
 }
 
-interface CrownSpec {
+export interface CrownSpec {
   /** Ellipsoid the leaves fill: centre and radii. */
   centre: [number, number, number]
   radii: [number, number, number]
@@ -155,7 +155,7 @@ interface CrownSpec {
  * The crown: an opaque inner mass so it never reads as see-through, and cards scattered through
  * the outer shell of the ellipsoid, each facing a random way, with normals bent outward.
  */
-function crown(s: CrownSpec) {
+export function crown(s: CrownSpec) {
   const rand = rng(s.seed)
   const [cx, cy, cz] = s.centre
   const [rx, ry, rz] = s.radii
@@ -234,7 +234,7 @@ function crown(s: CrownSpec) {
   return parts
 }
 
-const join = (gs: BufferGeometry[]) => {
+export const join = (gs: BufferGeometry[]) => {
   const g = mergeGeometries(gs.map((p) => (p.index ? p.toNonIndexed() : p)))!
   gs.forEach((p) => p.dispose())
   g.computeBoundingSphere()

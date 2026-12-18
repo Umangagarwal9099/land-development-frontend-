@@ -17,14 +17,18 @@ interface Props {
   interactive: boolean
   /** Real asphalt and road paint, for the outdoor view. */
   outdoor?: boolean
+  /** Footprints built across the main avenue (its gate), where the median ends. Keep the array stable. */
+  stops?: Point2[][]
   onSelect: (road: Road) => void
 }
+
+const NO_STOPS: Point2[][] = []
 
 /** The highway, which the outdoor view marks out lane by lane itself. */
 const HIGHWAY_ID = 'road_hmda'
 
 /** Asphalt strips with dashed centre lines; each road is tappable for its name and width. */
-export function Roads({ roads, plots, selectedId, interactive, outdoor = false, onSelect }: Props) {
+export function Roads({ roads, plots, selectedId, interactive, outdoor = false, stops = NO_STOPS, onSelect }: Props) {
   const [hovered, setHovered] = useState<string | null>(null)
   useCursor(hovered !== null)
   const mainAvenue = roads.find((road) => road.id === 'road_avenue')
@@ -47,7 +51,7 @@ export function Roads({ roads, plots, selectedId, interactive, outdoor = false, 
         />
       ))}
       <LaneMarkings roads={marked} outdoor={outdoor} />
-      {mainAvenue && <RoadDividers road={mainAvenue} plots={plots} outdoor={outdoor} />}
+      {mainAvenue && <RoadDividers road={mainAvenue} plots={plots} stops={stops} outdoor={outdoor} />}
     </group>
   )
 }
@@ -72,7 +76,7 @@ function roundedRect(w: number, h: number, r: number) {
   return s
 }
 
-function RoadDividers({ road, plots, outdoor }: { road: Road; plots: Plot[]; outdoor: boolean }) {
+function RoadDividers({ road, plots, stops, outdoor }: { road: Road; plots: Plot[]; stops: Point2[][]; outdoor: boolean }) {
   const segments = useMemo(() => {
     const [a, b] = centreLine(road.polygon)
     const len = dist(a, b)
@@ -142,8 +146,21 @@ function RoadDividers({ road, plots, outdoor }: { road: Road; plots: Plot[]; out
         result.push({ x: a[0] + ux * t, z: a[1] + uz * t, angle, length: end - start })
       }
     }
-    return result
-  }, [road.polygon, plots])
+    // A median stops short of anything built across the road (the main gate, whose tower stands on
+    // the centre line): cut back to end a clear metre before the first footprint it would run into.
+    const blocks = stops.map((poly) => {
+      const ts = poly.map((p) => (p[0] - a[0]) * ux + (p[1] - a[1]) * uz)
+      return Math.min(...ts) - 1
+    })
+    return result.flatMap((seg) => {
+      const t = (seg.x - a[0]) * ux + (seg.z - a[1]) * uz
+      let [start, end] = [t - seg.length / 2, t + seg.length / 2]
+      for (const b of blocks) if (b > start && b < end) end = b
+      if (blocks.some((b) => b <= start)) return []
+      const mid = (start + end) / 2
+      return [{ x: a[0] + ux * mid, z: a[1] + uz * mid, angle: seg.angle, length: end - start }]
+    })
+  }, [road.polygon, plots, stops])
 
   return <group>{segments.filter((s) => s.length > DIVIDER_GAP + DIVIDER_WIDTH + 0.5).map((s, i) => <DividerSegment key={i} {...s} outdoor={outdoor} />)}</group>
 }

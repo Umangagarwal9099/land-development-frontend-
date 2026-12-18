@@ -34,6 +34,8 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
   const ambient = useStageStore((s) => s.ambient)
   // A real place on a clear day, in place of the scale model on its plinth.
   const outdoor = useStageStore((s) => s.outdoor)
+  // The avenue's median ends before the main gate, whose tower stands on its centre line.
+  const gateStops = useMemo(() => plan.amenities.filter((a) => a.kind === 'entrance' && a.height > 0).map((a) => a.polygon), [plan.amenities])
   const setSceneReady = useStageStore((s) => s.setSceneReady)
   const interactive = mode === 'explore'
 
@@ -103,7 +105,7 @@ export default function MasterPlanScene({ slug }: { slug: string }) {
         </>
       )}
 
-      <Roads roads={plan.roads} plots={plan.plots} selectedId={selectedRoad?.id ?? null} interactive={interactive} outdoor={outdoor} onSelect={(r) => select({ kind: 'road', id: r.id })} />
+      <Roads roads={plan.roads} plots={plan.plots} stops={gateStops} selectedId={selectedRoad?.id ?? null} interactive={interactive} outdoor={outdoor} onSelect={(r) => select({ kind: 'road', id: r.id })} />
 
       <mesh
         geometry={plotMesh.geometry}

@@ -201,7 +201,10 @@ function buildKalakal(): Pick<MasterPlan, 'plots' | 'roads' | 'amenities' | 'lan
     { id: 'am_park2', name: 'North Park', kind: 'garden', polygon: area(519, 681, 672.2, 708.25), height: 0,
       description: 'A strip of landscaped open space along the northern boundary, behind blocks L and M.',
       highlights: { Area: '1,252 sq yd', 'Plan ref.': 'Park Area-2' } },
-    { id: 'am_gate', name: 'Main Gate & Security Cabin', kind: 'entrance', polygon: area(2040, AVENUE_N, 2050, AVENUE_S), height: 0,
+    // The gate's modelled footprint (scene/entrance): its gate line 362 m east, where the avenue
+    // meets the road; the roof reaches 4.2 m inside it, the forecourt 12 m out, the hedges 11.8 m
+    // either side of the avenue's centre line.
+    { id: 'am_gate', name: 'Main Gate & Security Cabin', kind: 'entrance', polygon: rect(362 - 4.2, -11.8, 16.2, 23.6), height: 6.9,
       description: 'The single gated entry from the HMDA master plan road, with a security cabin at the head of the main avenue.',
       highlights: { Security: '24 × 7', Approach: '250 ft HMDA road' } },
     { id: 'am_stp_north', name: 'STP — North', kind: 'utility', polygon: area(346, 690, 451, 708.25), height: 0,
