@@ -2,14 +2,13 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
 import { Light, type Object3D } from 'three'
 import type { FurnishedDesign } from '../../../api/types'
-import { whenIdle } from '../../../lib/idle'
 import { prepareOnGpu } from '../../../lib/three'
-import { furnishedModel, type FurnishedModel } from '../../property/scene/furnished'
+import { buildFurnished, type FurnishedModel } from '../../property/scene/furnished'
 
 /**
- * A designed home's model for its plot, ready to draw: built in an idle moment of its own (never
- * several in one frame, so the landing screen's titles and the camera keep their frames), then
- * put on the GPU in the background, its finishes a few per frame and its shaders compiled in
+ * A designed home's model for its plot, ready to draw: built in an idle moment of its own, through
+ * the build queue (never several in one frame, so the landing screen's titles and the camera keep
+ * their frames), then put on the GPU in the background, its finishes a few per frame and its shaders compiled in
  * parallel. Until then the plot shows without it.
  */
 export function usePlotModel(design: FurnishedDesign): FurnishedModel | null {
@@ -20,9 +19,10 @@ export function usePlotModel(design: FurnishedDesign): FurnishedModel | null {
   const [ready, setReady] = useState<{ design: FurnishedDesign; model: FurnishedModel } | null>(null)
   useEffect(() => {
     let live = true
-    const cancel = whenIdle(() => {
+    // Through the build queue (see buildFurnished), ahead of any interior built for a later visit.
+    const job = buildFurnished(design, true, { priority: 1 })
+    void job.promise.then((m) => {
       if (!live) return
-      const m = furnishedModel(design, true)
       // The plan has hundreds of materials; the model's own point lights would cost every one of them.
       const lights: Object3D[] = []
       m.root.traverse((o) => o instanceof Light && lights.push(o))
@@ -35,7 +35,6 @@ export function usePlotModel(design: FurnishedDesign): FurnishedModel | null {
     })
     return () => {
       live = false
-      cancel()
     }
   }, [design, gl, camera, scene, invalidate])
   return ready?.design === design ? ready.model : null

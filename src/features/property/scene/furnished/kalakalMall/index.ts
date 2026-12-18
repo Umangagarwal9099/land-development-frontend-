@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { GOLD } from '../../../../../lib/palette'
+import { runSteps, type Steps } from '../../../../../lib/steps'
 import { Basement, openingsOf } from '../basement'
 import { Kit } from '../kit'
 import { LightPool, Lighting, type FurnishedModel, type LiftHost, type WalkArea } from '../shared'
@@ -40,6 +41,11 @@ const HOTSPOTS: Record<string, { y: number; height: number; zones: Zone[] }> = {
  * layout's road edge.
  */
 export function buildKalakalMall(context = true): FurnishedModel {
+  return runSteps(kalakalMallSteps(context))
+}
+
+/** The mall built in steps (see lib/steps): the shell, then the interior a floor and a shop at a time. */
+export function* kalakalMallSteps(context = true): Steps<FurnishedModel> {
   const root = new Group()
   root.name = 'kalakal_mall'
   const building = new Group()
@@ -56,7 +62,9 @@ export function buildKalakalMall(context = true): FurnishedModel {
   buildSkin(building, c)
   buildBuilding(ctx, building)
   // The interior, in the property view only (the master plan shows the shell lit from within).
-  const interior = context ? buildMallInterior(k, lighting, building) : undefined
+  yield
+  const interior = context ? yield* buildMallInterior(k, lighting, building) : undefined
+  yield
   buildSite(ctx, site)
   if (context) buildContext(ctx, site)
   else root.position.z = -PLAN_CENTRE_Z

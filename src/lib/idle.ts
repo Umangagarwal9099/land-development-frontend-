@@ -50,6 +50,9 @@ function next() {
   }
 }
 
+/** How long it has been since the visitor last touched the screen, a key or the wheel, in ms. */
+export const quietFor = () => performance.now() - (activeUntil - QUIET_MS)
+
 /** Queues `job` for an idle moment of its own; the returned function withdraws it if not yet run. */
 export function whenIdle(job: () => void): () => void {
   queue.push(job)

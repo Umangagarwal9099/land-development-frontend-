@@ -61,8 +61,13 @@ export function Amenities({ amenities, selectedId, interactive, outdoor = false,
 function AmenityDesign({ design, corner, at }: { design: FurnishedDesign; corner: [number, number]; at: [number, number] }) {
   const invalidate = useThree((s) => s.invalidate)
   const model = usePlotModel(design)
-  // Anyone looking at it on the plan may step inside next: build its full model while idle.
-  useEffect(() => prewarmFurnished(design), [design])
+  // Anyone exploring the plan may step inside next: build its full model, a step per idle moment
+  // (see buildFurnished). Not on the landing showcase, which only turns the plan: building every
+  // interior there held its thread for seconds and its memory for gigabytes, for visits not asked for.
+  const exploring = useStageStore((s) => s.mode === 'explore')
+  useEffect(() => {
+    if (exploring) prewarmFurnished(design)
+  }, [design, exploring])
   const daylight = useStageStore((s) => s.daylight)
   useEffect(() => {
     model?.setDaylight?.(daylight)

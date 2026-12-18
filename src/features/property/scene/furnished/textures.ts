@@ -16,21 +16,21 @@ export function rng(seed: number) {
 }
 
 /**
- * Paints a finish on a canvas.
+ * Paints a finish on a canvas, on the GPU.
  *
- * `readable` asks for the canvas to be kept in CPU memory (`willReadFrequently`), which is what a
- * relief map needs: it reads every pixel back, and reading a GPU-backed canvas stalls on a
- * readback each time. It is the wrong choice for everything else, because it also means Skia
- * rasterizes the painting on the CPU: of a mall's 985 finishes and 431 megapixels, five in six
- * are never read, and asking all of them to be readable spent about 12 s of a 32 s load
- * rasterizing in software (measured as CanvasRenderingContext2D::FinalizeFrame). So a colour
- * finish is painted on the GPU, and a relief gets a readable canvas of its own.
+ * Every canvas here is painted GPU-backed, relief sources included. `willReadFrequently` keeps a
+ * canvas in CPU memory so that reading it back is cheap, but it also makes Skia rasterize all of
+ * its painting in software: of a mall's 985 finishes and 431 megapixels, asking all of them to be
+ * readable spent about 12 s of a 32 s load rasterizing on the CPU. A relief map reads its source
+ * back exactly once, and that single readback from a GPU canvas was measured at 12 ms for 512²
+ * against 10 ms from a CPU one, while its painting ran three times faster (blurred painting, as
+ * the sculpted reliefs use, nine times). So nothing asks for it.
  */
-function canvas(w: number, h: number, paint: Paint, readable = false): HTMLCanvasElement {
+function canvas(w: number, h: number, paint: Paint): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  paint(c.getContext('2d', readable ? { willReadFrequently: true } : undefined)!, w, h)
+  paint(c.getContext('2d')!, w, h)
   return c
 }
 
@@ -395,7 +395,7 @@ export class TextureLibrary {
     let base = this.relief.get(name)
     if (!base) {
       const [w, h, paint] = PAINTERS[name]
-      base = this.makeNormal(canvas(w, h, paint, true))
+      base = this.makeNormal(canvas(w, h, paint))
       this.relief.set(name, base)
     }
     const clone = base.clone()
@@ -408,7 +408,7 @@ export class TextureLibrary {
     const key = `${name}@${w}x${h}`
     let source = this.relief.get(key)
     if (!source) {
-      source = this.makeNormal(canvas(w, h, paint, true))
+      source = this.makeNormal(canvas(w, h, paint))
       this.relief.set(key, source)
     }
     const clone = source.clone()
@@ -418,7 +418,8 @@ export class TextureLibrary {
 
   private makeNormal(source: HTMLCanvasElement): Texture {
     const { width, height } = source
-    const pixels = source.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, width, height).data
+    // Read back once: the canvas was painted on the GPU (see canvas()).
+    const pixels = source.getContext('2d')!.getImageData(0, 0, width, height).data
     // Luminance once per pixel into a flat pass, rather than four times over inside the gradient
     // loop (each neighbour was being weighted again for every pixel that looked at it).
     const n = width * height

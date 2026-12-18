@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three'
 import { GOLD } from '../../../../../lib/palette'
+import { runSteps, type Steps } from '../../../../../lib/steps'
 import { Kit } from '../kit'
 import { LightPool, Lighting, type FurnishedModel, type WalkArea } from '../shared'
 import { BATH3, BATH4, BATHROOM, BEDROOM, BEDROOM2, BEDROOM3, BEDROOM4, buildBalcony, buildFacade, buildShell, CARPORT, CAR_BACK, FACE, FFL, GFL, HALL, KITCHEN, LANDING, STAIR_HALL, STEPS, type Ctx } from './house'
@@ -79,6 +80,11 @@ const HOTSPOTS: Record<string, { y: number; height: number; zones: Zone[]; space
  * master plan, which draws its own roads, builds it without them.
  */
 export function buildKalakalD65(context = true): FurnishedModel {
+  return runSteps(kalakalD65Steps(context))
+}
+
+/** The house built in steps (see lib/steps), a room at a time: its furnished rooms are most of its cost. */
+export function* kalakalD65Steps(context = true): Steps<FurnishedModel> {
   const root = new Group()
   root.name = 'kalakal_d65'
   const site = new Group()
@@ -97,19 +103,33 @@ export function buildKalakalD65(context = true): FurnishedModel {
   lighting.glow(k.glow, 0.35)
 
   buildShell(ctx)
+  yield 0.07
   buildFacade(ctx)
+  yield 0.13
   buildBalcony(ctx)
+  yield 0.20
   buildKitchen(ctx)
+  yield 0.27
   buildBedroom(ctx)
+  yield 0.33
   buildBathroom(ctx)
+  yield 0.40
   buildLiving(ctx)
+  yield 0.47
   buildCirculation(ctx)
+  yield 0.53
   buildBedroom2(ctx)
+  yield 0.60
   buildBedroom3(ctx)
+  yield 0.67
   buildBathroom3(ctx)
+  yield 0.73
   buildBedroom4(ctx)
+  yield 0.80
   buildBathroom4(ctx)
+  yield 0.87
   buildPlot(ctx)
+  yield 0.93
   if (context) buildContext(ctx)
 
   const highlights = new Map<string, MeshBasicMaterial>()

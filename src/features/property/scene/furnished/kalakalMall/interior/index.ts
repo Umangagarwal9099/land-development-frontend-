@@ -1,5 +1,6 @@
 import { Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Camera, type Material, type MeshStandardMaterial, type Object3D } from 'three'
 import { GOLD } from '../../../../../../lib/palette'
+import type { Steps } from '../../../../../../lib/steps'
 import { Kit } from '../../kit'
 import { mergeStatic } from '../../optimize'
 import type { Lift } from '../../basement'
@@ -68,12 +69,14 @@ export interface MallInterior {
 
 const label = (level: number) => (level === 0 ? 'g' : String(level))
 
-export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D): MallInterior {
+export function* buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D): Steps<MallInterior> {
   const root = new Group()
   root.name = 'mall_interior'
   parent.add(root)
   const m = interiorMaterials(k, lighting)
+  yield
   const lux = luxuryMaterials(k, lighting, m.env)
+  yield
   const signs = new Signs(lighting)
   const floors: Group[] = []
   const es: FloorCtx[] = []
@@ -83,7 +86,7 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
   const shops: { zone: string; rects: [number, number, number, number][] }[][] = []
   const links: MallInterior['links'] = []
 
-  for (const plan of FLOORS) {
+  for (const [f, plan] of FLOORS.entries()) {
     const g = new Group()
     g.name = plan.level === 0 ? 'floor_G' : `floor_${plan.level}`
     root.add(g)
@@ -91,17 +94,20 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
     const e = floorCtx(new Kit(g, k), m, signs, lux, lighting, plan, g)
     es.push(e)
     buildFloor(e)
-    fitFloor(e)
+    yield (f + 0.15) / (FLOORS.length + 1)
+    yield* fitFloor(e)
     e.shade.build(e.k, g)
     hotspots.push(unitHotspots(e, highlights))
     washrooms.push(washroomRects(e))
     const zones = shopZones(e)
     shops.push(zones)
     for (const z of zones) links.push({ zone: z.zone, other: `mall_${label(plan.level)}`, at: new Vector3(...z.door) })
+    yield (f + 1) / (FLOORS.length + 1)
   }
 
   const core = buildCore(k, lighting, floors, es)
   root.add(core.cars)
+  yield
 
   // The escalators, each in the floor it rises from; the handrails share a material per direction.
   const rails = { up: m.handrail(1), down: m.handrail(1) }
@@ -128,6 +134,7 @@ export function buildMallInterior(k: Kit, lighting: Lighting, parent: Object3D):
       if ((o as Mesh).isMesh && mat && !Array.isArray(mat) && mat.transparent) mat.userData.mergeable = true
     })
     mergeStatic(g, LIVE, DETAIL)
+    yield
     const d: Object3D[] = []
     // The floor's own merged group is the last child mergeStatic added (baked parts have their own).
     const statics = g.children[g.children.length - 1]

@@ -4,10 +4,12 @@ import type { Object3D, PerspectiveCamera } from 'three'
 import type { FurnishedDesign, Room } from '../../../api/types'
 import { disposeObject, prepareOnGpu } from '../../../lib/three'
 import { DetailLod } from './furnished/detail'
+import { TransmissionLod } from './furnished/transmission'
+import { openablesEpoch } from './openables'
 import { useStageStore } from '../../../store/stage'
 import { useViewerStore } from '../../../store/viewer'
 import { useWalkStore } from '../../../store/walk'
-import { furnishedModel, isBuilt, isCached, type FurnishedModel as Model } from './furnished'
+import { buildFurnished, furnishedModel, isBuilt, isCached, type FurnishedModel as Model } from './furnished'
 import { stepCircuits } from './furnished/kalakalD65/fixtures'
 import { WalkController } from './walk/WalkController'
 
@@ -45,22 +47,34 @@ function useBuiltModel(design: FurnishedDesign): Model | null {
   const model = built?.design === design ? built.model : null
   useEffect(() => {
     if (model) return
+    let live = true
+    let release = () => {}
     setLoading({ label: 'Building the model', progress: 0.02 })
+    // Started once the loader has painted. A stepped design (the mall) is built in slices that
+    // hand the thread back, so the loader keeps turning and shows how far the build has come.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         const t0 = performance.now()
-        const m = furnishedModel(design)
-        const t1 = performance.now()
-        setBuilt({ design, model: m })
-        if (import.meta.env.DEV) {
-          const t2 = performance.now()
-          ;(window as unknown as { __builtAt: number }).__builtAt = t2
-          queueMicrotask(() => console.log(`[perf] furnishedModel ${Math.round(t1 - t0)} ms | setBuilt call ${Math.round(t2 - t1)} ms | microtask at +${Math.round(performance.now() - t2)} ms`))
-          setTimeout(() => console.log(`[perf] next task at +${Math.round(performance.now() - t2)} ms`), 0)
-        }
+        const job = buildFurnished(design, false, {
+          onProgress: (f) => live && f < 1 && setLoading({ label: 'Building the model', progress: 0.02 + 0.26 * f }),
+        })
+        release = job.release
+        void job.promise.then((m) => {
+          if (!live) return
+          if (import.meta.env.DEV) {
+            ;(window as unknown as { __builtAt: number }).__builtAt = performance.now()
+            console.log(`[perf] furnishedModel ${Math.round(performance.now() - t0)} ms`)
+          }
+          setBuilt({ design, model: m })
+        })
       })
     })
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      live = false
+      cancelAnimationFrame(frame)
+      // Left before it was ready: an optimised design finishes in idle time and is kept.
+      release()
+    }
   }, [design, model, setLoading])
   return model
 }
@@ -110,6 +124,16 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
   // Fine detail is drawn only while it would cover a pixel or more (see DetailLod). Rebuilt
   // whenever the model gains parts (a basement built, a floor's fittings arriving).
   const detail = useRef<DetailLod | null>(null)
+  // Refracting glass at full fidelity only near the camera (see TransmissionLod). Looked for
+  // again whenever the model gains parts (a hotel floor fitted lazily bumps the openables epoch).
+  const glass = useRef<{ lod: TransmissionLod; epoch: number } | null>(null)
+  useEffect(() => {
+    glass.current = { lod: new TransmissionLod(model.root), epoch: openablesEpoch }
+    return () => {
+      glass.current?.lod.dispose()
+      glass.current = null
+    }
+  }, [model])
 
   // Light the room being viewed (or the exterior), from the model's light pool.
   const walkingNow = useWalkStore((s) => s.active)
@@ -127,6 +151,14 @@ function Furnished({ design, model, selectedMesh, hoveredMesh = null, roomView =
     // a zoom crosses the threshold on some part almost every frame.
     const lod = detail.current
     if (lod && lod.frame(state.camera as PerspectiveCamera, state.size.height * state.viewport.dpr)) state.invalidate()
+    const g = glass.current
+    if (g) {
+      if (g.epoch !== openablesEpoch) {
+        g.lod.dispose()
+        glass.current = { lod: new TransmissionLod(model.root), epoch: openablesEpoch }
+      }
+      if (glass.current!.lod.frame(state.camera)) state.invalidate()
+    }
     // Light switches fade their circuits over a few frames; keep frames coming until they settle.
     if (stepCircuits(delta)) state.invalidate()
     model.syncLights?.()

@@ -69,6 +69,12 @@ export function ModelRoot({ property, site, interactive, onReady }: { property: 
   const [hoveredOpenable, setHoveredOpenable] = useState<{ node: Object3D; box: Box3 } | null>(null)
   // A brief highlight on the object just tapped, so touch users see what they operated.
   const [tapped, setTapped] = useState<{ box: Box3; key: number } | null>(null)
+  // A walk starts with nothing hovered: its pointer moves no longer reach the hover handlers.
+  useEffect(() => {
+    if (!walking) return
+    setHovered(null)
+    setHoveredOpenable(null)
+  }, [walking])
   useCursor(hovered !== null || hoveredOpenable !== null)
 
   useEffect(() => {
@@ -238,11 +244,19 @@ export function ModelRoot({ property, site, interactive, onReady }: { property: 
     <group
       ref={setRoot}
       onClick={handleClick}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={() => {
-        setHovered(null)
-        setHoveredOpenable(null)
-      }}
+      // Walking, hover does nothing (see handlePointerMove), yet with a handler attached the whole
+      // model is raycast on every pointer move: each frame of a drag to look around the mall was
+      // paying for it. So the hover handlers come off for the walk (and the hover is cleared as it
+      // starts, below); a click still reaches handleClick, which walks away from it on its own.
+      onPointerMove={walking ? undefined : handlePointerMove}
+      onPointerLeave={
+        walking
+          ? undefined
+          : () => {
+              setHovered(null)
+              setHoveredOpenable(null)
+            }
+      }
       onPointerMissed={(e) => picking && e.type === 'click' && selectRoom(null)}
     >
       {property.model.kind === 'gltf' ? (

@@ -1,3 +1,4 @@
+import type { Steps } from '../../../../../../../lib/steps'
 import type { FloorCtx } from '../shell'
 import { DINING, type Unit } from '../units'
 import { buildDior } from './dior'
@@ -37,11 +38,19 @@ import { buildGelateria, buildJuiceBar, buildTiffinRoom } from './parlour'
  * shell would otherwise mark out, inside the same walls and with its entrance in the same opening.
  */
 
-export function fitShops(e: FloorCtx) {
+/**
+ * Fits the floor's shops one at a time, pausing after each (see lib/steps): a fit-out is one of
+ * the costliest parts of building the mall, and a pause between two of them lets the thread go.
+ */
+export function* fitShops(e: FloorCtx): Steps<void> {
   // The food court is one fit-out across many units: one circuit, one light zone, one tray.
   const food = e.plan.units.filter((u) => u.fitout === 'food')
-  if (food.length) buildFoodCourt(e, food)
+  if (food.length) {
+    buildFoodCourt(e, food)
+    yield
+  }
   for (const u of e.plan.units) {
+    if (!u.fitout || u.fitout === 'food') continue
     if (u.fitout === 'dior') buildDior(e, u)
     else if (u.fitout === 'prada') buildPrada(e, u)
     else if (u.fitout === 'starbucks') buildStarbucks(e, u)
@@ -74,6 +83,7 @@ export function fitShops(e: FloorCtx) {
     else if (u.fitout === 'gelato') buildGelateria(e, u)
     else if (u.fitout === 'juice') buildJuiceBar(e, u)
     else if (u.fitout === 'snacks') buildTiffinRoom(e, u)
+    yield
   }
 }
 

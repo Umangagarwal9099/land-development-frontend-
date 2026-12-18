@@ -49,6 +49,9 @@ export function stepCircuits(delta: number) {
     // An ease-in-out curve on the level reads as a lamp warming up or dying away.
     const k = c.level * c.level * (3 - 2 * c.level)
     for (const l of c.lights) {
+      // A lamp added to the circuit after it was last switched (a switch fitted before its lamps)
+      // has no remembered brightness yet; without one its intensity would become NaN — black.
+      l.userData.full ??= l.intensity
       l.userData.off = k === 0
       l.userData.level = k
       l.intensity = (l.userData.full as number) * k

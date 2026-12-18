@@ -284,110 +284,118 @@ export function WalkController({
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1)
     const { walker, collider, targets, rig, leaves } = session
-    // The lifts run first: a walker in a car rides it, and the camera with them.
-    if (lifts) {
-      const y0 = walker.position.y
-      lifts.tick(delta, walker.position)
-      const rode = walker.position.y - y0
-      if (rode) rig.carry(rode)
-    }
-    setListener(walker.position)
-    const k = keys.current
-    const held = (...codes: string[]) => (codes.some((c) => k.has(c)) ? 1 : 0)
-    const right = MathUtils.clamp(held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + walkInput.moveX, -1, 1)
-    const forward = MathUtils.clamp(held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + walkInput.moveY, -1, 1)
+    // Every part's place in the world, taken once for this frame's questions (see Collider.beginFrame).
     const third = useWalkStore.getState().view === 'third'
-    rig.steer(delta, walker, right, forward, third)
-    walker.step(delta, right, forward, walkInput.jump)
-    walkInput.jump = false
-
-    const p = walker.position
-    const speed = Math.hypot(walker.velocity.x, walker.velocity.z)
-
-    // The body faces the way it walks; backing up, it keeps facing away from its direction of travel.
-    const heading = speed > 0.15 ? Math.atan2(-walker.velocity.x, -walker.velocity.z) : walker.yaw
-    const back = forward < -0.1 && Math.abs(right) < 0.5
-    // Reaching for something, the body turns to face it.
-    const reachAt = character.current?.reachTarget
-    const aim = reachAt && speed < 0.3 ? Math.atan2(-(reachAt.x - p.x), -(reachAt.z - p.z)) : back ? walker.yaw : heading
-    const turnBy = MathUtils.euclideanModulo(aim - facing.current + Math.PI, Math.PI * 2) - Math.PI
-    facing.current += turnBy * (1 - Math.exp(-10 * delta))
-    const turnRate = Math.abs(MathUtils.euclideanModulo(walker.yaw - lastYaw.current + Math.PI, Math.PI * 2) - Math.PI) / Math.max(delta, 1e-3)
-    lastYaw.current = walker.yaw
-
-    const figure = character.current
-    if (figure) {
-      figure.root.position.copy(p)
-      figure.root.rotation.y = facing.current
-      figure.update({
-        speed: back ? -speed : speed,
-        turning: speed < 0.1 ? MathUtils.clamp(turnRate / 2 + Math.abs(turnBy) * 2, 0, 1) : 0,
-        delta,
-        ground: (x, z) => walker.groundAt(x, z, p.y),
-      })
-    }
-
-    // The camera, with only a trace of head movement.
-    const gait = figure?.gait ?? { phase: 0, amount: 0 }
-    const bob = Math.cos(gait.phase * 2) * 0.012 * gait.amount
-    const sway = Math.sin(gait.phase) * 0.006 * gait.amount
-    rig.update(delta, walker, third, bob, sway, camera)
-    // Too close to see him properly, the lens would be inside his head: the view passes to his eyes.
-    if (figure) figure.root.visible = third && rig.standoff > 0.55
-
-    // What's in reach, a few times a second.
-    sense.current -= delta
-    if (sense.current <= 0) {
-      sense.current = 0.12
-      const eye = v.set(p.x, p.y + EYE, p.z)
-      const look = rig.look
-      let best: Object3D | null = null
-      const candidates: { node: Object3D; d: number; score: number; x: number; y: number; z: number }[] = []
-      for (const { node, front } of targets) {
-        const m = front.matrixWorld.elements
-        const g = (front as { geometry?: { boundingSphere?: { center: Vector3 } | null; computeBoundingSphere: () => void } }).geometry
-        if (g && !g.boundingSphere) g.computeBoundingSphere()
-        const c = g?.boundingSphere?.center
-        const lx = c?.x ?? 0
-        const ly = c?.y ?? 0
-        const lz = c?.z ?? 0
-        const x = m[0] * lx + m[4] * ly + m[8] * lz + m[12]
-        const y = m[1] * lx + m[5] * ly + m[9] * lz + m[13]
-        const z = m[2] * lx + m[6] * ly + m[10] * lz + m[14]
-        const dx = x - eye.x
-        const dy = y - eye.y
-        const dz = z - eye.z
-        const d = Math.hypot(dx, dy, dz)
-        if (d > REACH) continue
-        if (flatTo(dx, dz) > ARM) continue
-        const flat = Math.hypot(dx, dz)
-        const dot3 = (dx * look.x + dy * look.y + dz * look.z) / Math.max(d, 1e-3)
-        const lookFlat = Math.hypot(look.x, look.z)
-        const dotFlat = (dx * look.x + dz * look.z) / Math.max(flat * lookFlat, 1e-3)
-        // In front of the walker, or looked straight at: an overhead fan needs looking up to.
-        if (!(dot3 > 0.55 || (dotFlat > 0.6 && !isSpinner(node.name)))) continue
-        candidates.push({ node, d, score: d - dot3 * 0.9, x, y, z })
+    collider.beginFrame()
+    try {
+      // The lifts run first: a walker in a car rides it, and the camera with them.
+      if (lifts) {
+        const y0 = walker.position.y
+        lifts.tick(delta, walker.position)
+        // A lift moves its car (and brings its matrices up to date): take the places again.
+        collider.beginFrame()
+        const rode = walker.position.y - y0
+        if (rode) rig.carry(rode)
       }
-      candidates.sort((a, b) => a.score - b.score)
-      for (const c of candidates.slice(0, 4)) {
-        ray.origin.copy(eye)
-        ray.direction.set(c.x - eye.x, c.y - eye.y, c.z - eye.z).normalize()
-        // Only what can be reached: nothing solid between the walker and it but itself.
-        if (collider.raycast(ray, c.d - 0.08, c.node) < c.d - 0.12) continue
-        best = c.node
-        break
-      }
-      nearest.current = best
-      const prompt = best ? describe(best) : null
-      const store = useWalkStore.getState()
-      if (prompt?.verb !== store.prompt?.verb || prompt?.label !== store.prompt?.label) store.setPrompt(prompt)
+      setListener(walker.position)
+      const k = keys.current
+      const held = (...codes: string[]) => (codes.some((c) => k.has(c)) ? 1 : 0)
+      const right = MathUtils.clamp(held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + walkInput.moveX, -1, 1)
+      const forward = MathUtils.clamp(held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + walkInput.moveY, -1, 1)
+      rig.steer(delta, walker, right, forward, third)
+      walker.step(delta, right, forward, walkInput.jump)
+      walkInput.jump = false
 
-      const zone = area.zoneAt(p.x, p.y, p.z)
-      if (zone !== currentZone.current) {
-        currentZone.current = zone
-        setZone(zone)
-        useWalkStore.getState().setRoom(rooms.get(zone) ?? null)
+      const p = walker.position
+      const speed = Math.hypot(walker.velocity.x, walker.velocity.z)
+
+      // The body faces the way it walks; backing up, it keeps facing away from its direction of travel.
+      const heading = speed > 0.15 ? Math.atan2(-walker.velocity.x, -walker.velocity.z) : walker.yaw
+      const back = forward < -0.1 && Math.abs(right) < 0.5
+      // Reaching for something, the body turns to face it.
+      const reachAt = character.current?.reachTarget
+      const aim = reachAt && speed < 0.3 ? Math.atan2(-(reachAt.x - p.x), -(reachAt.z - p.z)) : back ? walker.yaw : heading
+      const turnBy = MathUtils.euclideanModulo(aim - facing.current + Math.PI, Math.PI * 2) - Math.PI
+      facing.current += turnBy * (1 - Math.exp(-10 * delta))
+      const turnRate = Math.abs(MathUtils.euclideanModulo(walker.yaw - lastYaw.current + Math.PI, Math.PI * 2) - Math.PI) / Math.max(delta, 1e-3)
+      lastYaw.current = walker.yaw
+
+      const figure = character.current
+      if (figure) {
+        figure.root.position.copy(p)
+        figure.root.rotation.y = facing.current
+        figure.update({
+          speed: back ? -speed : speed,
+          turning: speed < 0.1 ? MathUtils.clamp(turnRate / 2 + Math.abs(turnBy) * 2, 0, 1) : 0,
+          delta,
+          ground: (x, z) => walker.groundAt(x, z, p.y),
+        })
       }
+
+      // The camera, with only a trace of head movement.
+      const gait = figure?.gait ?? { phase: 0, amount: 0 }
+      const bob = Math.cos(gait.phase * 2) * 0.012 * gait.amount
+      const sway = Math.sin(gait.phase) * 0.006 * gait.amount
+      rig.update(delta, walker, third, bob, sway, camera)
+      // Too close to see him properly, the lens would be inside his head: the view passes to his eyes.
+      if (figure) figure.root.visible = third && rig.standoff > 0.55
+
+      // What's in reach, a few times a second.
+      sense.current -= delta
+      if (sense.current <= 0) {
+        sense.current = 0.12
+        const eye = v.set(p.x, p.y + EYE, p.z)
+        const look = rig.look
+        let best: Object3D | null = null
+        const candidates: { node: Object3D; d: number; score: number; x: number; y: number; z: number }[] = []
+        for (const { node, front } of targets) {
+          const m = front.matrixWorld.elements
+          const g = (front as { geometry?: { boundingSphere?: { center: Vector3 } | null; computeBoundingSphere: () => void } }).geometry
+          if (g && !g.boundingSphere) g.computeBoundingSphere()
+          const c = g?.boundingSphere?.center
+          const lx = c?.x ?? 0
+          const ly = c?.y ?? 0
+          const lz = c?.z ?? 0
+          const x = m[0] * lx + m[4] * ly + m[8] * lz + m[12]
+          const y = m[1] * lx + m[5] * ly + m[9] * lz + m[13]
+          const z = m[2] * lx + m[6] * ly + m[10] * lz + m[14]
+          const dx = x - eye.x
+          const dy = y - eye.y
+          const dz = z - eye.z
+          const d = Math.hypot(dx, dy, dz)
+          if (d > REACH) continue
+          if (flatTo(dx, dz) > ARM) continue
+          const flat = Math.hypot(dx, dz)
+          const dot3 = (dx * look.x + dy * look.y + dz * look.z) / Math.max(d, 1e-3)
+          const lookFlat = Math.hypot(look.x, look.z)
+          const dotFlat = (dx * look.x + dz * look.z) / Math.max(flat * lookFlat, 1e-3)
+          // In front of the walker, or looked straight at: an overhead fan needs looking up to.
+          if (!(dot3 > 0.55 || (dotFlat > 0.6 && !isSpinner(node.name)))) continue
+          candidates.push({ node, d, score: d - dot3 * 0.9, x, y, z })
+        }
+        candidates.sort((a, b) => a.score - b.score)
+        for (const c of candidates.slice(0, 4)) {
+          ray.origin.copy(eye)
+          ray.direction.set(c.x - eye.x, c.y - eye.y, c.z - eye.z).normalize()
+          // Only what can be reached: nothing solid between the walker and it but itself.
+          if (collider.raycast(ray, c.d - 0.08, c.node) < c.d - 0.12) continue
+          best = c.node
+          break
+        }
+        nearest.current = best
+        const prompt = best ? describe(best) : null
+        const store = useWalkStore.getState()
+        if (prompt?.verb !== store.prompt?.verb || prompt?.label !== store.prompt?.label) store.setPrompt(prompt)
+
+        const zone = area.zoneAt(p.x, p.y, p.z)
+        if (zone !== currentZone.current) {
+          currentZone.current = zone
+          setZone(zone)
+          useWalkStore.getState().setRoom(rooms.get(zone) ?? null)
+        }
+      }
+    } finally {
+      collider.endFrame()
     }
 
     // The entrance doors slide open as the walker comes near, and close behind.

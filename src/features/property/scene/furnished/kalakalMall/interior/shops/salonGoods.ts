@@ -134,7 +134,9 @@ export function relief(_sm: SalonMaterials, r: Relief, mat: MeshStandardMaterial
   const cv = document.createElement('canvas')
   cv.width = W
   cv.height = H
-  const g = cv.getContext('2d', { willReadFrequently: true })!
+  // GPU-backed: the height field is drawn with blurred strokes and a final blur, which Skia runs
+  // about nine times faster on the GPU than in software, and it is read back only once, below.
+  const g = cv.getContext('2d')!
   g.fillStyle = '#000'
   g.fillRect(0, 0, W, H)
   r.paint(g, r.ppm, W, H)

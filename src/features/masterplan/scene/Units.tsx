@@ -148,8 +148,13 @@ function DesignUnit({ plot, design, interactive, onSelect, onHover }: Omit<Units
   const invalidate = useThree((s) => s.invalidate)
   const model = usePlotModel(design)
   useEffect(() => () => void (model && !isCached(design) && disposeObject(model.root)), [model, design])
-  // Anyone looking at this home on the plan may step inside next: build its full model while idle.
-  useEffect(() => prewarmFurnished(design), [design])
+  // Anyone exploring the plan may step inside next: build its full model, a step per idle moment
+  // (see buildFurnished). Not on the landing showcase, which only turns the plan: building every
+  // interior there held its thread for seconds and its memory for gigabytes, for visits not asked for.
+  const exploring = useStageStore((s) => s.mode === 'explore')
+  useEffect(() => {
+    if (exploring) prewarmFurnished(design)
+  }, [design, exploring])
 
   const daylight = useStageStore((s) => s.daylight)
   useEffect(() => {

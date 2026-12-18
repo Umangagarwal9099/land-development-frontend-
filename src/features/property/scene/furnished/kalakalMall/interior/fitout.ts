@@ -1,3 +1,4 @@
+import type { Steps } from '../../../../../../lib/steps'
 import { RingGeometry, Group, Mesh, TorusGeometry, type Material, type Object3D } from 'three'
 import { alabasterPendants, liftWall, onyxWall, rampWall, waterNiche } from './architecture'
 import { arcLamp, channelSofa, clubChair, coffeeTable, curvedSofa, pillTable, plinthTable, rug, sectional, wingChair } from './furniture'
@@ -49,7 +50,7 @@ function hangingSign(e: FloorCtx, p: Object3D, x: number, z: number, yaw: number
 /** Where each floor's second drinking-water niche stands, with the way it faces. */
 const WATER: Record<number, [number, number, number]> = { 0: [12.2, -3.33, 0], 1: [12.2, -3.33, 0], 2: [12.2, -3.33, 0], 3: [-17.92, 7.5, PI / 2], 4: [17.92, -5.6, -PI / 2] }
 
-export function fitFloor(e: FloorCtx) {
+export function* fitFloor(e: FloorCtx): Steps<void> {
   const g = e.g
   luxuryWashrooms(e, g)
   waterNiche(e, g, -11.6, ZSC0 + 0.08, 0)
@@ -59,6 +60,7 @@ export function fitFloor(e: FloorCtx) {
   alabasterPendants(e)
   hangingSign(e, g, -5.1, -1.0, 0, ['LIFTS · WASHROOMS', 'Straight ahead'])
   hangingSign(e, g, -5.1, -16.9, PI / 2, ['WASHROOMS', 'Ladies · Gents · Accessible'])
+  yield
   switch (e.level) {
     case 0:
       ground(e)
@@ -69,15 +71,18 @@ export function fitFloor(e: FloorCtx) {
       break
     case 3:
       gamingHall(e)
+      yield
       familyLounge(e)
       break
     case 4:
       foodCourt(e)
+      yield
       cinema(e)
       break
   }
-  // The fitted shops, on whichever floor they are.
-  fitShops(e)
+  yield
+  // The fitted shops, on whichever floor they are, one at a time.
+  yield* fitShops(e)
 }
 
 /**

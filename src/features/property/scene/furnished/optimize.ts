@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, Group, Mesh, type BufferGeometry, type Euler, type Material, type Object3D, type Texture, type Vector2 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, type Euler, type Material, type Object3D, type Texture, type Vector2 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh'
 import { whenIdle } from '../../../../lib/idle'
@@ -15,6 +15,32 @@ import { whenIdle } from '../../../../lib/idle'
 const LIVE = /^(door_|drawer_|switch_|spin_|room_|amenity_|floor_|roof$|void_|autoleaf_|liftcar_|liftdoor_|button_|info_|goto_)/
 
 const KEEP = ['position', 'normal', 'uv', 'color'] as const
+
+/**
+ * A copy of the attributes a merge keeps (KEEP), with the index, draw range and name.
+ *
+ * Not `geometry.clone()`: that is `new this.constructor().copy(this)`, and for a parametric
+ * geometry the constructor first generates its default shape — a 32 × 16 sphere, a 64-segment
+ * tube, an extruded square — only for `copy` to throw it away. Over a mall's tens of thousands of
+ * parts that was about two seconds of its build. An interleaved geometry (none is built in code)
+ * keeps the old path, so it is de-interleaved exactly as before.
+ */
+function keptCopy(src: BufferGeometry): BufferGeometry {
+  if (Object.values(src.attributes).some((a) => (a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) {
+    const g = src.clone()
+    for (const name of Object.keys(g.attributes)) if (!(KEEP as readonly string[]).includes(name)) g.deleteAttribute(name)
+    return g
+  }
+  const g = new BufferGeometry()
+  g.name = src.name
+  for (const name of KEEP) {
+    const a = src.getAttribute(name)
+    if (a) g.setAttribute(name, (a as BufferAttribute).clone())
+  }
+  if (src.index) g.setIndex(src.index.clone())
+  g.setDrawRange(src.drawRange.start, src.drawRange.count)
+  return g
+}
 
 /** No tint, for a pooled part whose material had no colour of its own. */
 const WHITE = new Color(1, 1, 1)
@@ -141,8 +167,11 @@ export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
     // Transparent pieces normally stay separate so they sort; small ones that never overlap (glassware
     // standing on shelves and tables) opt in with `userData.mergeable` and merge like the rest.
     if ((material.transparent && !material.userData.mergeable) || o.renderOrder !== 0 || o.geometry.morphAttributes.position) return
-    const g = o.geometry.clone()
-    for (const name of Object.keys(g.attributes)) if (!(KEEP as readonly string[]).includes(name)) g.deleteAttribute(name)
+    // Refracting glass stays a part of its own, culled and switched near or far on its own (see
+    // transmission.ts): merged, one bottle's worth of it spread across the building kept the
+    // second, transmission pass running from everywhere.
+    if ((material as Material & { transmission?: number }).transmission! > 0) return
+    const g = keptCopy(o.geometry)
     if (!g.attributes.normal) g.computeVertexNormals()
     const matrix = toRoot.clone().multiply(o.matrixWorld)
     g.applyMatrix4(matrix)
@@ -196,8 +225,12 @@ export function mergeStatic(root: Group, live: RegExp = LIVE, detail = 0) {
     mesh.castShadow = cast
     mesh.receiveShadow = receive
     if (small) mesh.userData.detail = true
+    // Baked into the root's space, a merged mesh never moves on its own: its local matrix stays
+    // the identity, so three.js needn't compose it again every frame (it still follows its parents).
+    mesh.matrixAutoUpdate = false
     statics.add(mesh)
   }
+  statics.matrixAutoUpdate = false
   root.add(statics)
   return { before, after: statics.children.length }
 }

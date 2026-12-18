@@ -41,6 +41,28 @@ const reach = new Sphere()
  */
 export class Collider {
   private parts: Part[] = []
+  /**
+   * Each part's centre in world space, x y z per part, read while a frame has them taken (see
+   * `beginFrame`); between frames every query reads the matrices afresh.
+   *
+   * A walk asks the collider a dozen questions a frame (the walker's capsule and the ground under
+   * it, each foot of the figure, the follow camera's boom, what is in reach), and each one used to
+   * carry every part of the building into world space again: twelve thousand in the mall, about
+   * 18 ms of every frame, which held a walk there to 15–20 fps. Nothing moves between those
+   * questions, so the centres are taken once and the questions only compare distances. The
+   * figures are the same ones applyMatrix4 gave each query: the same parts, the same matrices,
+   * the same arithmetic.
+   */
+  private centres: Float64Array | null = null
+  /**
+   * The parts merged into a `static` group (see mergeStatic): baked into their group's space, so
+   * they only move if the group does. Their centres are kept between frames and taken again only
+   * when the first part's world matrix changes (every part of a group has the same one).
+   */
+  private still: { parts: number[]; seen: Float64Array | null }[] = []
+  private moving: number[] = []
+  /** Whether `centres` holds this frame's figures (between beginFrame and endFrame). */
+  private framed = false
 
   constructor(root: Object3D) {
     // Raycast trees are built in idle time after a model goes on screen; a walker meets the house
@@ -58,11 +80,65 @@ export class Collider {
       for (const c of o.children) visit(c)
     }
     visit(root)
+    const groups = new Map<Object3D, number[]>()
+    this.parts.forEach((part, i) => {
+      const parent = part.mesh.parent
+      // A merged mesh: its own matrix is the identity and never recomposed (see mergeStatic).
+      if (parent?.name === 'static' && !part.mesh.matrixAutoUpdate) {
+        const list = groups.get(parent) ?? []
+        list.push(i)
+        groups.set(parent, list)
+      } else this.moving.push(i)
+    })
+    this.still = [...groups.values()].map((parts) => ({ parts, seen: null }))
   }
 
-  private near(mesh: Part, at: Sphere) {
-    world.copy(mesh.center).applyMatrix4(mesh.mesh.matrixWorld)
-    const r = mesh.radius + at.radius
+  /**
+   * Takes every part's world centre for the questions that follow, until `endFrame`. Called where
+   * nothing can move until the next call: at the start of a walk's frame, and again after the
+   * lifts have run (a lift moves its car and brings its matrices up to date as it goes).
+   */
+  beginFrame() {
+    const n = this.parts.length
+    if (!this.centres || this.centres.length !== n * 3) this.centres = new Float64Array(n * 3)
+    for (const group of this.still) {
+      const e = this.parts[group.parts[0]].mesh.matrixWorld.elements
+      const seen = group.seen
+      let same = !!seen
+      for (let k = 0; same && k < 16; k++) same = seen![k] === e[k]
+      if (same) continue
+      group.seen = Float64Array.from(e)
+      for (const i of group.parts) this.take(i)
+    }
+    for (const i of this.moving) this.take(i)
+    this.framed = true
+  }
+
+  private take(i: number) {
+    const part = this.parts[i]
+    const c = this.centres!
+    world.copy(part.center).applyMatrix4(part.mesh.matrixWorld)
+    c[i * 3] = world.x
+    c[i * 3 + 1] = world.y
+    c[i * 3 + 2] = world.z
+  }
+
+  /** Back to reading the matrices at each question (between frames, things may move). */
+  endFrame() {
+    this.framed = false
+  }
+
+  /** Part `i`'s centre in world space, into `world`. */
+  private centreOf(i: number) {
+    const c = this.centres
+    if (this.framed) return world.set(c![i * 3], c![i * 3 + 1], c![i * 3 + 2])
+    const part = this.parts[i]
+    return world.copy(part.center).applyMatrix4(part.mesh.matrixWorld)
+  }
+
+  private near(i: number, at: Sphere) {
+    this.centreOf(i)
+    const r = this.parts[i].radius + at.radius
     return world.distanceToSquared(at.center) < r * r
   }
 
@@ -74,9 +150,9 @@ export class Collider {
     out.set(0, 0, 0)
     reach.center.copy(a).add(b).multiplyScalar(0.5)
     reach.radius = a.distanceTo(b) / 2 + r
-    for (const part of this.parts) {
-      if (!this.near(part, reach)) continue
-      const { mesh } = part
+    for (let i = 0; i < this.parts.length; i++) {
+      if (!this.near(i, reach)) continue
+      const { mesh } = this.parts[i]
       inverse.copy(mesh.matrixWorld).invert()
       seg.start.copy(a).add(out).applyMatrix4(inverse)
       seg.end.copy(b).add(out).applyMatrix4(inverse)
@@ -105,18 +181,18 @@ export class Collider {
     let best = far
     let hit = false
     reach.radius = 0
-    for (const part of this.parts) {
+    for (let i = 0; i < this.parts.length; i++) {
+      const part = this.parts[i]
       const { mesh } = part
-      world.copy(part.center).applyMatrix4(mesh.matrixWorld)
-      reach.center.copy(world)
+      reach.center.copy(this.centreOf(i))
       reach.radius = part.radius
       if (!ray.intersectsSphere(reach)) continue
       if (ignore && isWithin(mesh, ignore)) continue
       inverse.copy(mesh.matrixWorld).invert()
       localRay.copy(ray).applyMatrix4(inverse)
-      const i = (mesh.geometry.boundsTree! as MeshBVH).raycastFirst(localRay, DoubleSide, 0, best)
-      if (i && i.distance < best) {
-        best = i.distance
+      const hitAt = (mesh.geometry.boundsTree! as MeshBVH).raycastFirst(localRay, DoubleSide, 0, best)
+      if (hitAt && hitAt.distance < best) {
+        best = hitAt.distance
         hit = true
       }
     }
