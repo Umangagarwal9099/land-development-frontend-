@@ -278,7 +278,7 @@ export class Lift {
   private alarmLit = 0
   private stopLit = 0
 
-  constructor(ctx: Ctx, spec: LiftSpec, access: AccessSpec, levels: Level[], index: number, parentFor: (level: number) => Object3D) {
+  constructor(ctx: Ctx, spec: LiftSpec, access: Pick<AccessSpec, 'rect' | 'face'>, levels: Level[], index: number, parentFor: (level: number) => Object3D) {
     this.spec = spec
     this.levels = levels
     this.index = index

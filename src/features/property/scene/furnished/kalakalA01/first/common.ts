@@ -1,8 +1,8 @@
-import { Group, Mesh } from 'three'
+import { Group } from 'three'
 import { rectPts } from '../../kalakalHotel/lobby/parts'
 import { signLine } from '../../kalakalHotel/ctx'
 import { extinguisher } from '../../kalakalHospital/ground/front'
-import { box3, card, doorway, onWall, switchBy, toggle } from '../../kalakalHospital/ground/parts'
+import { box3, card, doorway, onWall } from '../../kalakalHospital/ground/parts'
 import { lamp } from '../../kalakalHotel/ground/interact'
 import { LIFT, STAIR } from '../plan'
 import { LIFTS, LIFT_OPENING } from '../ground/plan'
@@ -11,8 +11,8 @@ import {
 } from '../ground/parts'
 import { BRASS, PI, slot, type FA } from './parts'
 import {
-  CEIL, DOORS, DRUM_FACE, EAST, LANDING, LIFT_LOBBY, REAR, SHAFT_A, SHAFT_B, SOUTH, T_NORTH, T_SOUTH, TOP, WALLS, WT, X1, XC, XD, XG, XN, XW,
-  ZF, ZM, ZO, ZQ, ZR1, arcX, drumArc, galleryOutline, polar,
+  CEIL, DOORS, DRUM_FACE, EAST, LANDING, LIFT_LOBBY, SOUTH, T_NORTH, T_SOUTH, TOP, WALLS, WT, X1, XD, XG, XW,
+  ZF, ZM, ZO, ZQ, drumArc, galleryOutline, polar,
 } from './plan'
 
 /*
@@ -324,71 +324,15 @@ function buildDirectory(a: FA, at: Spot, signAt: Spot) {
 
 /** The two lifts at this floor: the cars (seen when the doors open), the landing doors and their call buttons. */
 function buildLifts(a: FA) {
-  const { h, g, f, p, q } = a
-  const y = a.fl
-  const w = LIFT_OPENING.w
-  const ZB = ZF + WT / 2
-  // The shaft's front wall either side of the openings, to the slab.
-  for (const [i, { x: cx }] of LIFTS.entries()) {
-    const shaft = i === 0 ? SHAFT_A : SHAFT_B
-    floorOf(a, p.concrete, shaft)
-    const c0 = ZF - WT / 2 - 0.04
-    const c1 = c0 - 1.45
-    const x0 = cx - 0.8
-    const x1 = cx + 0.8
-    h.span(g, f.floorInlay, x0, x1, y - 0.03, y, c1, c0)
-    for (const [u0, u1] of [[x0 - 0.03, x0], [x1, x1 + 0.03]]) h.span(g, f.walnut, u0, u1, y, y + 2.45, c1, c0)
-    h.span(g, f.walnut, x0, x1, y, y + 2.45, c1 - 0.03, c1)
-    h.span(g, f.mirror, x0 + 0.2, x1 - 0.2, y + 0.95, y + 2.2, c1, c1 + 0.005)
-    h.span(g, f.brass, x0 + 0.08, x1 - 0.08, y + 0.9, y + 0.935, c1 + 0.04, c1 + 0.075)
-    h.span(g, a.s.ceilingPlain, x0 - 0.03, x1 + 0.03, y + 2.45, y + 2.48, c1 - 0.03, c0)
-    h.span(g, a.lit.led, x0 + 0.2, x1 - 0.2, y + 2.444, y + 2.45, c1 + 0.2, c0 - 0.2)
-    h.span(g, p.blackSteel, x1 - 0.005, x1, y + 0.9, y + 1.5, c0 - 0.45, c0 - 0.2)
-    // The shaft's front wall round the opening.
-    const s0 = i === 0 ? XG - WT / 2 : (LIFTS[0].x + LIFTS[1].x) / 2
-    const s1 = i === 0 ? (LIFTS[0].x + LIFTS[1].x) / 2 : XN + WT / 2
-    partition(a, 'z', ZF, s0, s1, [[cx - w / 2, cx + w / 2, LIFT_OPENING.h]], p.paintWarm, WT, TOP)
-    // The landing: bronze portal, the indicator over it, the two leaves.
-    for (const sx of [-1, 1]) h.span(g, f.bronze, cx + sx * (w / 2) - (sx > 0 ? 0 : 0.12), cx + sx * (w / 2) + (sx > 0 ? 0.12 : 0), y, y + LIFT_OPENING.h + 0.12, ZB, ZB + 0.04)
-    h.span(g, f.bronze, cx - w / 2 - 0.12, cx + w / 2 + 0.12, y + LIFT_OPENING.h, y + LIFT_OPENING.h + 0.12, ZB, ZB + 0.04)
-    h.span(g, a.x.blackGlass, cx - 0.22, cx + 0.22, y + 2.5, y + 2.62, ZB, ZB + 0.025)
-    h.span(g, q.liftAt, cx - 0.08, cx + 0.08, y + 2.51, y + 2.61, ZB + 0.025, ZB + 0.028)
-    const leaves: Group[] = []
-    for (const sx of [-1, 1]) {
-      const leaf = new Group()
-      leaf.name = `anim_a01_${a.lv.tag}_lift_${i}_${sx}`
-      leaf.position.set(cx + sx * (w / 4), y, ZF + 0.02)
-      g.add(leaf)
-      h.box(leaf, w / 2 - 0.005, LIFT_OPENING.h - 0.01, 0.03, f.brass, 0, (LIFT_OPENING.h - 0.01) / 2, 0)
-      leaves.push(leaf)
-    }
-    const bx = i === 0 ? cx + w / 2 + 0.3 : cx - w / 2 - 0.3
-    const btn = toggle(g, `a01_${a.lv.tag}_lift_${i}`, `Call Lift ${i + 1}`, false, (open) => {
-      leaves.forEach((l, k) => (l.position.x = cx + (k === 0 ? -1 : 1) * (w / 4 + (open ? w / 2 - 0.05 : 0))))
-    })
-    btn.position.set(bx, y + 1.1, ZB + 0.04)
-    h.box(btn, 0.09, 0.2, 0.014, f.brass, 0, 0, 0)
-    h.box(btn, 0.035, 0.035, 0.012, a.x.indicator, 0, 0.035, 0.006).userData.front = true
-    h.box(btn, 0.035, 0.035, 0.012, a.x.plasticLight, 0, -0.035, 0.006)
-    const car = card(a, box3(x0, y, c1, x1, y + 2.45, c0), `Lift ${i + 1}`, `${a.lv.word} · Passenger lift`, 'A 13-person machine-room-less lift with a walnut car, a bronze mirror and handrail, serving the ground floor to the fourth. Call it with the button beside the doors; inside, choose a floor.', ['13 persons / 1,000 kg', '1.75 m/s', 'G · 1 · 2 · 3 · 4'], `${a.lv.tag}_lift_${i}`)
-    // Every floor but this one; the fitted ones are reached on the level rail.
-    const floors: [string, string, boolean][] = [['Ground floor', 'G', true], ['1st floor', '1', true], ['2nd floor', '2', true], ['3rd floor', '3', true], ['4th floor', '4', true]]
-    const others = floors.filter(([, n]) => n !== a.lv.num)
-    car.userData.info.choices = { label: 'Floor', options: others.map(([name]) => name) }
-    car.userData.info.action = {
-      label: 'Go',
-      run: (c: string | null) => {
-        const [name, n, fitted] = others.find(([o]) => o === c) ?? others[0]
-        return fitted
-          ? `Lift ${i + 1} to the ${name.toLowerCase()}: choose ${n} on the level rail to step out into its lift lobby.`
-          : `Lift ${i + 1} to the ${name.toLowerCase()}: that floor is planned and not yet fitted out.`
-      },
-    }
-  }
-  void REAR
-  void ZR1
-  void Mesh
-  void switchBy
-  void arcX
-  void XC
+  partition(
+    a,
+    'z',
+    ZF,
+    XG - WT / 2,
+    STAIR.x0,
+    LIFTS.map(({ x }) => [x - LIFT_OPENING.w / 2, x + LIFT_OPENING.w / 2, LIFT_OPENING.h]),
+    a.p.paintWarm,
+    WT,
+    TOP,
+  )
 }

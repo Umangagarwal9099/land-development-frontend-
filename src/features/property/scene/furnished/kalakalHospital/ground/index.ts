@@ -9,7 +9,7 @@ import { lobbyFinishes } from '../../kalakalHotel/lobby/finishes'
 import type { HospitalCtx } from '../building'
 import { buildCanteen, buildKitchen } from './canteen'
 import { schoolFinishes } from './finishes'
-import { buildAdmissions, buildCorridors, buildDropOff, buildJuniorEntrance, buildLifts, buildLobby } from './front'
+import { buildAdmissions, buildCorridors, buildDropOff, buildJuniorEntrance, buildLobby } from './front'
 import { buildHall } from './hall'
 import { buildJuniorWC, buildLKG, buildNursery, buildUKG } from './junior'
 import { buildAccounts, buildMedical, buildPrincipal, buildVP } from './offices'
@@ -108,7 +108,6 @@ export function buildGroundFloor(ctx: HospitalCtx, parent: Object3D): GroundFloo
   const c = A('corridors')
   buildPartitions(c)
   buildCorridors(c)
-  buildLifts(c)
   buildStair(c, STAIRS[0], { at: XA, from: -19.95, to: -18.95, into: -1 }, 'G-ST1')
   buildStair(c, STAIRS[1], { at: XB, from: -22.7, to: -21.7, into: 1 }, 'G-ST2')
   buildStair(c, STAIRS[2], {

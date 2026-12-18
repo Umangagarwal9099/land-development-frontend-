@@ -1,10 +1,10 @@
-import { Group, type Material } from 'three'
+import type { Material } from 'three'
 import { rectPts } from '../../kalakalHotel/lobby/parts'
 import {
-  ADMISSIONS, ADMISSIONS_FRONT, CEIL, CORE_FACE, DROPOFF, FEE, FRONT_CORR, JUNIOR_CORR, JUNIOR_ENTRY, LIFT_DOORS, LIFT_LOBBY, LINK, LOBBY, SOUTH_CORR, STAFF_ENTRY, WT, XA, XB, XD, XN, ZF, ZK, ZP, type R,
+  ADMISSIONS, ADMISSIONS_FRONT, CEIL, CORE_FACE, DROPOFF, FEE, FRONT_CORR, JUNIOR_CORR, JUNIOR_ENTRY, LIFT_LOBBY, LINK, LOBBY, SOUTH_CORR, STAFF_ENTRY, WT, XA, XB, XD, XN, ZF, ZK, ZP, type R,
 } from './plan'
 import {
-  PI, armchair, bookcase, box3, card, clock, desk, doorway, floorOf, light, linear, monitor, onWall, partition, plainCeiling, plant, roundTable, sofa, switchBy, tallCupboard, taskChair, tileCeiling, toggle, visitorChair, type SA,
+  PI, armchair, bookcase, box3, card, clock, desk, doorway, floorOf, light, linear, monitor, onWall, partition, plainCeiling, plant, roundTable, sofa, switchBy, tallCupboard, taskChair, tileCeiling, visitorChair, type SA,
 } from './parts'
 
 /*
@@ -133,58 +133,6 @@ export function buildCorridors(a: SA) {
   for (let i = 0; i < 5; i++) a.h.span(a.g, a.s.charcoal, XB - WT / 2 - 0.08, XB - WT / 2, a.fl + 1.72, a.fl + 1.75, -25.2 + i * 0.25, -25.2 + i * 0.25 + 0.03)
   a.h.span(a.g, a.s.entranceMat, se.x0 + 0.2, se.x1 - 0.2, a.fl, a.fl + 0.008, se.z0 + 0.1, se.z0 + 1.4)
   card(a, box3(XA, a.fl + 1.2, -23.8, XA + 0.15, a.fl + 1.5, -23.4), 'Staff Attendance Terminal', 'Staff entrance · Biometric', 'Face and fingerprint attendance for the teaching and support staff, at the staff door from the car park; it posts to the office\'s payroll.', ['Face + fingerprint', 'Linked to Administration & Accounts'], 'attendance')
-}
-
-/* ---------- the lifts ---------- */
-
-/**
- * The two passenger lifts on the lift lobby: brushed-steel landing doors in a steel architrave, a
- * floor indicator over each, a call button beside it. Calling a lift opens its doors on the car
- * waiting at the ground: a steel and oak car with a mirror, a handrail and its panel.
- */
-export function buildLifts(a: SA) {
-  const { h, g, s, x } = a
-  const zf = -1.15
-  for (const [i, { x: cx }] of LIFT_DOORS.entries()) {
-    const w = 1.2
-    // The architrave and the indicator.
-    for (const sx of [-1, 1]) h.span(g, x.steel, cx + sx * (w / 2) - (sx > 0 ? 0 : 0.08), cx + sx * (w / 2) + (sx > 0 ? 0.08 : 0), a.fl, a.fl + 2.33, zf - WT / 2 - 0.02, zf - WT / 2)
-    h.span(g, x.steel, cx - w / 2 - 0.08, cx + w / 2 + 0.08, a.fl + 2.25, a.fl + 2.33, zf - WT / 2 - 0.02, zf - WT / 2)
-    h.span(g, x.blackGlass, cx - 0.25, cx + 0.25, a.fl + 2.42, a.fl + 2.58, zf - WT / 2 - 0.01, zf - WT / 2)
-    h.span(g, x.indicator, cx - 0.06, cx + 0.06, a.fl + 2.46, a.fl + 2.54, zf - WT / 2 - 0.013, zf - WT / 2 - 0.009)
-    // The car behind, waiting at the ground: floor, walls, mirror, rail, panel and a light.
-    const c0 = zf + WT / 2
-    const c1 = c0 + 1.5
-    const x0 = cx - 0.8
-    const x1 = cx + 0.8
-    h.span(g, s.terrazzoDark, x0, x1, a.fl - 0.02, a.fl, c0, c1)
-    for (const [u0, u1] of [[x0 - 0.02, x0], [x1, x1 + 0.02]]) h.span(g, x.steel, u0, u1, a.fl, a.fl + 2.4, c0, c1)
-    h.span(g, s.oak, x0, x1, a.fl, a.fl + 2.4, c1, c1 + 0.02)
-    h.span(g, a.f.mirror, x0 + 0.2, x1 - 0.2, a.fl + 0.95, a.fl + 2.2, c1 - 0.005, c1)
-    h.span(g, x.steel, x0 + 0.1, x1 - 0.1, a.fl + 0.9, a.fl + 0.94, c1 - 0.06, c1 - 0.02)
-    h.span(g, s.ceilingPlain, x0, x1, a.fl + 2.4, a.fl + 2.42, c0, c1)
-    h.span(g, a.panel, x0 + 0.3, x1 - 0.3, a.fl + 2.395, a.fl + 2.4, c0 + 0.3, c1 - 0.3)
-    h.span(g, x.blackGlass, x1 - 0.005, x1, a.fl + 0.9, a.fl + 1.4, c0 + 0.2, c0 + 0.45)
-    // The two landing leaves, which part when the lift is called.
-    const leaves: Group[] = []
-    for (const sx of [-1, 1]) {
-      const leaf = new Group()
-      leaf.name = `anim_school_lift_${i}_${sx}`
-      leaf.position.set(cx + sx * (w / 4), a.fl, zf - 0.02)
-      g.add(leaf)
-      h.box(leaf, w / 2 - 0.005, 2.24, 0.03, x.steel, 0, 1.12, 0)
-      leaves.push(leaf)
-    }
-    // The call button: a brushed plate with a lit push.
-    const btn = toggle(g, `school_lift_${i}`, `Call Lift ${i + 1}`, false, (open) => {
-      leaves.forEach((l, k) => (l.position.x = cx + (k === 0 ? -1 : 1) * (w / 4 + (open ? w / 2 - 0.04 : 0))))
-    })
-    btn.position.set(cx + w / 2 + 0.28, a.fl + 1.05, zf - WT / 2 - 0.01)
-    h.box(btn, 0.09, 0.18, 0.012, x.steel, 0, 0, 0)
-    h.box(btn, 0.03, 0.03, 0.012, x.indicator, 0, 0.03, -0.004).userData.front = true
-    h.box(btn, 0.03, 0.03, 0.012, x.plasticLight, 0, -0.03, -0.004)
-  }
-  card(a, box3(LIFT_LOBBY.x0, a.fl, zf - 0.2, LIFT_LOBBY.x1, a.fl + 2.6, zf), 'Passenger Lifts 1 & 2', 'Lift lobby · 13-person lifts', 'Two passenger lifts serving the ground floor to the third, beside the main stair: for staff, visitors, deliveries of books and equipment, and any child who cannot take the stairs. Call either one from its button.', ['13 persons / 1,000 kg each', 'Car 1.6 × 1.5 m, 2.4 m clear', 'G · 1 · 2 · 3'], 'lifts')
 }
 
 /* ---------- the lobby ---------- */

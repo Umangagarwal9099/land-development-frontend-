@@ -7,7 +7,7 @@ import { box3, card, desk, doorway, monitor, onWall, taskChair, toggle, visitorC
 import { lamp } from '../../kalakalHotel/ground/interact'
 import { DRUM, LIFT, STAIR } from '../plan'
 import {
-  ARC_OPEN, CEIL, DOORS, EAST, LIFTS, LIFT_LOBBY, LIFT_OPENING, LOUNGE, SEC, SHAFT_A, SHAFT_B, WT, XCE, XG, XJ, XT, ZF, TW,
+  ARC_OPEN, CEIL, DOORS, EAST, LIFTS, LIFT_LOBBY, LIFT_OPENING, LOUNGE, SEC, WT, XCE, XG, XJ, XT, ZF, TW,
 } from './plan'
 import {
   PI, artwork, band, coffeeTable, downlight, facadePane, floorLamp, floorOf, glassScreen, lining, loungeChair, partition, pendant, rug, sideTable, skirt, sofa,
@@ -332,8 +332,6 @@ export function buildLiftLobby(a: GA) {
   artwork(a, a.p.art[1], 'x', LIFT.x0 - WT / 2 - 0.02, 2.95, 1.6, 0.75, 1.0, -1)
   tree(a, 16.05, 0.95, 2.0, 33)
 
-  buildLifts(a)
-
   // The stair's fire door in the tower's wall, and the way up.
   const sd = { axis: 'x' as const, at: STAIR.x0 + 0.075, from: DOORS.stair[0], to: DOORS.stair[1], into: 1 as const }
   doorway(a, { ...sd, name: 'a01_stair', label: 'Stair door', glass: 'vision', leaf: f.walnut, sign: ['ST-1', 'Stair · All Floors'] })
@@ -342,54 +340,4 @@ export function buildLiftLobby(a: GA) {
   lamp(a, 18.6, y + 2.4, 0.2, 2.5, 6, '#fff1dc')
   extinguisher(a, 'x', STAIR.x0 + 0.055, DOORS.stair[1] + 0.55, -1)
   card(a, box3(XG, y, ZB, STAIR.x0, y + 3.0, ZB + 0.2), 'Office Lift Lobby', 'Ground Floor · Lifts 1 & 2', 'Behind the gates: the two passenger lifts to every office floor, the stair beside them, and the tenants\' own street door. Backlit onyx on the security wall, bronze lift portals, walnut on the lift core.', ['2 × 13-person lifts', 'Destination control by pass', 'Stair ST-1 to the roof'], 'lift_lobby')
-}
-
-function buildLifts(a: GA) {
-  const { h, g, f, p } = a
-  const y = a.fl
-  const w = LIFT_OPENING.w
-  for (const [i, { x: cx }] of LIFTS.entries()) {
-    const shaft = i === 0 ? SHAFT_A : SHAFT_B
-    // The shaft: a dark pit and walls, the car waiting at the ground.
-    floorOf(a, p.concrete, shaft)
-    const c0 = ZF - WT / 2 - 0.04
-    const c1 = c0 - 1.45
-    const x0 = cx - 0.8
-    const x1 = cx + 0.8
-    h.span(g, f.floorInlay, x0, x1, y - 0.03, y, c1, c0)
-    for (const [u0, u1] of [[x0 - 0.03, x0], [x1, x1 + 0.03]]) h.span(g, f.walnut, u0, u1, y, y + 2.45, c1, c0)
-    h.span(g, f.walnut, x0, x1, y, y + 2.45, c1 - 0.03, c1)
-    h.span(g, f.mirror, x0 + 0.2, x1 - 0.2, y + 0.95, y + 2.2, c1, c1 + 0.005)
-    h.span(g, f.brass, x0 + 0.08, x1 - 0.08, y + 0.9, y + 0.935, c1 + 0.04, c1 + 0.075)
-    h.span(g, a.s.ceilingPlain, x0 - 0.03, x1 + 0.03, y + 2.45, y + 2.48, c1 - 0.03, c0)
-    h.span(g, a.lit.led, x0 + 0.2, x1 - 0.2, y + 2.444, y + 2.45, c1 + 0.2, c0 - 0.2)
-    h.span(g, p.blackSteel, x1 - 0.005, x1, y + 0.9, y + 1.5, c0 - 0.45, c0 - 0.2)
-    // The landing: bronze portal, the indicator over it, the two leaves.
-    const zf = ZB
-    for (const sx of [-1, 1]) h.span(g, f.bronze, cx + sx * (w / 2) - (sx > 0 ? 0 : 0.12), cx + sx * (w / 2) + (sx > 0 ? 0.12 : 0), y, y + LIFT_OPENING.h + 0.12, zf, zf + 0.04)
-    h.span(g, f.bronze, cx - w / 2 - 0.12, cx + w / 2 + 0.12, y + LIFT_OPENING.h, y + LIFT_OPENING.h + 0.12, zf, zf + 0.04)
-    h.span(g, a.x.blackGlass, cx - 0.22, cx + 0.22, y + 2.55, y + 2.72, zf, zf + 0.025)
-    h.span(g, p.liftG, cx - 0.08, cx + 0.08, y + 2.58, y + 2.69, zf + 0.025, zf + 0.028)
-    const leaves: Group[] = []
-    for (const sx of [-1, 1]) {
-      const leaf = new Group()
-      leaf.name = `anim_a01_lift_${i}_${sx}`
-      leaf.position.set(cx + sx * (w / 4), y, ZF + 0.02)
-      g.add(leaf)
-      h.box(leaf, w / 2 - 0.005, LIFT_OPENING.h - 0.01, 0.03, f.brass, 0, (LIFT_OPENING.h - 0.01) / 2, 0)
-      leaves.push(leaf)
-    }
-    // The call button on the walnut between the lifts.
-    const bx = i === 0 ? cx + w / 2 + 0.3 : cx - w / 2 - 0.3
-    const btn = toggle(g, `a01_lift_${i}`, `Call Lift ${i + 1}`, false, (open) => {
-      leaves.forEach((l, k) => (l.position.x = cx + (k === 0 ? -1 : 1) * (w / 4 + (open ? w / 2 - 0.05 : 0))))
-    })
-    btn.position.set(bx, y + 1.1, zf + 0.04)
-    h.box(btn, 0.09, 0.2, 0.014, f.brass, 0, 0, 0)
-    h.box(btn, 0.035, 0.035, 0.012, a.x.indicator, 0, 0.035, 0.006).userData.front = true
-    h.box(btn, 0.035, 0.035, 0.012, a.x.plasticLight, 0, -0.035, 0.006)
-    const car = card(a, box3(x0, y, c1, x1, y + 2.45, c0), `Lift ${i + 1}`, 'Office Lift Lobby · Passenger lift', 'A 13-person machine-room-less lift with a walnut car, a bronze mirror and handrail, serving the ground floor to the fourth. Destination control: tap your pass at the gates and it is called to your floor.', ['13 persons / 1,000 kg', '1.75 m/s', 'G · 1 · 2 · 3 · 4 · Roof'], `lift_${i}`)
-    car.userData.info.choices = { label: 'Floor', options: ['1st floor', '2nd floor', '3rd floor', '4th floor'] }
-    car.userData.info.action = { label: 'Go', run: (c: string | null) => `Lift ${i + 1} to the ${c ?? '1st floor'}: the upper floors are planned and not yet fitted out.` }
-  }
 }

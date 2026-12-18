@@ -90,6 +90,7 @@ export const WALLS: { axis: 'x' | 'z'; at: number; from: number; to: number; ops
   { axis: 'x', at: XB, from: ZB, to: ZP, ops: [[-22.7, -21.7, D], [-18.8, -16.9, DD], [-12.4, -10.5, DD]] },
   { axis: 'x', at: XB, from: ZF, to: 8.6, ops: [[0.6, 1.6, D], [6.9, 7.9, D]] },
   { axis: 'x', at: XL, from: -1.15, to: 2.2 },
+  { axis: 'x', at: (XL + 3.8) / 2, from: -1.15, to: 2.2 },
   { axis: 'x', at: -1.7, from: -9.2, to: ZP },
   { axis: 'x', at: 1.9, from: ZB, to: ZR },
   { axis: 'x', at: 2.355, from: 5.0, to: ZK },
@@ -132,6 +133,14 @@ export const ADMISSIONS_FRONT = { x: 8.4, z: 10.2, x1: XD, door: [11.05, 12.05] 
 
 /** The two passenger lifts' landing doors, facing the lift lobby. */
 export const LIFT_DOORS = [{ x: -0.7 }, { x: 2.3 }]
+export const LIFT_DIVIDER_X = (LIFT_DOORS[0].x + LIFT_DOORS[1].x) / 2
+export const LIFT_CAR = { z: -0.325, w: 1.6, d: 1.5, door: '-z' as const }
+export const PASSENGER_LIFT_WELLS = LIFT_DOORS.map(({ x }) => ({
+  x0: x - LIFT_CAR.w / 2 - 0.2,
+  x1: x + LIFT_CAR.w / 2 + 0.2,
+  z0: -1.125,
+  z1: 0.625,
+}))
 
 /**
  * The stairs: dog-leg flights from the ground to the first floor, 28 risers of 171 mm. `entry` is

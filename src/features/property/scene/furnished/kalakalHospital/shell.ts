@@ -6,6 +6,7 @@ import type { HospitalCtx } from './building'
 import { SHAFT } from './basement'
 import { BACK_Z, BODY, COURT, GL, LINK, MAIN, STOREYS, TOWER, WING } from './plan'
 import { STAIRS, stairWell } from './ground/plan'
+import { PASSENGER_LIFT_WELLS } from './ground/plan'
 
 /*
  * The building's interior as a bare shell, in the property view: no rooms, partitions, fittings or
@@ -55,6 +56,7 @@ export function buildShell(ctx: HospitalCtx, parent: Object3D): Shell {
   const concrete = new MeshStandardMaterial({ color: '#cbc8c1', roughness: 0.92 })
   const court = rectPoly({ x0: COURT.x0 - INSET, x1: COURT.x1 + INSET, z0: COURT.z0 - INSET, z1: COURT.z1 + INSET })
   const wells = (openings?.wells ?? []).map(rectPoly)
+  const passengerWells = PASSENGER_LIFT_WELLS.map(rectPoly)
   const root = new Group()
   root.name = 'interior_shell'
   parent.add(root)
@@ -67,11 +69,13 @@ export function buildShell(ctx: HospitalCtx, parent: Object3D): Shell {
     const poly = plan(ground ? MAIN.lobby : MAIN.glass, y < LINK.roof - 1e-6 ? LINK.z1 : BACK_Z)
     // The stair cores continue through the first and second floor slabs.
     const stairs = level === 1 || level === 2 ? STAIRS.map((st) => rectPoly(stairWell(st))) : []
-    const holes = ground ? wells : [...(y >= COURT.floor - 1e-6 ? [court] : []), ...stairs]
+    const holes = ground ? [...wells, ...passengerWells] : [...(y >= COURT.floor - 1e-6 ? [court] : []), ...stairs, ...passengerWells]
     // The ground slab sits on the basement's roof; the others carry the storey below's ceiling.
     slab(g, poly, ground ? 0 : y - DEPTH, y, [ground ? c.floor : concrete, c.wall], holes, false, `slab_${g.name}`)
     // The ways down, closed over until the basement (and so its lift and stair) is built.
     if (ground) wells.forEach((w, i) => slab(g, w, GL, GL + 0.012, c.floor, [], false, `void_lobby_well_${i}`))
+    if (ground)
+      passengerWells.forEach((w, i) => slab(g, w, GL - 1.4, GL - 1.3, concrete, [], false, `passenger_lift_pit_${i}`))
     return g
   })
 

@@ -1,8 +1,11 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { GOLD } from '../../../../../lib/palette'
 import { Basement, openingsOf } from '../basement'
+import { rideableLifts } from '../basement/rideable'
+import { Decals } from '../basement/build'
+import { basementMaterials } from '../basement/materials'
 import { Kit } from '../kit'
-import { LightPool, Lighting, type FurnishedModel, type WalkArea } from '../shared'
+import { LightPool, Lighting, type FurnishedModel, type LiftHost, type WalkArea } from '../shared'
 import { Contact } from '../kalakalMall/contact'
 import { Planting } from '../kalakalMall/foliage'
 import { A01_BASEMENT } from './basement'
@@ -18,8 +21,16 @@ import { whenIdle } from '../../../../../lib/idle'
 import { prepareRaycastGradually } from '../optimize'
 import { BLOCK, COURT_REAR, DRIVE, DRUM, EXIT, GL, LAWNS, LIFT, MEET_X, PLAN_CENTRE_Z, PLOT, PORTALS, RETURN } from './plan'
 import { buildContext, buildSite, SITE } from './site'
+import { rng } from '../textures'
+import { FL as GROUND_FL, LIFTS as OFFICE_LIFTS, XG, XN, ZF, ZR1, WT as GROUND_WALL } from './ground/plan'
+import { LEVELS as OFFICE_LEVELS } from './first/plan'
 
 export { SITE }
+
+const OFFICE_LIFT_ACCESS = {
+  rect: { x0: XG, x1: XN, z0: ZR1, z1: ZF },
+  face: '+z' as const,
+}
 
 /*
  * Terranova Square on commercial Plot A-01: an exterior model of the client's reference design, a
@@ -150,6 +161,31 @@ export function buildKalakalA01(context = true): FurnishedModel {
   if (context) whenIdle(() => (fitGround(), whenIdle(() => (fitFirst(), whenIdle(() => (fitSecond(), whenIdle(() => (fitThird(), whenIdle(fitFourth)))))))))
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, A01_BASEMENT, SITE, highlights) : undefined
+  const passengerLifts = context
+    ? rideableLifts(
+        { k, m: basementMaterials(k, lighting), spec: A01_BASEMENT, lighting, shade: ctx.shade, decals: new Decals(), r: rng(1402) },
+        building,
+        OFFICE_LIFT_ACCESS,
+        OFFICE_LIFTS.map(({ x }) => ({
+          x,
+          z: ZF - GROUND_WALL / 2 - 0.04 - 1.45 / 2,
+          w: 1.6,
+          d: 1.45,
+          door: '+z' as const,
+          plate: ['13 PERSONS', '1000 KG'] as [string, string],
+        })),
+        [
+          { level: 4, y: OFFICE_LEVELS[4].fl, name: '4' },
+          { level: 3, y: OFFICE_LEVELS[3].fl, name: '3' },
+          { level: 2, y: OFFICE_LEVELS[2].fl, name: '2' },
+          { level: 1, y: OFFICE_LEVELS[1].fl, name: '1' },
+          { level: 0, y: GROUND_FL, name: 'G' },
+        ],
+        (level) => floors.get(level)!,
+        40,
+        [...floors.values()],
+      )
+    : undefined
   // On foot from the road: up the entrance walk towards the drum's doors.
   const walk: WalkArea = {
     start: [DRUM.x, GL, PLOT.z1 - 2.5],
@@ -189,6 +225,15 @@ export function buildKalakalA01(context = true): FurnishedModel {
     setZone: (z) => pool.setZone(basement?.zone(z) ?? z),
     syncLights: () => pool.sync(),
     basement,
+    lifts: passengerLifts
+      ? ({
+          tick: (dt, walker) => {
+            const basementBusy = basement?.tick(dt, walker) ?? false
+            return passengerLifts.tick(dt, walker) || basementBusy
+          },
+          liftNear: (p) => passengerLifts.liftNear(p) ?? basement?.liftNear(p) ?? null,
+        } satisfies LiftHost)
+      : undefined,
     setView: (v) => {
       // The ground floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
       if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()

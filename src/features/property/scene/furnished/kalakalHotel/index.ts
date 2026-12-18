@@ -212,7 +212,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
       (x > LOUNGE_BAY.south && x < LOUNGE_BAY.north && z > LOUNGE_BAY.back && z < LOUNGE_BAY.front))
   // On foot from the road: up the footpath and across the drive towards the canopy and the lobby.
   const walk: WalkArea = {
-    start: [-1.0, GL, PLOT.z1 - 2.0],
+    start: [0.4, GL, PLOT.z1 - 2.0],
     yaw: 0,
     bounds: { ...PLOT },
     // Walking into the lobby lights it: its lamps are a zone of the pool's, not the exterior's.

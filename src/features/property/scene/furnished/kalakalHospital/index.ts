@@ -1,14 +1,19 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { GOLD } from '../../../../../lib/palette'
 import { Basement, openingsOf } from '../basement'
+import { rideableLifts } from '../basement/rideable'
+import { Decals } from '../basement/build'
+import { basementMaterials } from '../basement/materials'
 import { Kit } from '../kit'
-import { LightPool, Lighting, type FurnishedModel, type WalkArea } from '../shared'
+import { LightPool, Lighting, type FurnishedModel, type LiftHost, type WalkArea } from '../shared'
+import { rng } from '../textures'
+import { LIFT_CAR, LIFT_DOORS, LIFTS as PASSENGER_LIFT_AREA } from './ground/plan'
 import { Contact } from '../kalakalMall/contact'
 import { Planting } from '../kalakalMall/foliage'
 import { HOSPITAL_BASEMENT } from './basement'
 import { buildBuilding } from './building'
 import { hospitalMaterials } from './materials'
-import { CANOPY, DRIVE, ER, GARDEN, GL, LANE, MAIN, PARK, PLAN_CENTRE_Z, PLOT, RAMP, TOWER, WALK, YARD } from './plan'
+import { CANOPY, DRIVE, ER, GARDEN, GL, LANE, MAIN, PARK, PLAN_CENTRE_Z, PLOT, RAMP, STOREYS, TOWER, WALK, YARD } from './plan'
 import { buildShell } from './shell'
 import { buildBlocking } from './blocking'
 import { buildGroundFloor, GROUND_LEVEL, ROOM_PREFIX, type GroundFloor } from './ground'
@@ -20,6 +25,11 @@ import { prepareRaycastGradually } from '../optimize'
 import { buildContext, buildSite, SITE } from './site'
 
 export { SITE }
+
+const SCHOOL_LIFT_ACCESS = {
+  rect: PASSENGER_LIFT_AREA,
+  face: '-z' as const,
+}
 
 /*
  * Terranova International School on commercial Plot A-03, in the building first modelled as a
@@ -140,6 +150,25 @@ export function buildKalakalHospital(context = true): FurnishedModel {
   if (shell) whenIdle(fitThird)
   // Two basement parking levels, built the first time a visitor goes below ground (not on the master plan).
   const basement = context ? new Basement(root, k, lighting, pool, HOSPITAL_BASEMENT, SITE, highlights) : undefined
+  const passengerLifts = context && shell
+    ? rideableLifts(
+        { k, m: basementMaterials(k, lighting), spec: HOSPITAL_BASEMENT, lighting, shade: ctx.shade, decals: new Decals(), r: rng(4402) },
+        building,
+        SCHOOL_LIFT_ACCESS,
+        LIFT_DOORS.map(({ x }) => ({
+          x,
+          z: LIFT_CAR.z,
+          w: LIFT_CAR.w,
+          d: LIFT_CAR.d,
+          door: LIFT_CAR.door,
+          plate: ['13 PERSONS', '1000 KG'] as [string, string],
+        })),
+        STOREYS.map(([y], level) => ({ level, y: y + 0.02, name: level === 0 ? 'G' : String(level) })).reverse(),
+        (level) => shell.floors[level],
+        50,
+        shell.floors,
+      )
+    : undefined
   // The main block's lift shaft, kept clear through the car park, stands closed on both levels.
   if (basement && shell) basement.onBuild.push((at) => {
     for (const level of [-1, -2] as const) shell.basement(level, at(level))
@@ -185,6 +214,15 @@ export function buildKalakalHospital(context = true): FurnishedModel {
     setZone: (z) => pool.setZone(zone(z)),
     syncLights: () => pool.sync(),
     basement,
+    lifts: passengerLifts
+      ? ({
+          tick: (dt, walker) => {
+            const basementBusy = basement?.tick(dt, walker) ?? false
+            return passengerLifts.tick(dt, walker) || basementBusy
+          },
+          liftNear: (p) => passengerLifts.liftNear(p) ?? basement?.liftNear(p) ?? null,
+        } satisfies LiftHost)
+      : undefined,
     setView: (v) => {
       // The ground floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
       if (v.walking || v.level === GROUND_LEVEL || v.room?.startsWith(ROOM_PREFIX)) fitGround()

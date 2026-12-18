@@ -10,8 +10,8 @@ import { XD, ZR, type Level, type Space } from '../program'
 import type { HospitalCtx } from '../building'
 import { bench, board, extinguisher, rail } from '../ground/front'
 import { schoolFinishes } from '../ground/finishes'
-import { clock, floorOf, light, linear, onCircuit, partition, doorway, plainCeiling, toggle, type SA } from '../ground/parts'
-import { CORE_FACE, LIFTS, LIFT_DOORS, WT, ZK } from '../ground/plan'
+import { clock, floorOf, light, linear, onCircuit, partition, doorway, plainCeiling, type SA } from '../ground/parts'
+import { CORE_FACE, LIFT_DIVIDER_X, PASSENGER_LIFT_WELLS, WT, ZK, type R } from '../ground/plan'
 import {
   CORRIDORS, DOOR_CENTRES, FIRST_FLOOR, FIRST_LEVEL, FL, PARTITION_TOP, ROOMS, WALL_T, type FirstRoom,
 } from './plan'
@@ -160,11 +160,16 @@ function opens(a: Placed['space'], b: Placed['space']) {
 
 function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed['space'], right: Placed['space'], doors: DoorMap) {
   const target = isWay(left.cat) ? right : left
+  // A lift's landing may straddle a split in its wall (another room's edge): it opens on each piece it
+  // crosses, clipped to it. Every other door must sit wholly within its piece.
+  const spans = (entry: { centre: number; width?: number; kind?: string }) => {
+    const half = (entry.width ?? 1.05) / 2
+    return entry.kind === 'lift'
+      ? entry.centre - half < segment.to - 1e-6 && entry.centre + half > segment.from + 1e-6
+      : entry.centre > segment.from + half + 0.15 && entry.centre < segment.to - half - 0.15
+  }
   const planned = doors[target.id]?.filter((entry) =>
-    entry.axis === segment.axis &&
-    Math.abs(entry.at - segment.at) < 1e-6 &&
-    entry.centre > segment.from + (entry.width ?? 1.05) / 2 + 0.15 &&
-    entry.centre < segment.to - (entry.width ?? 1.05) / 2 - 0.15,
+    entry.axis === segment.axis && Math.abs(entry.at - segment.at) < 1e-6 && spans(entry),
   )
   const hasPlannedDoors = Object.hasOwn(doors, target.id)
   if (!opens(left, right) || (hasPlannedDoors && !planned?.length)) return { target, openings: [] }
@@ -174,6 +179,10 @@ function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed[
   const openings = planned?.length
     ? planned.map((entry) => {
       let gap = entry.width ?? width
+      if (entry.kind === 'lift') {
+        const range = [Math.max(segment.from, entry.centre - gap / 2), Math.min(segment.to, entry.centre + gap / 2)] as [number, number]
+        return { range, kind: entry.kind }
+      }
       if (length < gap + 0.35) gap = length >= 1.1 ? length - 0.35 : 0
       const range = [entry.centre - gap / 2, entry.centre + gap / 2] as [number, number]
       return { range, kind: entry.kind }
@@ -188,57 +197,19 @@ function doorwayFor(segment: ReturnType<typeof wallLines>[number], left: Placed[
   return { target, openings }
 }
 
-function liftLanding(a: SA, centre: number, width: number, at: number, normal: 1 | -1, label: string, floorKey: string) {
-  const { h, g, x } = a
-  const face = at + normal * (WT / 2 + 0.02)
-  const face0 = Math.min(face, face + normal * 0.025)
-  const face1 = Math.max(face, face + normal * 0.025)
-  const inside = at - normal * 1.55
-  const depth0 = Math.min(at, inside)
-  const depth1 = Math.max(at, inside)
-  const back0 = Math.min(inside, inside + normal * 0.04)
-  const back1 = Math.max(inside, inside + normal * 0.04)
-  const mirror0 = Math.min(inside + normal * 0.045, inside + normal * 0.05)
-  const mirror1 = Math.max(inside + normal * 0.045, inside + normal * 0.05)
-  const indicator0 = Math.min(face + normal * 0.002, face + normal * 0.006)
-  const indicator1 = Math.max(face + normal * 0.002, face + normal * 0.006)
-  h.span(g, x.steel, centre - width / 2 - 0.08, centre - width / 2, a.fl, a.fl + 2.3, face0, face1)
-  h.span(g, x.steel, centre + width / 2, centre + width / 2 + 0.08, a.fl, a.fl + 2.3, face0, face1)
-  h.span(g, x.steel, centre - width / 2 - 0.08, centre + width / 2 + 0.08, a.fl + 2.22, a.fl + 2.3, face0, face1)
-  h.span(g, x.blackGlass, centre - 0.23, centre + 0.23, a.fl + 2.39, a.fl + 2.55, face0, face1)
-  h.span(g, x.indicator, centre - 0.05, centre + 0.05, a.fl + 2.43, a.fl + 2.51, indicator0, indicator1)
-  h.span(g, a.s.terrazzoDark, centre - width / 2, centre + width / 2, a.fl - 0.015, a.fl, depth0, depth1)
-  h.span(g, x.steel, centre - width / 2 - 0.06, centre - width / 2, a.fl, a.fl + 2.25, depth0, depth1)
-  h.span(g, x.steel, centre + width / 2, centre + width / 2 + 0.06, a.fl, a.fl + 2.25, depth0, depth1)
-  h.span(g, a.s.oakDark, centre - width / 2 - 0.06, centre + width / 2 + 0.06, a.fl, a.fl + 2.25, back0, back1)
-  h.span(g, a.f.mirror, centre - width / 2 + 0.12, centre + width / 2 - 0.12, a.fl + 0.9, a.fl + 2.1, mirror0, mirror1)
-  h.span(g, a.s.ceilingPlain, centre - width / 2, centre + width / 2, a.fl + 2.25, a.fl + 2.28, depth0, depth1)
-
-  const id = label.toLowerCase().replace(/ /g, '_')
-  const leaves: Group[] = []
-  for (const side of [-1, 1]) {
-    const leaf = new Group()
-    leaf.name = `anim_school_${floorKey}_${id}_${side}`
-    leaf.position.set(centre + side * width / 4, a.fl, face)
-    g.add(leaf)
-    h.box(leaf, width / 2 - 0.005, 2.22, 0.025, x.steel, 0, 1.11, 0)
-    leaves.push(leaf)
-  }
-  const button = toggle(g, `school_${floorKey}_${id}`, `Call ${label}`, false, (open) => {
-    leaves.forEach((leaf, index) => {
-      const side = index === 0 ? -1 : 1
-      leaf.position.x = centre + side * (width / 4 + (open ? width / 2 - 0.04 : 0))
-    })
-  })
-  button.position.set(centre + width / 2 + 0.22, a.fl + 1.04, face)
-  h.box(button, 0.09, 0.18, 0.025, x.steel, 0, 0, 0)
-  h.box(button, 0.03, 0.03, 0.015, x.indicator, 0, 0.03, normal * 0.018).userData.front = true
-}
-
-export function buildLiftLandings(a: SA, floorKey = 'first') {
-  for (const [index, { x }] of LIFT_DOORS.entries())
-    liftLanding(a, x, 1.2, LIFTS.z0, -1, `Passenger Lift ${index + 1}`, floorKey)
-  liftLanding(a, CORE_FACE.lift.x, CORE_FACE.lift.w, ZK, 1, 'Main Lift', floorKey)
+export function buildLiftLandings(a: SA, _floorKey = 'first') {
+  partition(a, 'x', LIFT_DIVIDER_X, -1.15, 2.2, [], a.s.paint, WT, PARTITION_TOP)
+  partition(
+    a,
+    'z',
+    ZK,
+    CORE_FACE.lift.x - CORE_FACE.lift.w / 2,
+    CORE_FACE.lift.x + CORE_FACE.lift.w / 2,
+    [],
+    a.s.paint,
+    WT,
+    PARTITION_TOP,
+  )
 }
 
 export function buildPartitions(a: SA, floor: Level = FIRST_FLOOR, doors: DoorMap = DOOR_CENTRES, floorKey = 'first') {
@@ -325,7 +296,7 @@ export function finishCorridorWalls(a: SA, schedule: MeshStandardMaterial, floor
 function finishCorridors(a: SA, schedule: MeshStandardMaterial) {
   const height = 3.0
   for (const r of CORRIDORS) {
-    floorOf(a, a.s.terrazzo, r)
+    floorOf(a, a.s.terrazzo, ...withoutPassengerShafts(r))
     plainCeiling(a, r, height, 1.6, 0.08)
     if (r.x1 - r.x0 > r.z1 - r.z0) {
       linear(a, r.x0 + 0.3, (r.z0 + r.z1) / 2, r.x1 - 0.3, (r.z0 + r.z1) / 2, a.fl + height)
@@ -338,6 +309,22 @@ function finishCorridors(a: SA, schedule: MeshStandardMaterial) {
   clock(a, 'x', XD, -16.5, 2.55, -1)
   bench(a, 6.7, ZR + WALL_T / 2 + 0.21, 0, 1.4)
   extinguisher(a, 'x', XD, -7.2, -1)
+}
+
+export function withoutPassengerShafts(r: R): R[] {
+  return PASSENGER_LIFT_WELLS.reduce<R[]>((areas, hole) => areas.flatMap((area) => {
+    const x0 = Math.max(area.x0, hole.x0)
+    const x1 = Math.min(area.x1, hole.x1)
+    const z0 = Math.max(area.z0, hole.z0)
+    const z1 = Math.min(area.z1, hole.z1)
+    if (x1 <= x0 || z1 <= z0) return [area]
+    return [
+      { x0: area.x0, x1: x0, z0: area.z0, z1: area.z1 },
+      { x0: x1, x1: area.x1, z0: area.z0, z1: area.z1 },
+      { x0, x1, z0: area.z0, z1: z0 },
+      { x0, x1, z0: z1, z1: area.z1 },
+    ].filter((piece) => piece.x1 - piece.x0 > 0.01 && piece.z1 - piece.z0 > 0.01)
+  }), [r])
 }
 
 function floorArea(a: SA, area: AreaDef, schedule: MeshStandardMaterial) {

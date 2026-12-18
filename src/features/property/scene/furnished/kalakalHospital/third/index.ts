@@ -8,7 +8,7 @@ import { LIVE_FIRST } from '../../kalakalHotel/first/parts'
 import { lobbyFinishes } from '../../kalakalHotel/lobby/finishes'
 import type { HospitalCtx } from '../building'
 import { buildStair } from '../ground/services'
-import { buildLiftLandings, buildPartitions, finishCorridorWalls } from '../first'
+import { buildLiftLandings, buildPartitions, finishCorridorWalls, withoutPassengerShafts } from '../first'
 import { schoolFinishes } from '../ground/finishes'
 import { clock, floorOf, light, linear, onCircuit, type SA } from '../ground/parts'
 import { STAIRS, stairWell, type R } from '../ground/plan'
@@ -121,7 +121,7 @@ function floorWithoutStairwells(rect: R): R[] {
 function finishCorridors(a: SA, schedule: MeshStandardMaterial) {
   const height = 3.0
   for (const r of CORRIDORS) {
-    for (const piece of floorWithoutStairwells(r)) floorOf(a, a.s.terrazzo, piece)
+    for (const piece of floorWithoutStairwells(r).flatMap(withoutPassengerShafts)) floorOf(a, a.s.terrazzo, piece)
     if (r.x1 - r.x0 > r.z1 - r.z0)
       linear(a, r.x0 + 0.3, (r.z0 + r.z1) / 2, r.x1 - 0.3, (r.z0 + r.z1) / 2, a.fl + height)
     else
