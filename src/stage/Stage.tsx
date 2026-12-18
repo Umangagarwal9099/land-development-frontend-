@@ -28,8 +28,9 @@ export default function Stage() {
         frameloop="demand"
         // PCF shadows; three r18x removed the PCFSoft default that `shadows` would request.
         shadows="percentage"
-        // The display's full sharpness (up to 2×), always: lowering it, even only while the
-        // camera moved, visibly softened the models.
+        // The display's full sharpness (up to 2×) wherever the GPU keeps up: lowering it, even only
+        // while the camera moved, visibly softened the models. AdaptiveResolution steps it down
+        // only on a device that measurably can't hold a smooth frame rate at full sharpness.
         dpr={[1, 2]}
         gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         camera={{ position: [0, 400, 600], fov: 38, near: 0.5, far: 6000 }}
@@ -41,6 +42,7 @@ export default function Stage() {
         <SceneBackground />
         <CameraRig />
         <ShadowCache />
+        <AdaptiveResolution />
         <RenderGate ambientOcclusion={outdoor} />
         {!outdoor && <StudioEnvironment />}
         <Suspense fallback={null}>
@@ -165,6 +167,57 @@ function ShadowCache() {
   })
   return null
 }
+
+/**
+ * Quality that follows the hardware. A fast GPU keeps the display's full sharpness. A device that
+ * can't hold a smooth frame rate at it (a big or high-DPI screen on integrated graphics) steps the
+ * pixel ratio down a quarter at a time, never below 1. Each scene starts again at full sharpness,
+ * since a light plan may run well where a furnished mall does not; within a scene it only steps
+ * down, so it never flickers between levels. Only continuous motion is timed (orbit, zoom, walk:
+ * frames under 100 ms apart, the loop being on-demand), and never while a scene is loading or
+ * compiling, so a build on the main thread isn't taken for a slow GPU.
+ */
+function AdaptiveResolution() {
+  const setDpr = useThree((s) => s.setDpr)
+  const scene = useStageStore((s) => s.scene)
+  const max = Math.min(window.devicePixelRatio || 1, 2)
+  const state = useRef({ dpr: max, last: 0, sum: 0, n: 0, until: 0 })
+  const key = scene ? `${scene.kind}:${scene.slug}` : ''
+  useEffect(() => {
+    state.current.dpr = max
+    state.current.n = 0
+    state.current.sum = 0
+    setDpr(max)
+  }, [key, max, setDpr])
+  useFrame(() => {
+    const st = state.current
+    const now = performance.now()
+    const gap = now - st.last
+    st.last = now
+    const stage = useStageStore.getState()
+    if (gap > 100 || !stage.sceneReady || stage.compiling || now < st.until) {
+      st.sum = 0
+      st.n = 0
+      return
+    }
+    st.sum += gap
+    st.n++
+    if (st.n < ADAPT_FRAMES) return
+    const fps = (1000 * st.n) / st.sum
+    st.sum = 0
+    st.n = 0
+    if (fps >= ADAPT_LOW_FPS || st.dpr <= 1) return
+    st.dpr = Math.max(1, st.dpr - 0.25)
+    // Let the new size settle before judging it.
+    st.until = now + 1200
+    setDpr(st.dpr)
+  })
+  return null
+}
+
+/** Frames per sample for AdaptiveResolution, and the rate below which it steps down. */
+const ADAPT_FRAMES = 45
+const ADAPT_LOW_FPS = 45
 
 /** How often the shadow fingerprint is taken (see ShadowCache). */
 const SHADOW_CHECK_MS = 100
