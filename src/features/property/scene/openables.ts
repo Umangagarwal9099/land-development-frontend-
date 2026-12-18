@@ -1,6 +1,15 @@
 import type { Object3D } from 'three'
 import { useInfoStore, type EquipmentInfo } from '../../../store/info'
 
+/**
+ * Bumped when a model adds operable parts after it mounted (a hotel floor fitted lazily), so the
+ * viewer's animator looks for them again.
+ */
+export let openablesEpoch = 0
+export const bumpOpenables = () => {
+  openablesEpoch++
+}
+
 export const isDoor = (name: string) => name.startsWith('door_')
 export const isDrawer = (name: string) => name.startsWith('drawer_')
 /** Light switches toggle their circuit; spinners (a ceiling fan) start and stop. */

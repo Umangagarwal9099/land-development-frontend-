@@ -16,7 +16,7 @@ import { GltfModel } from './GltfModel'
 import { PlaceholderBuilding } from './PlaceholderBuilding'
 import { RoomPins } from './RoomPins'
 import { RoomSection } from './RoomSection'
-import { isDoor, isDrawer, isInfo, isOpenable, isSign, isSpinner, isSwitch, operate } from './openables'
+import { isDoor, isDrawer, isInfo, isOpenable, isSign, isSpinner, isSwitch, openablesEpoch, operate } from './openables'
 
 // A pointer that moved more than this many pixels between down and up was a drag, not a tap.
 const TAP_TOLERANCE_PX = 8
@@ -363,6 +363,8 @@ function OpenableOutline({ box, strong }: { box: Box3; strong?: boolean }) {
  * parent's frame). Only requests frames while something is moving.
  */
 function OpenableAnimator({ root, version }: { root: Object3D; version: number }) {
+  // Re-scanned when the model adds operable parts after it mounted (see openables.ts).
+  const [epoch, setEpoch] = useState(openablesEpoch)
   const parts = useMemo(() => {
     const found: Object3D[] = []
     root.traverse((o) => {
@@ -377,12 +379,13 @@ function OpenableAnimator({ root, version }: { root: Object3D; version: number }
     return found
     // version: re-scan when a new model (or LOD) mounts under the same root.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [root, version])
+  }, [root, version, epoch])
 
   const target = useMemo(() => new Vector3(), [])
   const step = useMemo(() => new Vector3(), [])
   const moving = useRef(false)
   useFrame((state, delta) => {
+    if (openablesEpoch !== epoch) setEpoch(openablesEpoch)
     let moved = false
     for (const part of parts) {
       const { open } = part.userData

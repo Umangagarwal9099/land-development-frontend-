@@ -409,7 +409,6 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
 
   r.span(g, f.floor, b.u1, S.u1 + 0.04, -0.02, 0, S.v0, S.v1)
   r.span(g, f.floor, S.u0, b.u1, -0.02, 0, S.v0, bs)
-  r.span(g, f.d.stoneDark, S.u0, b.u1, -0.02, -0.002, b.v0, b.v1)
   r.span(g, f.d.stoneDark, 0, l.depth, -0.06, -0.02, 0, l.width)
 
   r.span(g, f.wall, 0, S.u0, 0, top, 0, door.v0)
@@ -422,7 +421,6 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   r.span(g, f.wall, b.u1, bf, 0, top, b.v0, bd.v0)
   r.span(g, f.wall, b.u1, bf, 0, top, bd.v1, S.v1)
   r.span(g, f.wall, b.u1, bf, bd.h, top, bd.v0, bd.v1)
-  r.plate(g, [[b.u0, b.v0], [b.u1, b.v0], [b.u1, b.v1], [b.u0, b.v1]], [], 2.62, f.ceiling)
 
   const W = {
     v0: { along: 'u', at: S.v0, into: 1 } as Wall,
@@ -445,7 +443,7 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   upperMouldings(r, f, g, W.side, S.u0, bf, l)
 
   doorway(r, f, g, W.u0, door.v0, door.v1, door.h, 2)
-  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 1)
+  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 0)
 
   const pv0 = l.pilasters.v0
   const pv1 = l.pilasters.v1
@@ -1098,11 +1096,7 @@ function roundShell(r: Room, f: F, g: Object3D, l: L) {
   const room: [number, number][] = [at(thA)]
   for (const bay of bays) if (bay.kind !== 'bath') room.push(at(bay.a1))
   room.push([bf, bs], [S.u0, bs])
-  const bath: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, vB]]
-  for (const bay of bays) if (bay.kind === 'bath') bath.push(at(bay.a1))
   r.plate(g, room, [], 0, f.floor, true)
-  r.plate(g, bath, [], -0.002, f.d.stoneDark, true)
-  r.plate(g, bath, [], 2.62, f.ceiling)
 
   // The entrance wall, the bathroom block's walls.
   r.span(g, f.wall, 0, S.u0, 0, top, vA - 0.3, door.v0)
@@ -1128,7 +1122,7 @@ function roundShell(r: Room, f: F, g: Object3D, l: L) {
   upperMouldings(r, f, g, W.bath, bs, v1, l)
   upperMouldings(r, f, g, W.side, S.u0, bf, l)
   doorway(r, f, g, W.u0, door.v0, door.v1, door.h, 2)
-  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 1)
+  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 0)
   const p = l.painting
   const pictSpan: [number, number] = [p.u - 1.0, p.u + 1.0]
   const consSpan: [number, number] = [l.console.u0 - 0.15, l.console.u1 + 0.15]
@@ -1227,10 +1221,7 @@ function curvedShell(r: Room, f: F, g: Object3D, l: L) {
   const vEnd = bathPts[bathPts.length - 1][1]
 
   const room: [number, number][] = [[S.u0, S.v0], ...win, [bf, bs], [S.u0, bs]]
-  const bath: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, vB], ...bathPts]
   r.plate(g, room, [], 0, f.floor, true)
-  r.plate(g, bath, [], -0.002, f.d.stoneDark, true)
-  r.plate(g, bath, [], 2.62, f.ceiling)
 
   // The straight walls: the entrance wall, the party wall, the bathroom block's.
   r.span(g, f.wall, 0, S.u0, 0, top, 0, door.v0)
@@ -1260,7 +1251,7 @@ function curvedShell(r: Room, f: F, g: Object3D, l: L) {
   upperMouldings(r, f, g, W.side, S.u0, bf, l)
   upperMouldings(r, f, g, W.v0, S.u0, end, l)
   doorway(r, f, g, W.u0, door.v0, door.v1, door.h, 2)
-  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 1)
+  doorway(r, f, g, W.bath, bd.v0, bd.v1, bd.h, 0)
   const pv0 = l.pilasters.v0
   for (const a of pv0) pilaster(r, f, g, W.v0, a, l)
   const pil = (a: number): [number, number] => [a - 0.25, a + 0.25]
@@ -1362,4 +1353,53 @@ export function buildLuxuryRoom(r: Room, f: F, g: Object3D, l: L) {
   bed(r, f, g, l)
   furnishings(r, f, g, l)
   seating(r, f, g, l)
+}
+
+/**
+ * The jacuzzi bathroom's floor outline in the suite's own (u, v) frame: the block's rectangle in a
+ * rectangular suite, and in a round or curved one the straight block walls closed by the same
+ * faceted curve the shell builds its plain bathroom bays on. The bathroom (./jbath.ts) lays its
+ * marble to exactly this, so stone and wall never part.
+ */
+export function luxuryBathOutline(l: L): [number, number][] {
+  const S = l.S
+  const b = l.bath
+  const rs = l.round
+  if (!rs) return [[b.u0, b.v0], [b.u1, b.v0], [b.u1, b.v1], [b.u0, b.v1]]
+  const bf = rs.bf
+  if (!rs.outline) {
+    const [cu, cv] = rs.c
+    const R = rs.R
+    const at = (th: number): [number, number] => [cu + R * Math.cos(th), cv + R * Math.sin(th)]
+    const thZ = Math.acos((S.u0 - cu) / R)
+    const thB = Math.acos((bf - cu) / R)
+    const n = Math.max(1, Math.round((R * (thZ - thB)) / 2.2))
+    const pts: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, at(thB)[1]]]
+    for (let i = 0; i < n; i++) pts.push(at(thB + ((thZ - thB) * (i + 1)) / n))
+    return pts
+  }
+  const out = rs.outline
+  const cum = [0]
+  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]))
+  const total = cum[cum.length - 1]
+  const pointAt = (d: number): [number, number] => {
+    let i = 1
+    while (i < out.length - 1 && cum[i] < d) i++
+    const k = (d - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1])
+    return [out[i - 1][0] + k * (out[i][0] - out[i - 1][0]), out[i - 1][1] + k * (out[i][1] - out[i - 1][1])]
+  }
+  let sB = total
+  for (let i = out.length - 1; i > 0; i--) {
+    const ua = out[i - 1][0]
+    const ub = out[i][0]
+    if ((ua - bf) * (ub - bf) <= 0 && ua !== ub) {
+      sB = cum[i - 1] + ((bf - ua) / (ub - ua)) * (cum[i] - cum[i - 1])
+      break
+    }
+  }
+  const vB = pointAt(sB)[1]
+  const n = Math.max(1, Math.round((total - sB) / 2.2))
+  const pts: [number, number][] = [[S.u0, b.v0], [b.u1, b.v0], [b.u1, vB]]
+  for (let i = 0; i <= n; i++) pts.push(pointAt(sB + ((total - sB) * i) / n))
+  return pts
 }

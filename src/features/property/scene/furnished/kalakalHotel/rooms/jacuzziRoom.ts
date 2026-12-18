@@ -76,10 +76,9 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   const c = l.closet
   const door = l.door
 
-  // Herringbone oak to the bedroom and the closet; screed in the reserved bathroom.
+  // Herringbone oak to the bedroom and the closet; the bathroom lays its own stone (./jbath.ts).
   r.span(g, f.floor, l.roomU0 - 0.15, S.u1 + 0.04, -0.02, 0, S.v0, S.v1)
   r.span(g, f.floor, S.u0, l.roomU0 - 0.15, -0.02, 0, c.v0, S.v1)
-  r.span(g, f.darkGap, S.u0, b.u1, -0.02, -0.002, b.v0, b.v1)
   r.span(g, f.darkGap, 0, l.depth, -0.06, -0.02, 0, l.width)
 
   // Corridor wall round the door; the party walls.
@@ -94,17 +93,14 @@ function shell(r: Room, f: F, g: Object3D, l: L) {
   r.span(g, f.brassSatin, 0.03, 0.17, door.h - 0.03, door.h, door.v0, door.v1)
   r.box(g, 0.05, 0.022, 0.14, f.brass, 0.13, 1.04, door.v0 + 0.17)
 
-  // The reserved bathroom: its wall to the closet (with a closed door) and its wall to the bedroom.
+  // The bathroom's wall to the closet (its door is live, ./jbathLive.ts) and its wall to the bedroom.
   const bd = l.bathDoor
   r.span(g, f.plaster, S.u0, bd.u0, 0, H, b.v1, b.v1 + t)
   r.span(g, f.plaster, bd.u1, b.u1 + t, 0, H, b.v1, b.v1 + t)
   r.span(g, f.plaster, bd.u0, bd.u1, bd.h, H, b.v1, b.v1 + t)
-  r.span(g, f.lacquer, bd.u0 + 0.01, bd.u1 - 0.01, 0.01, bd.h - 0.005, b.v1 + t - 0.05, b.v1 + t - 0.01)
   for (const u of [bd.u0 - 0.03, bd.u1]) r.span(g, f.brassSatin, u, u + 0.03, 0, bd.h + 0.03, b.v1 - 0.01, b.v1 + t + 0.012)
   r.span(g, f.brassSatin, bd.u0 - 0.03, bd.u1 + 0.03, bd.h, bd.h + 0.03, b.v1 - 0.01, b.v1 + t + 0.012)
-  r.box(g, 0.14, 0.022, 0.05, f.brass, bd.u1 - 0.13, 1.04, b.v1 + t + 0.02)
   r.span(g, f.plaster, b.u1, b.u1 + t, 0, H, 0, b.v1 + t)
-  r.plate(g, rectPts(b.u0, b.u1, b.v0, b.v1), [], 2.62, f.ceiling)
 
   // The closet opening: bronze-mirror pilasters each side, lit up their faces, a bulkhead over.
   const pu0 = c.u1 - 0.17

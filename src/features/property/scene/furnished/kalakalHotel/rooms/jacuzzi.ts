@@ -2,6 +2,7 @@ import { BoxGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PointLight, Vecto
 import { GOLD } from '../../../../../../lib/palette'
 import { Kit } from '../../kit'
 import { mergeStatic } from '../../optimize'
+import { bumpOpenables } from '../../../openables'
 import type { HotelCtx } from '../ctx'
 import type { DeluxeRooms } from './index'
 import { Room } from './parts'
@@ -9,9 +10,16 @@ import { layOut } from './premium'
 import { jacuzziFinishes } from './jacuzziFinishes'
 import { JACUZZI_ROOMS, JACUZZI_SPACES, JFLOOR_LIFT, jacuzziMeshName, type JacuzziLayout } from './jacuzziPlan'
 import { buildJacuzziRoom } from './jacuzziRoom'
+import { buildJBath, premiumJFrame, premiumJSpec } from './jbath'
+import { jbathFinishes } from './jbathFinishes'
+import { buildJBathLive } from './jbathLive'
+import { PREMIUM_J_BATHS } from './jbathPlan'
+
+/** The room's jacuzzi bathroom, resolved against its layout, and its frame in the room. */
+const bathOf = (L: JacuzziLayout) => ({ spec: premiumJSpec(PREMIUM_J_BATHS[L.key], L.bath, L.bathDoor), frame: premiumJFrame(L.bath) })
 
 /*
- * The Premium Rooms with Jacuzzi, fitted out (bedroom phase). Built exactly as the premium rooms
+ * The Premium Rooms with Jacuzzi, fitted out: the bedroom and its jacuzzi bathroom (./jbath.ts). Built exactly as the premium rooms
  * are: one template a room shape, merged to a mesh a material, laid once per room and the copies
  * on a level merged — lazily, the first time the level is looked at or when the browser idles.
  */
@@ -48,6 +56,12 @@ function buildTemplate(ctx: HotelCtx, L: JacuzziLayout) {
   f.perfume.userData.mergeable = true
   const r = new Room(k, f.d, template)
   buildJacuzziRoom(r, f, template, L)
+  // The jacuzzi bathroom's static fabric, in its own frame (its live parts are built per room).
+  const { spec, frame } = bathOf(L)
+  const bg = new Group()
+  bg.applyMatrix4(frame)
+  template.add(bg)
+  buildJBath(new Room(k, f.d, bg), jbathFinishes(ctx.k, ctx.lighting), bg, spec)
   mergeStatic(template, /(?!)/)
   return template
 }
@@ -69,24 +83,36 @@ export function buildJacuzziRooms(ctx: HotelCtx, parent: Object3D, level: number
     template.traverse((o) => {
       if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose()
     })
-  const strength = materials.map((m) => m.envMapIntensity)
+  // The bathrooms' live parts are built below; their materials join the template's here.
+  const all = [...materials]
+  const strength = all.map((m) => m.envMapIntensity)
+  const adopt = (mats: typeof materials) => {
+    for (const m of mats) {
+      if (all.includes(m)) continue
+      all.push(m)
+      strength.push(m.envMapIntensity)
+    }
+  }
   const setSky = (env: { day: Texture; dusk: Texture }, day: boolean) => {
-    materials.forEach((m, i) => {
+    all.forEach((m, i) => {
       m.envMap = day ? env.day : env.dusk
       m.envMapIntensity = strength[i] * (day ? 0.9 : 0.55)
     })
   }
   const lamps: DeluxeRooms['lamps'] = []
+  const ticks: ((dt: number) => boolean)[] = []
   const at = (m: Matrix4, u: number, y: number, v: number) => new Vector3(u, y, v).applyMatrix4(m)
   for (const { sp, L, m } of placed) {
     const name = jacuzziMeshName(sp.id)
     const g = new Group()
     g.name = name
-    g.userData.height = L.S.ceiling + 0.12
+    // Measured from the hotspot's own underside, just below the floor finish: the room viewer
+    // clips to this box, and one floating above the floor sliced the floor (and the bath mat) away.
+    g.userData.height = L.S.ceiling + 0.2
     g.userData.eye = { from: at(m, ...L.view.from).toArray(), to: at(m, ...L.view.to).toArray() }
     const mat = new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false })
     const s = new Mesh(new BoxGeometry(L.depth, 0.01, L.width), mat)
-    s.position.copy(at(m, L.depth / 2, 0.03, L.width / 2))
+    s.position.copy(at(m, L.depth / 2, -0.065, L.width / 2))
     s.renderOrder = 2
     g.add(s)
     group.add(g)
@@ -99,8 +125,17 @@ export function buildJacuzziRooms(ctx: HotelCtx, parent: Object3D, level: number
       ctx.lighting.light(l, 1)
       part.add(l)
     }
+    // The bathroom's operable parts and its lamp, for this room.
+    const { spec, frame } = bathOf(L)
+    const live = buildJBathLive({ k: ctx.k, lighting: ctx.lighting, x: jbathFinishes(ctx.k, ctx.lighting), d: jacuzziFinishes(ctx.k, ctx.lighting).d, s: spec, frame: m.clone().multiply(frame), zone: name })
+    group.add(live.group)
+    part.add(live.lamp)
+    ticks.push(live.tick)
+    adopt(live.materials)
     group.add(part)
     lamps.push({ zone: name, part })
   }
-  return { group, highlights, setSky, lamps, stats }
+  bumpOpenables()
+  const tick = (dt: number) => ticks.reduce((busy, t) => t(dt) || busy, false)
+  return { group, highlights, setSky, lamps, stats, tick }
 }

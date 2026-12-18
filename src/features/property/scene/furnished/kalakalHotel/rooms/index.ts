@@ -48,6 +48,8 @@ export interface DeluxeRooms {
   lamps: { zone: string; part: Object3D }[]
   /** Triangles and draw calls the band costs, for the record. */
   stats: { meshes: number; triangles: number }
+  /** Advances whatever runs in the rooms (a whirlpool, a shower); returns whether anything does. */
+  tick?: (dt: number) => boolean
 }
 
 /**

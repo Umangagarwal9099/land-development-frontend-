@@ -173,11 +173,13 @@ export function buildPremiumRooms(ctx: HotelCtx, parent: Object3D, level: number
     // A tappable floor for the room, and the view the room viewer opens on.
     const g = new Group()
     g.name = name
-    g.userData.height = L.S.ceiling + 0.12
+    // Measured from the hotspot's own underside, just below the floor finish: the room viewer
+    // clips to this box, and one floating above the floor sliced the floor (and the bath mat) away.
+    g.userData.height = L.S.ceiling + 0.2
     g.userData.eye = { from: at(m, ...L.view.from).toArray(), to: at(m, ...L.view.to).toArray() }
     const mat = new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false })
     const s = new Mesh(new BoxGeometry(L.depth, 0.01, L.width), mat)
-    s.position.copy(at(m, L.depth / 2, 0.03, L.width / 2))
+    s.position.copy(at(m, L.depth / 2, -0.065, L.width / 2))
     s.renderOrder = 2
     g.add(s)
     group.add(g)

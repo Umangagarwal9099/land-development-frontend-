@@ -8,10 +8,18 @@ import { Room } from './parts'
 import { layOut } from './premium'
 import { luxuryFinishes } from './luxuryFinishes'
 import { LFLOOR_LIFT, LUXURY_ROOMS, LUXURY_SPACES, luxuryMeshName, type LuxuryLayout } from './luxuryPlan'
-import { buildLuxuryRoom } from './luxuryRoom'
+import { buildLuxuryRoom, luxuryBathOutline } from './luxuryRoom'
+import { buildJBath, luxuryJFrame, luxuryJSpec } from './jbath'
+import { jbathFinishes } from './jbathFinishes'
+import { buildJBathLive } from './jbathLive'
+import { LUXURY_J_BATHS } from './jbathPlan'
+import { bumpOpenables } from '../../../openables'
+
+/** The suite's jacuzzi bathroom, resolved against its layout (and its shell's own outline). */
+const bathOf = (L: LuxuryLayout) => ({ spec: luxuryJSpec(LUXURY_J_BATHS[L.key], L.bath, L.bathDoor, luxuryBathOutline(L)), frame: luxuryJFrame(L.bath) })
 
 /*
- * The Luxury Suites with Jacuzzi, fitted out (bedroom phase). Built exactly as the premium rooms
+ * The Luxury Suites with Jacuzzi, fitted out: the bedroom and its jacuzzi bathroom (./jbath.ts). Built exactly as the premium rooms
  * are: one template a room shape, merged to a mesh a material, laid once per room and the copies
  * on a level merged — lazily, the first time the level is looked at or when the browser idles.
  */
@@ -54,6 +62,12 @@ function buildTemplate(ctx: HotelCtx, L: LuxuryLayout) {
   f.contact.userData.mergeable = true
   const r = new Room(k, f.d, template)
   buildLuxuryRoom(r, f, template, L)
+  // The jacuzzi bathroom's static fabric, in its own frame (its live parts are built per room).
+  const { spec, frame } = bathOf(L)
+  const bg = new Group()
+  bg.applyMatrix4(frame)
+  template.add(bg)
+  buildJBath(new Room(k, f.d, bg), jbathFinishes(ctx.k, ctx.lighting), bg, spec)
   mergeStatic(template, /(?!)/)
   return template
 }
@@ -75,14 +89,24 @@ export function buildLuxuryRooms(ctx: HotelCtx, parent: Object3D, level: number)
     template.traverse((o) => {
       if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose()
     })
-  const strength = materials.map((m) => m.envMapIntensity)
+  // The bathrooms' live parts are built below; their materials join the template's here.
+  const all = [...materials]
+  const strength = all.map((m) => m.envMapIntensity)
+  const adopt = (mats: typeof materials) => {
+    for (const m of mats) {
+      if (all.includes(m)) continue
+      all.push(m)
+      strength.push(m.envMapIntensity)
+    }
+  }
   const setSky = (env: { day: Texture; dusk: Texture }, day: boolean) => {
-    materials.forEach((m, i) => {
+    all.forEach((m, i) => {
       m.envMap = day ? env.day : env.dusk
       m.envMapIntensity = strength[i] * (day ? 0.9 : 0.55)
     })
   }
   const lamps: DeluxeRooms['lamps'] = []
+  const ticks: ((dt: number) => boolean)[] = []
   const at = (m: Matrix4, u: number, y: number, v: number) => new Vector3(u, y, v).applyMatrix4(m)
   for (const { sp, L, m } of placed) {
     const name = luxuryMeshName(sp.id)
@@ -113,8 +137,16 @@ export function buildLuxuryRooms(ctx: HotelCtx, parent: Object3D, level: number)
       ctx.lighting.light(l, 1)
       part.add(l)
     }
+    const { spec, frame } = bathOf(L)
+    const live = buildJBathLive({ k: ctx.k, lighting: ctx.lighting, x: jbathFinishes(ctx.k, ctx.lighting), d: luxuryFinishes(ctx.k, ctx.lighting).d, s: spec, frame: m.clone().multiply(frame), zone: name })
+    group.add(live.group)
+    part.add(live.lamp)
+    ticks.push(live.tick)
+    adopt(live.materials)
     group.add(part)
     lamps.push({ zone: name, part })
   }
-  return { group, highlights, setSky, lamps, stats }
+  bumpOpenables()
+  const tick = (dt: number) => ticks.reduce((busy, t) => t(dt) || busy, false)
+  return { group, highlights, setSky, lamps, stats, tick }
 }

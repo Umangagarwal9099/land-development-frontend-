@@ -21,6 +21,7 @@ import { buildGrandLobby, ENTRY_VIEW as LOBBY_VIEW, LOBBY_ZONE } from './lobby'
 import { buildGroundFloor } from './ground'
 import { buildFirstFloor, FIRST_LEVEL, type FirstFloor } from './first'
 import { whenIdle } from '../../../../../lib/idle'
+import { bumpOpenables } from '../../openables'
 import { prepareRaycastGradually } from '../optimize'
 import { B as LOUNGE_BAY, H as LOBBY_HALL } from './lobby/plan'
 import type { DeluxeRooms } from './rooms'
@@ -136,6 +137,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     for (const { zone, part } of first.lamps) pool?.adopt(zone, part)
     first.setSky(c.env, daylight)
     prepareRaycastGradually(first.group)
+    bumpOpenables()
   }
   if (context) whenIdle(fitFirst)
   /*
@@ -155,6 +157,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     pool?.link(CUP_ZONE_1, CUP_ZONE_G, new Vector3(CUP.x, GL + 2, CUP.z), 2)
     cup.setSky(c.env, daylight)
     prepareRaycastGradually(cup.group)
+    bumpOpenables()
   }
   if (context) whenIdle(fitCup)
   buildSite(ctx, site)
@@ -273,7 +276,9 @@ export function buildKalakalHotel(context = true): FurnishedModel {
       const dt = Math.min(0.1, (now - clock) / 1000)
       clock = now
       // The café's machines (the mall's kit) run on their own clock.
-      const moved = (first?.tick(dt) ?? false) || (cup ? cafeTick(dt) : false)
+      let moved = (first?.tick(dt) ?? false) || (cup ? cafeTick(dt) : false)
+      // The guest rooms' running water (a whirlpool's jets, a shower, a tap).
+      for (const rooms of fitted) moved = (rooms.tick?.(dt) ?? false) || moved
       return blocking.frame() || moved
     }),
   }
