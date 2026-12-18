@@ -21,6 +21,9 @@ import {
 import { buildFirstCorridors } from './shell'
 import { buildSuite } from './spa'
 import { buildWashrooms1 } from './washrooms'
+import { serviceFinishes, type SA } from '../service/kit'
+import { L1R } from '../service/plan'
+import { buildEscapeStair, buildLinenHK, buildPlant1, buildRearCorridor, buildRelax, buildSalon, buildSauna, buildSpaLinen, buildSpaReception, buildYoga } from '../service/first'
 
 export { FIRST_LEVEL, FIRST_SPACE_IDS } from './plan'
 
@@ -55,6 +58,17 @@ const AREAS: { key: string; zone: string; place: string; rects: R[]; height: num
   })),
   { key: 'spa_ladies', zone: 'room_hotel_1_spa_ladies', place: 'First Floor · Spa Changing · Ladies (1-04)', rects: [r(CHANGE_L)], height: 3.1, eye: { from: [-9.5, FL1 + 1.65, 2.5], to: [-15.6, FL1 + 1.0, -0.6] } },
   { key: 'spa_gents', zone: 'room_hotel_1_spa_gents', place: 'First Floor · Spa Changing · Gents (1-05)', rects: [r(CHANGE_G)], height: 3.1, eye: { from: [-9.5, FL1 + 1.65, 3.5], to: [-15.6, FL1 + 1.0, 6.6] } },
+  /* --- the spa's remaining rooms, its back of house and the rear escape stair (service/) --- */
+  { key: 'escape_stair', zone: 'room_hotel_1_escape_stair', place: 'First Floor · Rear Escape Stair (1-01)', rects: [L1R.stair], height: 3.4, eye: { from: [-13.5, FL1 + 1.7, -22.2], to: [-16.2, FL1 + 2.2, -24.8] } },
+  { key: 'spa_linen', zone: 'room_hotel_1_spa_linen', place: 'First Floor · Spa Linen Store (1-02)', rects: [L1R.linenStore, L1R.vestibule], height: 3.0, eye: { from: [-9.2, FL1 + 1.7, -22.3], to: [-12.4, FL1 + 1.0, -25.2] } },
+  { key: 'sauna', zone: 'room_hotel_1_sauna', place: 'First Floor · Sauna, Steam & Vitality (1-03)', rects: [L1R.sauna], height: 3.0, eye: { from: [-9.2, FL1 + 1.7, -2.6], to: [-14.6, FL1 + 1.0, -6.2] } },
+  { key: 'relax', zone: 'room_hotel_1_relax', place: 'First Floor · Relaxation Lounge & Tea Room (1-07)', rects: [L1R.relax], height: 3.1, eye: { from: [4.6, FL1 + 1.7, -17.6], to: [-3.0, FL1 + 0.8, -24.2] } },
+  { key: 'rear_corridor', zone: 'room_hotel_1_rear_corridor', place: 'First Floor · Rear Cross Corridor (1-08)', rects: [L1R.rearCross], height: 3.0, eye: { from: [4.6, FL1 + 1.7, -15.6], to: [-5.6, FL1 + 1.2, -15.8] } },
+  { key: 'spa_reception', zone: 'room_hotel_1_spa_reception', place: 'First Floor · Spa Reception & Retail (1-09)', rects: [L1R.reception], height: 3.1, eye: { from: [-5.6, FL1 + 1.7, -8.6], to: [1.0, FL1 + 1.0, -12.6] } },
+  { key: 'salon', zone: 'room_hotel_1_salon', place: 'First Floor · Salon & Beauty (1-10)', rects: [L1R.salon], height: 3.0, eye: { from: [1.6, FL1 + 1.7, -2.4], to: [-5.0, FL1 + 1.0, -6.8] } },
+  { key: 'linen_hk', zone: 'room_hotel_1_linen_hk', place: 'First Floor · Linen, Housekeeping & Risers (1-11)', rects: [L1R.linenHK], height: 3.0, eye: { from: [2.4, FL1 + 1.7, 0.8], to: [-4.0, FL1 + 0.9, -1.2] } },
+  { key: 'plant', zone: 'room_hotel_1_plant', place: 'First Floor · AHU & Plant Room (1-12)', rects: [L1R.plant], height: 3.5, eye: { from: [2.3, FL1 + 1.8, 5.0], to: [-4.5, FL1 + 1.0, 3.2] } },
+  { key: 'yoga', zone: 'room_hotel_1_yoga', place: 'First Floor · Yoga, Pilates & Meditation (1-15)', rects: [L1R.yoga], height: 3.1, eye: { from: [6.0, FL1 + 1.7, -7.3], to: [12.8, FL1 + 0.8, -10.4] } },
 ]
 
 export interface FirstFloor {
@@ -96,6 +110,18 @@ export function buildFirstFloor(ctx: HotelCtx, parent: Object3D): FirstFloor {
   for (const s of SUITES) buildSuite(A(s.key), s)
   buildChanging(A('spa_ladies'), CHANGE_L, 'Ladies')
   buildChanging(A('spa_gents'), CHANGE_G, 'Gents')
+  const sv = serviceFinishes(k, ctx.lighting)
+  const S = (key: string) => ({ ...A(key), s: sv }) as SA
+  buildEscapeStair(S('escape_stair'))
+  buildSpaLinen(S('spa_linen'))
+  buildSauna(S('sauna'))
+  buildRelax(S('relax'))
+  buildRearCorridor(S('rear_corridor'))
+  buildSpaReception(S('spa_reception'))
+  buildSalon(S('salon'))
+  buildLinenHK(S('linen_hk'))
+  buildPlant1(S('plant'))
+  buildYoga(S('yoga'))
 
   // The slab over the floor, which nothing else builds (the second floor's rooms lay only their
   // finishes): never seen from inside, but it keeps the sun out when the room view cuts the

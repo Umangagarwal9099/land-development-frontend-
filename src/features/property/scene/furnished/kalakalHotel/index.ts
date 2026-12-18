@@ -20,6 +20,7 @@ import { buildLiftOverrun } from './liftOverrun'
 import { buildGrandLobby, ENTRY_VIEW as LOBBY_VIEW, LOBBY_ZONE } from './lobby'
 import { buildGroundFloor } from './ground'
 import { buildFirstFloor, FIRST_LEVEL, type FirstFloor } from './first'
+import { buildUpperFloors, type UpperFloors } from './service'
 import { whenIdle } from '../../../../../lib/idle'
 import { bumpOpenables } from '../../openables'
 import { prepareRaycastGradually } from '../optimize'
@@ -141,6 +142,24 @@ export function buildKalakalHotel(context = true): FurnishedModel {
   }
   if (context) whenIdle(fitFirst)
   /*
+   * The second floor's service core, corridors and lounge, and the third level's sky wing, drum,
+   * tower corridor, roof terrace and plant deck (service/): built as the first floor is.
+   */
+  let upper: UpperFloors | undefined
+  let walking = false
+  const fitUpper = () => {
+    if (upper || !context) return
+    upper = buildUpperFloors(ctx, building)
+    for (const [name, mat] of upper.highlights) highlights.set(name, mat)
+    fitted.push(upper)
+    for (const { zone, part } of upper.lamps) pool?.adopt(zone, part)
+    upper.setSky(c.env, daylight)
+    upper.setWalking(walking)
+    prepareRaycastGradually(upper.group)
+    bumpOpenables()
+  }
+  if (context) whenIdle(fitUpper)
+  /*
    * The Starbucks in the cup (cup/): the coffee bar and the lounge over it. Seen from outside only
    * through the glass, so built as the first floor is — when the browser falls idle, or the moment
    * a walk starts or one of its floors is chosen — and then joined to the light pool and the sky.
@@ -201,7 +220,7 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     zoneAt: (x, y, z) => {
       const zone = basement?.zoneAt(y) ?? 'exterior'
       if (zone !== 'exterior') return zone
-      return inLobby(x, y, z) ? LOBBY_ZONE : (cup?.zoneAt(x, y, z) ?? ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? 'exterior')
+      return inLobby(x, y, z) ? LOBBY_ZONE : (cup?.zoneAt(x, y, z) ?? ground?.zoneAt(x, y, z) ?? first?.zoneAt(x, y, z) ?? upper?.zoneAt(x, y, z) ?? 'exterior')
     },
   }
   // Glass, metal and stone reflect the design's own sky (see kalakalMall/surfaces.ts). The fitted
@@ -261,11 +280,14 @@ export function buildKalakalHotel(context = true): FurnishedModel {
     basement,
     lifts,
     // For the render harness: build the first floor now.
-    ...(context ? { fitFirst: () => (fitFirst(), first), fitCup: () => (fitCup(), cup) } : {}),
+    ...(context ? { fitFirst: () => (fitFirst(), first), fitCup: () => (fitCup(), cup), fitUpper: () => (fitUpper(), upper) } : {}),
     setView: (v) => {
       // The first floor's rooms are built the moment they are wanted (a walk, its level, a room on it).
       if (v.walking || v.level === FIRST_LEVEL || v.room?.startsWith(`room_hotel_${FIRST_LEVEL}_`)) fitFirst()
       if (v.walking || v.room?.includes('starbucks')) fitCup()
+      walking = !!v.walking
+      if (v.walking || v.level === 2 || v.level === 3 || /^room_hotel_[23]_/.test(v.room ?? '')) fitUpper()
+      upper?.setWalking(walking)
       blocking?.setView(v)
     },
     // The viewer drives `floor_*` groups itself (floors at or below the one chosen); the space

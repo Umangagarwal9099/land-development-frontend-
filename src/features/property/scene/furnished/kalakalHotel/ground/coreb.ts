@@ -111,7 +111,8 @@ export function buildCoreB(a: Area, kit: Kit): CoreB {
     h.span(g, f.floor, L.x0 - 0.1, L.x1 + 0.1, y - 0.2, y, L.z0 - 0.1, face)
     // On the first floor the lobby's west side opens onto the cross corridor (first/plan.ts): the
     // spa, the gym and the meeting rooms are reached from it. Above, the lobby is closed.
-    if (s.level === 1) {
+    // L1 and L2 open onto their cross corridors (L2's fitted in ../service).
+    if (s.level === 1 || s.level === 2) {
       const wx0 = L.x0 - 0.1 - WT
       const wx1 = L.x0 - 0.1
       h.span(g, f.plaster, wx0, wx1, y - 0.2, y + CEIL + 0.3, L.z0 - 0.1 - WT, COREB_OPEN.z0)

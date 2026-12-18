@@ -813,6 +813,43 @@ function kalakalHotel(): Property {
       ['8.8 × 4.8 m, ceiling 2.95 m', '20 lockers', '3 rain showers, 1 changing cubicle', 'Grooming vanity with two basins'],
       ['Lockers', 'Showers', 'Changing cubicle', 'Grooming vanity', 'Towels and robes']),
   )
+  /*
+   * The hotel's remaining service, wellness and circulation areas on L1–L3 (kalakalHotel/service),
+   * fitted out and walkable; each opens in the room viewer.
+   */
+  const serviceRooms: [number, string, string, [number, number], string, string[]][] = [
+    [1, 'escape_stair', 'Rear Escape Stair (1-01)', [4.5, 4.5], 'A protected fire-escape stair from the ground to the roof plant deck: four quarter-turn concrete flights a storey round an open well, anti-slip nosings, steel balustrade and wall rail, FD60 steel fire doors with vision panels, emergency lighting and exit signs.', ['G → roof deck', '170 mm risers, 300 mm goings']],
+    [1, 'spa_linen', 'Spa Linen Store (1-02)', [4.3, 4.5], 'Clean spa linen on stainless shelving, a hot-towel cabinet, soiled-linen hampers, a folding bench and therapists\' lockers, with the marked escape route to the stair kept clear along one side.', ['Escape route 1.2 m clear']],
+    [1, 'sauna', 'Sauna, Steam & Vitality Rooms (1-03)', [8.8, 6.0], 'A Finnish sauna in thermo-aspen with a stone heater, an aromatic steam room in sea-green mosaic with a star ceiling, and a vitality room with experience showers, an ice fountain, Kneipp foot baths and heated ceramic loungers. Heater, steam and showers run from their controls.', ['Sauna 80–90 °C, steam 45 °C', 'Experience showers, ice fountain']],
+    [1, 'relax', 'Relaxation Lounge & Tea Room (1-07)', [11.5, 9.0], 'Five heated loungers facing the pool deck behind sheers, two canopied daybeds, a slatted oak ceiling and a tea bar with loose-leaf teas, infused waters and a hot-water urn, and a low tea table for four.', ['5 loungers, 2 daybeds', 'Tea bar']],
+    [1, 'rear_corridor', 'Rear Cross Corridor (1-08)', [11.5, 2.6], 'The spa\'s quiet corridor between the spa corridor and the north corridor: limestone, oak battens, a stone console, and the relaxation lounge\'s doors.', ['2.6 m wide']],
+    [1, 'spa_reception', 'Spa Reception & Retail (1-09)', [8.9, 6.4], 'A back-lit onyx reception desk under the spa\'s name on fluted oak, a waiting lounge, a lit retail wall of the spa\'s oils and skincare, and a tester table.', ['2 booking stations', 'Retail wall and display']],
+    [1, 'salon', 'Salon & Beauty Services (1-10)', [8.9, 6.0], 'Four styling stations with lit mirrors and hydraulic chairs, two backwash units, a hood dryer, a pedicure throne and a manicure table, and a colour bar.', ['4 stations, 2 backwash', 'Nails and pedicure']],
+    [1, 'linen_hk', 'Linen, Housekeeping & Risers (1-11)', [8.9, 4.0], 'Linen shelving, two housekeeping trolleys, a slop sink, the laundry chute, a COSHH cupboard, and the plumbing and electrical risers behind their own doors.', ['Risers: CHW, water, drainage, LV, data']],
+    [1, 'plant', 'AHU & Plant Room (1-12)', [8.9, 5.8], 'Two air-handling units on plinths with a clear maintenance aisle, chilled-water pipework with valves, ductwork, a motor control panel and marked keep-clear zones.', ['AHU-1-01, AHU-1-02', 'MCC-1']],
+    [1, 'yoga', 'Yoga, Pilates & Meditation Studio (1-15)', [9.0, 6.0], 'A sprung oak floor, a mirror wall with a barre, three Pilates reformers, six mats laid for a class, a meditation circle by the glass, prop cupboards and a dimmable slatted ceiling.', ['3 reformers, 6 mats', 'Meditation circle']],
+    [2, 'hk_pantry', 'Housekeeping Pantry & Linen Store (2-13)', [8.9, 5.4], 'The floor\'s housekeeping base: linen and amenities on shelving, a pantry run, three trolleys and the supervisor\'s desk with the room-status board.', ['Par 3 sets a key']],
+    [2, 'luggage', 'Luggage & Floor Store (2-14)', [8.9, 4.0], 'A marked luggage hold on two-tier racks, two bellman\'s carts, and the floor store: rollaways, cots, spare bedding and minibar stock.', ['Hold for ≈ 30 bags']],
+    [2, 'elec', 'Electrical, IT & Riser Rooms (2-15)', [8.9, 3.5], 'An LV distribution board behind a marked working clearance, two network racks and a UPS, cable trays, the risers and FM-200 fire suppression.', ['DB-L2, 2 × 42U racks, 20 kVA UPS']],
+    [2, 'svc_lobby', 'Service Lift Lobby & Staff WC (2-16)', [8.9, 3.9], 'The staff lobby on the line of core C\'s service lifts, with the call point and room-service trolleys, two staff WCs and a cleaner\'s cupboard.', ['2 staff WCs']],
+    [2, 'plant', 'AHU & Plant Room (2-17)', [8.9, 5.4], 'A fresh-air AHU, a heat-recovery unit, booster pumps, chilled-water mains and ductwork, and the motor control panel.', ['AHU-2-01, HRW-2, MCC-2']],
+    [2, 'north_r', 'North Corridor (2-18)', [2.6, 22.2], 'The guest corridor to the deluxe rooms: warm carpet on a stone border, silk wall panels in bronze reveals, coves and downlights, the staff doors flush in the panelling.', ['Rooms 2-19 – 2-24']],
+    [2, 'south', 'South Corridor (2-28)', [2.6, 9.0], 'The corridor to the front premium rooms, in the floor\'s carpet and silk panelling, with a console and art.', ['Rooms 2-26, 2-27']],
+    [2, 'risers', 'Risers, Floor Pantry & Staff WC (2-29)', [3.3, 9.0], 'Electrical and plumbing risers, the room-service floor pantry with coffee and ice machines, and a staff WC.', ['Ice 60 kg/day']],
+    [2, 'north_f', 'North Corridor (2-30)', [2.6, 9.0], 'The corridor from the cross corridor to the floor lounge, past the pantry and the housekeeping lobby.', ['Rooms 2-33 – 2-39']],
+    [2, 'hk_stair', 'Housekeeping, Risers & Stair Lobby (2-31)', [4.0, 4.6], 'A housekeeping satellite and riser in the lobby before core B\'s fire stair, the route to the stair marked and kept clear.', ['FD60 doors']],
+    [2, 'lounge', 'Floor Lounge & Lift Lobby (2-35)', [4.5, 5.6], 'An inlaid marble lounge at core A\'s lifts: a ring chandelier in a coffered ceiling, silk panels, a bouclé sofa and leather armchairs on a wool rug, and a stone console.', ['Seats 4']],
+    [3, 'sky', 'Sky Wing Corridor (3-01)', [2.0, 22.0], 'The sky wing\'s corridor along the glass under the rising shell, with planters at the sill and the floor\'s carpet and panelling.', ['Rooms 3-02, 3-05, 3-06']],
+    [3, 'lift_lobby', 'Lift Lobby (3-03)', [2.4, 4.6], 'An inlaid marble lobby by core B with a brass ring pendant, a cushioned stone bench, the level directory and the fire-stair door.', ['Level directory']],
+    [3, 'drum', 'The Drum · Specialty Restaurant & Bar (3-07)', [12.4, 12.0], 'The signature restaurant in the round: a chef\'s table under a crystal chandelier, eight tables round the glass, walnut fins radiating overhead, and on the back wall a back-lit onyx bar and a show kitchen with a robata grill and chef\'s counter.', ['38 covers + 9 counter seats']],
+    [3, 'tower', 'Tower Corridor (3-09)', [2.6, 11.2], 'The corridor to the two tower suites, with a glass door at its end out onto the roof terrace.', ['Suites 3-10, 3-11']],
+    [3, 'terrace', 'Roof Terrace & Sky Garden (3-12)', [13.5, 22.2], 'A rooftop retreat: composite deck and stone pavers, olive trees and grasses in stone planters behind a glass balustrade, a fire lounge under a pergola, a dining terrace with a stone bar, and a sun deck with loungers, daybeds and a lawn.', ['Seats ≈ 40', 'Fire table, parasols, pergola lights']],
+    [3, 'plant_deck', 'Roof Plant Deck (3-13)', [13.5, 11.6], 'Two cooling towers, two rooftop fresh-air units, two GRP water tanks, condenser-water pumps and a pipe rack, exhaust fans, grating walkways and guard rails.', ['2 × CT, 2 × RTU, 2 × tanks']],
+  ]
+  for (const [lv, key, name, size, description, specs] of serviceRooms) {
+    const fl = upper.find((u) => u.level === lv)!
+    rooms.push({ ...groundRoom(name, key, size, description, specs, []), meshName: `room_hotel_${lv}_${key}`, floorId: fl.id })
+  }
   const deluxeFloor = upper.find((fl) => fl.level === DELUXE_LEVEL)!
   rooms.push(...DELUXE_BAYS.map((bay, i) => ({
     id: id('room'), name: `Deluxe Room ${bay.id}`, kind: 'room' as const, meshName: DELUXE_MESH_NAMES[i], floorId: deluxeFloor.id,

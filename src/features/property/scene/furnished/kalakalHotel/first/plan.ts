@@ -174,7 +174,7 @@ export const SHUT_DOORS = {
 
 /** Programme spaces this fit-out stands in for, on the first floor: the blocking leaves them to it. */
 export const FIRST_SPACE_IDS: ReadonlySet<string> = new Set([
-  '1-04', '1-05', '1-06', '1-13', '1-14', '1-16', '1-17', '1-18', '1-19', '1-20', '1-21', '1-23', '1-24', '1-26', '1-30', '1-T1', '1-T2', '1-T3',
+  '1-04', '1-05', '1-06', '1-13', '1-01', '1-02', '1-03', '1-07', '1-08', '1-09', '1-10', '1-11', '1-12', '1-15', '1-14', '1-16', '1-17', '1-18', '1-19', '1-20', '1-21', '1-23', '1-24', '1-26', '1-30', '1-T1', '1-T2', '1-T3',
 ])
 export const FIRST_LEVEL = 1
 

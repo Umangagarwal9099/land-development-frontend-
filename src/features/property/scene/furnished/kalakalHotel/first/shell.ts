@@ -2,6 +2,7 @@ import type { Material } from 'three'
 import { lamp, lightSwitch } from '../ground/interact'
 import { architrave, ceiling, floor, panelWall, wallX, wallZ } from '../ground/shell'
 import type { L1 } from './parts'
+import { LINEN1_DOOR } from '../service/plan'
 import { CORR_CEIL, CROSS1, FOYER, NORTH_F, NORTH_R, SHUT_DOORS, SOUTH1, SPA_CORR, WT, XA, XB, XC, XD, XE, XF, ZS, ZX } from './plan'
 
 /*
@@ -101,7 +102,7 @@ export function buildFirstCorridors(a: L1) {
   wallZ(a, f.plaster, XB, SPA_CORR.z0, ZS, [[S.relax.z0, S.relax.z1, 2.4], [S.reception.z0, S.reception.z1, 2.4]])
   wallX(a, f.plaster, SPA_CORR.z0, XA, XB, [[S.linen.x0, S.linen.x1, 2.2]])
   // The rear north corridor: the spine on its west side, the yoga studio on its east, the rear end.
-  wallZ(a, f.plaster, XE, NORTH_R.z0, ZS, [[S.salon.z0, S.salon.z1, 2.3], [S.plant.z0, S.plant.z1, 2.2]])
+  wallZ(a, f.plaster, XE, NORTH_R.z0, ZS, [[S.salon.z0, S.salon.z1, 2.3], [LINEN1_DOOR.z0, LINEN1_DOOR.z1, 2.2], [S.plant.z0, S.plant.z1, 2.2]])
   wallZ(a, f.plaster, XF, -12.0, -6.0, [[S.yoga.z0, S.yoga.z1, 2.4]])
   wallX(a, f.plaster, NORTH_R.z0, XE, XF, [[S.rear.x0, S.rear.x1, 2.4]])
   // The cross corridor's rear side: the plant room's wall between the spa and the north corridor.
@@ -120,14 +121,6 @@ export function buildFirstCorridors(a: L1) {
   glazing(a, 'z', FOYER.x1 - 0.02, FOYER.z0 + 0.08, FOYER.z1 - 0.08, -1, CORR_CEIL)
 
   /* --- the shut doors --- */
-  shutDoor(a, 'z', XA, S.sauna.z0, S.sauna.z1, S.sauna.name, S.sauna.sub, 1, p.oakLight)
-  shutDoor(a, 'z', XB, S.reception.z0, S.reception.z1, S.reception.name, S.reception.sub, -1, a.x.glassPartition, 2.4)
-  shutDoor(a, 'z', XB, S.relax.z0, S.relax.z1, S.relax.name, S.relax.sub, -1, a.x.glassPartition, 2.4)
-  shutDoor(a, 'x', SPA_CORR.z0, S.linen.x0, S.linen.x1, S.linen.name, S.linen.sub, 1, p.oakLight, 2.2)
-  shutDoor(a, 'z', XE, S.salon.z0, S.salon.z1, S.salon.name, S.salon.sub, 1)
-  shutDoor(a, 'z', XE, S.plant.z0, S.plant.z1, S.plant.name, S.plant.sub, 1, a.x.steelDark, 2.2)
-  shutDoor(a, 'z', XF, S.yoga.z0, S.yoga.z1, S.yoga.name, S.yoga.sub, -1, p.oakLight, 2.4)
-  shutDoor(a, 'x', NORTH_R.z0, S.rear.x0, S.rear.x1, S.rear.name, S.rear.sub, 1, a.x.glassPartition, 2.4)
   shutDoor(a, 'x', FOYER.z1, S.lounge.x0, S.lounge.x1, S.lounge.name, S.lounge.sub, -1, f.walnut, 2.4)
 
   /* --- ceilings and light --- */
@@ -148,7 +141,7 @@ export function buildFirstCorridors(a: L1) {
   panelWall(a, 'z', XD + WT / 2, ZX + 0.1, SOUTH1.z1 - 0.1, 1)
   panelWall(a, 'z', XE + WT / 2, ZX + 0.1, NORTH_F.z1 - 0.1, 1)
   panelWall(a, 'z', XF - WT / 2, ZX + 0.1, NORTH_F.z1 - 0.1, -1, [[10.4, 11.9], [17.9, 19.4]])
-  panelWall(a, 'z', XE + WT / 2, NORTH_R.z0 + 0.1, ZS - 0.1, 1, [[S.salon.z0 - 0.3, S.salon.z1 + 0.3], [S.plant.z0 - 0.3, S.plant.z1 + 0.3]])
+  panelWall(a, 'z', XE + WT / 2, NORTH_R.z0 + 0.1, ZS - 0.1, 1, [[S.salon.z0 - 0.3, S.salon.z1 + 0.3], [LINEN1_DOOR.z0 - 0.3, LINEN1_DOOR.z1 + 0.3], [S.plant.z0 - 0.3, S.plant.z1 + 0.3]])
   panelWall(a, 'z', XF - WT / 2, NORTH_R.z0 + 0.1, ZS - 0.1, -1, [[-14.4, -12.2], [S.yoga.z0 - 0.3, S.yoga.z1 + 0.3], [-1.2, 1.2], [5.5, 7.2]])
   panelWall(a, 'x', FOYER.z1 - WT / 2, FOYER.x0 + 0.1, FOYER.x1 - 0.15, -1, [[S.lounge.x0 - 0.3, S.lounge.x1 + 0.6]])
   panelWall(a, 'x', FOYER.z0 + WT / 2, XF + 0.05, 9.35, 1)
