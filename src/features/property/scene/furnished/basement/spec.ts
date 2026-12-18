@@ -105,6 +105,11 @@ export interface LiftSpec {
   call?: 1 | -1
   /** The capacity plate in the car, two lines (13 persons, 1000 kg unless given). */
   plate?: [string, string]
+  /**
+   * The car serves only the ground and the basements: no buttons for the floors above, where its
+   * shaft and landing doors still stand (so they look as before) but it never stops.
+   */
+  belowOnly?: boolean
 }
 
 /**

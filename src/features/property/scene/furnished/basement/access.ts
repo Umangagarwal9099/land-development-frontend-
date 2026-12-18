@@ -289,10 +289,21 @@ export class Lift {
     const facePos = axisOf(access.face) === 'x' ? (signOf(access.face) > 0 ? r.x1 : r.x0) : signOf(access.face) > 0 ? r.z1 : r.z0
     this.faceO = Math.abs(facePos - (axisOf(access.face) === 'x' ? spec.x : spec.z))
     this.car.name = `liftcar_${index}`
-    this.y = levels[0].y
+    // Parked at the highest level it serves.
+    this.y = (levels.find((l) => !spec.belowOnly || !l.rear) ?? levels[0]).y
     this.buildCar(ctx)
     for (const lv of levels) this.buildLanding(ctx, lv, parentFor(lv.level), lv.rear ? this.fr : this.f, lv.rear ? this.faceR : this.faceO)
     this.place()
+  }
+
+  /** Whether the car stops at a level (see LiftSpec.belowOnly). */
+  private stops(l: Level) {
+    return !this.spec.belowOnly || !l.rear
+  }
+
+  /** The names of the levels it stops at, highest first: what its panel offers. */
+  get floors() {
+    return this.levels.filter((l) => this.stops(l)).map((l) => l.name)
   }
 
   /** Every node a walker can press. */
@@ -424,7 +435,8 @@ export class Lift {
     const po = D - 0.065
     // A button for every level the lift serves, the highest at the top, the lowest at 1.34 m; the
     // display over them, and the plate grown to take them all.
-    const n = this.levels.length
+    const stops = this.levels.filter((l) => this.stops(l))
+    const n = stops.length
     const dispY = Math.max(1.66, 1.34 + (n - 1) * 0.08 + 0.12)
     fb(ctx, g, f, [pa - 0.1, pa + 0.1], [0.85, dispY + 0.09], [po - 0.008, po], m.steel, false)
     this.display = this.makeDisplay()
@@ -432,7 +444,7 @@ export class Lift {
     ctx.lighting.glow(dmat, 1)
     face(g, f, 0.16, 0.07, dmat, pa, dispY, po - 0.01, true)
     const rows: [string, string, string, number, number][] = [
-      ...this.levels.map((l, i): [string, string, string, number, number] => [l.name, l.name, levelLabel(l.name), 0, 1.34 + (n - 1 - i) * 0.08]),
+      ...stops.map((l, i): [string, string, string, number, number] => [l.name, l.name, levelLabel(l.name), 0, 1.34 + (n - 1 - i) * 0.08]),
       ['open', '◀▶', 'Door Open', -0.045, 1.22],
       ['close', '▶◀', 'Door Close', 0.045, 1.22],
       ['alarm', '🔔', 'Alarm', -0.045, 1.1],
@@ -485,8 +497,12 @@ export class Lift {
     fb(ctx, p, f, [ca - 0.06, ca + 0.06], [lv.y + 0.95, lv.y + 1.3], [o, o + 0.012], m.stainless, false)
     const i = this.levels.indexOf(lv)
     const calls: Landing['calls'] = {}
-    if (i > 0) calls.up = this.button(ctx, p, f, ca, lv.y + 1.2, o + 0.014, `lift${this.index}_${lv.name}_up`, `Lift (${lv.name}) · Up`, '▲', () => this.hallCall(i, 'up'))
-    if (i < this.levels.length - 1) calls.down = this.button(ctx, p, f, ca, lv.y + (i > 0 ? 1.06 : 1.13), o + 0.014, `lift${this.index}_${lv.name}_down`, `Lift (${lv.name}) · Down`, '▼', () => this.hallCall(i, 'down'))
+    // Up wherever a stop lies above, down wherever one lies below; none where the car never stops.
+    const served = this.stops(lv)
+    const above = served && this.levels.some((l, j) => j < i && this.stops(l))
+    const below = served && this.levels.some((l, j) => j > i && this.stops(l))
+    if (above) calls.up = this.button(ctx, p, f, ca, lv.y + 1.2, o + 0.014, `lift${this.index}_${lv.name}_up`, `Lift (${lv.name}) · Up`, '▲', () => this.hallCall(i, 'up'))
+    if (below) calls.down = this.button(ctx, p, f, ca, lv.y + (above ? 1.06 : 1.13), o + 0.014, `lift${this.index}_${lv.name}_down`, `Lift (${lv.name}) · Down`, '▼', () => this.hallCall(i, 'down'))
     this.landings.push({ level: lv, panels, f, calls })
   }
 
@@ -519,7 +535,7 @@ export class Lift {
   }
 
   private carCommand(cmd: string) {
-    const i = this.levels.findIndex((l) => l.name === cmd)
+    const i = this.levels.findIndex((l) => l.name === cmd && this.stops(l))
     if (i >= 0) {
       if (this.atLevel() === i) {
         this.open()

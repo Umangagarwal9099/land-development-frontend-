@@ -422,7 +422,7 @@ export function WalkController({
     if (lifts) {
       // The lift the walker rides, for its panel on screen.
       const lift = lifts.liftNear(walker.position)
-      const status: LiftStatus | null = lift ? { ...lift.status, floors: lift.levels.map((l) => l.name) } : null
+      const status: LiftStatus | null = lift ? { ...lift.status, floors: lift.floors } : null
       const key = status ? `${status.floor}|${status.dir}|${status.moving}|${status.lit.join()}` : ''
       if (key !== liftKey.current) {
         liftKey.current = key
@@ -432,7 +432,7 @@ export function WalkController({
       if (walkInput.liftButton) {
         // A number key names a floor above ground on a lift that serves one, else the basement.
         const raw = walkInput.liftButton
-        const cmd = raw.startsWith('#') ? (lift?.levels.some((l) => l.name === raw.slice(1)) ? raw.slice(1) : `B${raw.slice(1)}`) : raw
+        const cmd = raw.startsWith('#') ? (lift?.floors.includes(raw.slice(1)) ? raw.slice(1) : `B${raw.slice(1)}`) : raw
         const node = lift?.carButton(cmd) ?? null
         // oxlint-disable-next-line react/immutability -- walkInput is the controls' shared, per-frame input
         walkInput.liftButton = null

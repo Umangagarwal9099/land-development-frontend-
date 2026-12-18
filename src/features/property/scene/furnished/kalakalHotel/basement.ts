@@ -91,8 +91,9 @@ export const HOTEL_BASEMENT: BasementSpec = {
     // The ground core's ceiling stays under the first floor's lift lobby, which stands over it.
     ground: { y: GL + 0.012, top: 3.8, label: 'Hotel lobby', frontWall: false },
     lifts: [
-      { x: -2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z' },
-      { x: 2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z', call: -1 },
+      // The lobby's lifts take guests down to the parking only (the walk shows no floor above).
+      { x: -2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z', belowOnly: true },
+      { x: 2.6, z: 24.25, w: 1.6, d: 1.4, door: '+z', call: -1, belowOnly: true },
     ],
     stair: { zone: { x0: -1.4, x1: 1.4, z0: 19.8, z1: 24.95 }, entry: '+z', door: '+z', at: 0.0 },
     /*
