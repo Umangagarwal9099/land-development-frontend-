@@ -145,6 +145,8 @@ export interface AboveFloor {
   name: string
   lifts?: number[]
   lobby?: Rect
+  /** Sides of the lift lobby left open to the floor round it, where that floor is fitted and walked. */
+  open?: ('+x' | '-x' | '+z' | '-z')[]
 }
 
 export interface AboveSpec {

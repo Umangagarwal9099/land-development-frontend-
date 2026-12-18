@@ -1015,7 +1015,12 @@ function buildAbove(ctx: Ctx, spec: AccessSpec, parentFor: (level: number) => Ob
     const far = sideOf(L, back, T)
     const farAt = along(cx, cz)
     wallWith(ctx, p, far, alongOf(back), fl.y - 0.05, ceiling + 0.06, [{ at: farAt, w: 1.1, h: 2.2 }], m.white)
-    for (const d of SIDES) if (d !== spec.face && d !== back) wallWith(ctx, p, sideOf(L, d, T), alongOf(d), fl.y - 0.05, ceiling + 0.06, [], m.white)
+    for (const d of SIDES) {
+      if (d === spec.face || d === back) continue
+      // A side open to a fitted floor keeps only the wall over the opening, down to door head height.
+      if (fl.open?.includes(d)) wallWith(ctx, p, sideOf(L, d, T), alongOf(d), fl.y + 2.3, ceiling + 0.06, [], m.white)
+      else wallWith(ctx, p, sideOf(L, d, T), alongOf(d), fl.y - 0.05, ceiling + 0.06, [], m.white)
+    }
     // The door through to the floor, shut, in the far wall's opening.
     const fd = new Frame(cx, cz, back)
     const depth = faceAxis === 'x' ? L.z1 - L.z0 : L.x1 - L.x0

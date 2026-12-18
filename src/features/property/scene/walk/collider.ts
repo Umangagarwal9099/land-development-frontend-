@@ -8,6 +8,25 @@ import { finishRaycast } from '../furnished/optimize'
  */
 const GHOST = /^(room_|amenity_|earth$|void_)/
 
+/**
+ * Parts unseen on purpose that a walker still meets: the stand-ins for what is drawn some other
+ * way (the boxes of a row of parked cars, an escalator's smooth step line).
+ */
+const UNSEEN_SOLID = /^(proxy_|esc_walk_)/
+
+/**
+ * Whether a part is there for a walker now: what is hidden is not. A model hides whole groups as
+ * the view changes (the hotel's space plan, every floor of it, while a walk is on; a running tap's
+ * water until it runs), and a hidden wall or slab left solid is an invisible barrier: it stood
+ * across the hotel's lift lobbies and over its main stair. Asked only of parts already near the
+ * walker, so the walk up the parents is a handful of steps for a few dozen parts.
+ */
+function present(mesh: Object3D) {
+  if (!mesh.visible && !UNSEEN_SOLID.test(mesh.name)) return false
+  for (let p = mesh.parent; p; p = p.parent) if (!p.visible) return false
+  return true
+}
+
 /** Things that show but don't stop a walker: overlays, contact shadows and gauzy sheers. Glass stays solid. */
 function isSolid(mesh: Mesh) {
   if (Array.isArray(mesh.material)) return true
@@ -151,7 +170,7 @@ export class Collider {
     reach.center.copy(a).add(b).multiplyScalar(0.5)
     reach.radius = a.distanceTo(b) / 2 + r
     for (let i = 0; i < this.parts.length; i++) {
-      if (!this.near(i, reach)) continue
+      if (!this.near(i, reach) || !present(this.parts[i].mesh)) continue
       const { mesh } = this.parts[i]
       inverse.copy(mesh.matrixWorld).invert()
       seg.start.copy(a).add(out).applyMatrix4(inverse)
@@ -186,7 +205,7 @@ export class Collider {
       const { mesh } = part
       reach.center.copy(this.centreOf(i))
       reach.radius = part.radius
-      if (!ray.intersectsSphere(reach)) continue
+      if (!ray.intersectsSphere(reach) || !present(mesh)) continue
       if (ignore && isWithin(mesh, ignore)) continue
       inverse.copy(mesh.matrixWorld).invert()
       localRay.copy(ray).applyMatrix4(inverse)

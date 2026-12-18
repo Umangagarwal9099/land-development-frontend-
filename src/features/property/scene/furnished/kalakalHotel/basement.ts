@@ -103,9 +103,9 @@ export const HOTEL_BASEMENT: BasementSpec = {
      */
     above: {
       floors: [
-        { level: 1, y: LV[1], name: '1' },
-        { level: 2, y: LV[2], name: '2' },
-        { level: 3, y: PODIUM_ROOF, name: '3' },
+        { level: 1, y: LV[1], name: '1', open: ['-x', '+x'] },
+        { level: 2, y: LV[2], name: '2', open: ['+x'] },
+        { level: 3, y: PODIUM_ROOF, name: '3', open: ['-x'] },
         { level: 4, y: PODIUM_ROOF + BACK_BLOCK.floor, name: '4' },
         // The tower's top two floors (the Presidential Suite, the Penthouse): only the south car,
         // which stands inside the tower, runs on to them, onto a lift lobby of its own.
